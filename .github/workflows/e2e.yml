@@ -1,0 +1,108 @@
+name: Emulator end-to-end
+
+# Installs the real debug APK on an Android emulator and drives it through the main flows
+# with adb (tools/e2e/run_e2e.py): first run, connect WhatsApp, WhatsApp-style
+# notifications, share sheet, chat exports, screenshots, songs, delete/undo, settings, Back.
+# Screenshots and a report are uploaded as the run's "e2e-report" artifact.
+#
+# Server: the live test server when the HONEY_SERVER_URL and HONEY_APP_KEY secrets both
+# exist (and "fake" isn't chosen), otherwise the real API code started in this job with
+# offline stand-ins for Claude, MusicBrainz and the music provider (tools/e2e/fake_server.py).
+# The report says which one was used. No APK is uploaded (a live one would carry the key).
+
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: "Which server: auto (live if the secrets exist), fake, or live"
+        type: choice
+        options: [auto, fake, live]
+        default: auto
+  push:
+    branches: [claude/project-thread-d8244a]
+    paths: ["android/**", "backend/**", "tools/e2e/**", ".github/workflows/e2e.yml"]
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the server
+        id: mode
+        run: |
+          want="${{ inputs.server || 'auto' }}"
+          if [ "$want" = "fake" ]; then mode=fake
+          elif [ -n "$HONEY_SERVER_URL" ] && [ -n "$HONEY_APP_KEY" ]; then mode=live
+          elif [ "$want" = "live" ]; then echo "::error::live was chosen but HONEY_SERVER_URL / HONEY_APP_KEY are not both set"; exit 1
+          else mode=fake; fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "::notice::Server for this run: $mode"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the app and the fake chat app
+        working-directory: android
+        run: |
+          if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
+            ./gradlew --no-daemon :app:assembleDebug :fakechat:assembleDebug "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY"
+          else
+            # Default server address 10.0.2.2:8000 is this runner, seen from the emulator.
+            ./gradlew --no-daemon :app:assembleDebug :fakechat:assembleDebug -Phoney.appKey=e2e-test-key
+          fi
+
+      - name: Start the fake server
+        if: steps.mode.outputs.mode == 'fake'
+        run: |
+          pip install -q -e backend
+          cd backend && nohup python ../tools/e2e/fake_server.py > "$RUNNER_TEMP/fake-server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/fake-server.log"; exit 1
+
+      - name: Wake the live server (free hosting sleeps when idle)
+        if: steps.mode.outputs.mode == 'live'
+        run: |
+          for i in $(seq 1 18); do curl -fs --max-time 20 "$HONEY_SERVER_URL/health" > /dev/null && exit 0; sleep 10; done
+          echo "Server did not answer /health"; exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/e2e/run_e2e.py --out e2e-out --mode ${{ steps.mode.outputs.mode }}
+
+      - name: Fake server log (call counts only, never text)
+        if: always() && steps.mode.outputs.mode == 'fake'
+        run: cp "$RUNNER_TEMP/fake-server.log" e2e-out/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report
+          path: e2e-out/
