@@ -12,8 +12,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.honeytranslate.app.MainActivity
 import com.honeytranslate.app.R
-import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.SummaryResult
+import com.honeytranslate.core.toJson
 
 /** Posts Honey Translate's own "summary ready" notification. */
 object SummaryNotifier {
@@ -44,7 +44,7 @@ object SummaryNotifier {
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_RESULT_JSON, HoneyApi.json.encodeToString(SummaryResult.serializer(), result))
+            putExtra(EXTRA_RESULT_JSON, result.toJson())
         }
         val id = conversationKey.hashCode()
         val pending = PendingIntent.getActivity(

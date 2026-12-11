@@ -40,3 +40,9 @@ data class SummaryResult(
     @SerialName("safety_note") val safetyNote: String? = null,
     val model: String = "",
 )
+
+/** JSON helpers so the app module doesn't need kotlinx.serialization itself. */
+fun SummaryResult.toJson(): String = HoneyApi.json.encodeToString(SummaryResult.serializer(), this)
+
+fun summaryResultFromJson(json: String): SummaryResult? =
+    runCatching { HoneyApi.json.decodeFromString(SummaryResult.serializer(), json) }.getOrNull()

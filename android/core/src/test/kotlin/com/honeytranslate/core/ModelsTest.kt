@@ -36,4 +36,14 @@ class ModelsTest {
         assertEquals("The app key doesn't match the server. Check Settings.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
     }
+
+    @Test
+    fun jsonRoundTrip() {
+        val r = SummaryResult(
+            summary = "s", intensity = 3, intensityReason = "r",
+            emotionalState = EmotionalState("calm", emptyList(), "d"), disclaimer = "AI",
+        )
+        assertEquals(r, summaryResultFromJson(r.toJson()))
+        assertEquals(null, summaryResultFromJson("not json"))
+    }
 }
