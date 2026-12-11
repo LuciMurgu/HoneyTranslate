@@ -15,8 +15,10 @@ android {
         applicationId = "com.honeytranslate.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        // Play release builds pass these from CI (.github/workflows/play-release.yml):
+        // each Play upload needs a higher versionCode.
+        versionCode = providers.gradleProperty("honey.versionCode").orElse("2").get().toInt()
+        versionName = providers.gradleProperty("honey.versionName").orElse("0.1.1").get()
 
         // Server address and app key for release builds. Set them in
         // ~/.gradle/gradle.properties (not committed):
@@ -46,6 +48,19 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Play upload key. Only CI has it: the release workflow decrypts it and passes its
+        // path and password in these environment variables. Without them bundleRelease
+        // still builds, just unsigned.
+        val uploadStore = providers.environmentVariable("HONEY_UPLOAD_STORE_FILE").orNull
+        val uploadPassword = providers.environmentVariable("HONEY_UPLOAD_KEY_PASSWORD").orNull
+        if (uploadStore != null && uploadPassword != null) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = uploadPassword
+                keyAlias = "upload"
+                keyPassword = uploadPassword
+            }
+        }
     }
 
     buildTypes {
@@ -59,6 +74,7 @@ android {
         }
         release {
             buildConfigField("boolean", "PLAY_BILLING", "true")
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

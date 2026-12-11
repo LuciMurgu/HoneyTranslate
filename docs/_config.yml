@@ -1,0 +1,4 @@
+# GitHub Pages (Settings > Pages > Deploy from a branch, folder /docs).
+# Only the public pages are published; the internal how-to docs stay in the repo only.
+title: Honey Translate
+exclude: ["deploy.md","phone-test.md","play-store-checklist.md","song-generation.md","song-sales.md","store-listing.md","youtube-connect.md", "play-release.md", "play-listing"]

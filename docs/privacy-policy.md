@@ -1,6 +1,6 @@
 # Honey Translate privacy policy
 
-_Last updated: [DATE]_
+_Last updated: 11 December 2026_
 
 Honey Translate ("the app") is made by [DEVELOPER NAME] ("we"). This policy explains what
 happens to your data when you use the app. Contact: [CONTACT EMAIL].

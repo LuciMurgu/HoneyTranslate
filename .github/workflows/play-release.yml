@@ -1,0 +1,180 @@
+name: Play release
+
+# Builds the signed Android App Bundle (.aab) for Google Play and, once Play access is set
+# up, uploads it to a testing track. Lucian's steps: docs/play-release.md.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   HONEY_SERVER_URL           server the release talks to (same as the phone test)
+#   HONEY_APP_KEY              the server's HONEY_APP_KEY
+#   HONEY_UPLOAD_KEY_PASSWORD  any long password you make up. The first run creates the
+#                              Play *upload key*, encrypts it with this password and keeps
+#                              it in a private draft release "upload-key". Later runs reuse it.
+# Without HONEY_UPLOAD_KEY_PASSWORD the bundle is still built (to check the release build
+# compiles), but unsigned, and nothing is uploaded.
+#
+# Upload to Play happens on "Run workflow" (once this file is on the default branch) or on a
+# push whose commit message contains [play], when PLAY_WIF_PROVIDER and
+# PLAY_SERVICE_ACCOUNT below are filled in (printed by tools/play/setup-cloud.sh).
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Play track"
+        type: choice
+        options: [internal, alpha]
+        default: internal
+      upload:
+        description: "Upload to Google Play"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/project-thread-kw14gj]
+    paths: ["android/**", ".github/workflows/play-release.yml", "tools/play/**"]
+
+permissions:
+  contents: write   # private draft releases for the upload key and the bundle
+  id-token: write   # Workload Identity Federation sign-in to Google (no key files)
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+env:
+  PACKAGE: com.honeytranslate.app
+  # Not secret. Filled in after running tools/play/setup-cloud.sh in Cloud Shell.
+  PLAY_WIF_PROVIDER: ""
+  PLAY_SERVICE_ACCOUNT: ""
+  PRIVACY_POLICY_URL: https://lucimurgu.github.io/HoneyTranslate/privacy-policy.html
+  HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+  HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+  HONEY_UPLOAD_KEY_PASSWORD: ${{ secrets.HONEY_UPLOAD_KEY_PASSWORD }}
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        id: cfg
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          missing=""
+          for s in HONEY_SERVER_URL HONEY_APP_KEY HONEY_UPLOAD_KEY_PASSWORD; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Missing repository secrets:$missing. Building an UNSIGNED bundle only (nothing is uploaded)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          want=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then want="${{ inputs.upload }}"; fi
+          if [[ "$HEAD_MSG" == *"[play]"* ]]; then want=true; fi
+          echo "want_upload=$want" >> "$GITHUB_OUTPUT"
+          echo "track=${{ inputs.track || 'internal' }}" >> "$GITHUB_OUTPUT"
+          # Each Play upload needs a bigger versionCode than the last.
+          echo "version_code=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          echo "version_name=0.2.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Get the upload key (created on the first run)
+        if: steps.cfg.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          # Look the draft up through the API: drafts have no git tag, and a failed lookup
+          # must never lead to a second, different key.
+          rel=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                  --jq '[.[] | select(.tag_name=="upload-key")] | length')
+          if [ "$rel" -gt 0 ]; then
+            asset=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                  --jq '[.[] | select(.tag_name=="upload-key")][0].assets[] | select(.name=="upload-key.jks.enc") | .id')
+            test -n "$asset" || { echo "::error::Release upload-key has no upload-key.jks.enc"; exit 1; }
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > upload-key.jks.enc
+            echo "Using the existing upload key."
+          else
+            echo "No upload key yet: creating one."
+            keytool -genkeypair -keystore upload.jks -storetype PKCS12 -alias upload \
+              -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass:env HONEY_UPLOAD_KEY_PASSWORD -keypass:env HONEY_UPLOAD_KEY_PASSWORD \
+              -dname "CN=Honey Translate upload key"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in upload.jks -out upload-key.jks.enc \
+              -pass env:HONEY_UPLOAD_KEY_PASSWORD
+            keytool -exportcert -rfc -keystore upload.jks -alias upload \
+              -storepass:env HONEY_UPLOAD_KEY_PASSWORD > upload-certificate.pem
+            gh release create upload-key upload-key.jks.enc upload-certificate.pem \
+              --repo "$GITHUB_REPOSITORY" --draft --title "Play upload key (do not publish)" \
+              --notes "Encrypted with the HONEY_UPLOAD_KEY_PASSWORD secret. Keep this release as a draft and never delete it. If it is ever lost, ask Google Play support for an upload key reset (Play App Signing keeps the real app signing key)."
+            rm upload.jks
+          fi
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in upload-key.jks.enc -out upload.jks \
+               -pass env:HONEY_UPLOAD_KEY_PASSWORD 2>/dev/null; then
+            echo "::error::Could not unlock the upload key: HONEY_UPLOAD_KEY_PASSWORD is not the password it was created with."
+            exit 1
+          fi
+          echo "HONEY_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build the release bundle
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:bundleRelease \
+            "-Phoney.serverUrl=${HONEY_SERVER_URL:-https://example.invalid}" \
+            "-Phoney.appKey=$HONEY_APP_KEY" \
+            "-Phoney.privacyPolicyUrl=$PRIVACY_POLICY_URL" \
+            "-Phoney.versionCode=${{ steps.cfg.outputs.version_code }}" \
+            "-Phoney.versionName=${{ steps.cfg.outputs.version_name }}"
+          aab=app/build/outputs/bundle/release/app-release.aab
+          ls -l "$aab"
+          echo "Permissions in the release manifest (what Play's forms will see):"
+          find app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' \
+            -exec grep -ho 'uses-permission[^>]*android:name="[^"]*"' {} + | sed 's/.*name=//' | sort -u
+          if [ "${{ steps.cfg.outputs.signed }}" = "true" ]; then
+            jarsigner -verify "$aab" | tail -1
+          fi
+          name="HoneyTranslate-${{ steps.cfg.outputs.version_name }}.aab"
+          cp "$aab" "$RUNNER_TEMP/$name"
+          cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/mapping-${{ steps.cfg.outputs.version_name }}.txt" || true
+          echo "AAB=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Keep the bundle in a private draft release
+        if: steps.cfg.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="play-bundle") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create play-bundle "$AAB" "$RUNNER_TEMP"/mapping-*.txt \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Play bundle ${{ steps.cfg.outputs.version_name }} (versionCode ${{ steps.cfg.outputs.version_code }})" \
+            --notes "Signed with the upload key, from ${GITHUB_SHA::7}. For Play Console only: it contains the app key, so keep this a draft."
+
+      - name: Sign in to Google (Workload Identity Federation)
+        id: gauth
+        if: steps.cfg.outputs.signed == 'true' && steps.cfg.outputs.want_upload == 'true' && env.PLAY_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.PLAY_WIF_PROVIDER }}
+          service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Upload to Google Play
+        if: steps.gauth.outcome == 'success'
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.gauth.outputs.access_token }}
+        run: |
+          python3 tools/play/upload.py --aab "$AAB" --package "$PACKAGE" \
+            --track "${{ steps.cfg.outputs.track }}" \
+            --notes "Test build ${{ steps.cfg.outputs.version_name }}."
