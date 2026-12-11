@@ -55,11 +55,27 @@ class MainActivity : ComponentActivity() {
             viewModel.openEntry(it)
             return
         }
+        if (intent?.action == Intent.ACTION_SEND) {
+            // An exported chat ("Export chat" > Without media) arrives as a file, not as text.
+            sharedFile(intent)?.let {
+                viewModel.onSharedExport(it, intent.getStringExtra(Intent.EXTRA_SUBJECT))
+                return
+            }
+        }
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             else -> null
         }
         if (!text.isNullOrBlank()) viewModel.onSharedText(text)
+    }
+
+    private fun sharedFile(intent: Intent): android.net.Uri? {
+        val uri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        return uri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
     }
 }

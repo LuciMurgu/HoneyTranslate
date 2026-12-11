@@ -9,7 +9,9 @@ import com.honeytranslate.app.auto.FailedBursts
 import com.honeytranslate.app.auto.People
 import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
+import com.honeytranslate.core.ChatExport
 import com.honeytranslate.core.ChatTextParser
+import com.honeytranslate.app.past.ExportReader
 import com.honeytranslate.core.PulseMath
 import com.honeytranslate.core.Reaction
 import com.honeytranslate.core.HistoryEntry
@@ -51,6 +53,8 @@ sealed interface Screen {
     data object Taste : Screen
     /** Optional extras, offered once the person has settled in. */
     data object Improve : Screen
+    /** "Try it with a past message": how to export a chat, then the long moments found in it. */
+    data object Past : Screen
     /**
      * One summary. [focus] is what the person picked on Home before reading:
      * "song" = hear it as made music first, "known" = play the known song first.
@@ -106,6 +110,8 @@ data class UiState(
     /** "Connect YouTube" progress: reading likes right now, or the last problem. */
     val youtubeBusy: Boolean = false,
     val youtubeError: String? = null,
+    /** A WhatsApp export being read, in memory only. */
+    val past: PastState = PastState(),
 ) {
     val screen: Screen get() = stack.last()
 }
@@ -139,6 +145,35 @@ data class SaleState(
     val message: String? = null,
     val messageFor: String? = null,
 )
+
+enum class PastPhase { Howto, Reading, Who, Pick, Group, NotAChat, NoneFound }
+
+/** One long moment found in an exported chat, waiting to be read. Memory only. */
+data class Waiting(val other: String, val moment: ChatExport.Moment) {
+    val key: String get() = "$other#${moment.id}"
+}
+
+/**
+ * Exported chats, read on the phone. Several chats can be brought in one after another;
+ * each adds its long moments. The moments (message text) live only here, in memory,
+ * until they are read, let go, or the app closes. Never saved.
+ */
+data class PastState(
+    val phase: PastPhase = PastPhase.Howto,
+    /** The other person in the chat just brought in. */
+    val other: String? = null,
+    /** Two names to choose from when the export doesn't say who is who. */
+    val names: List<String> = emptyList(),
+    /** Long moments not read yet, from every chat brought in, newest chat first. */
+    val waiting: List<Waiting> = emptyList(),
+    /** [Waiting.key] being summarized right now. */
+    val busy: String? = null,
+    /** More moments being read in the background after the first. */
+    val queued: Int = 0,
+    val problem: String? = null,
+) {
+    val people: List<String> get() = waiting.map { it.other }.distinct()
+}
 
 data class PendingSong(val entryId: String, val vibe: String?, val style: String)
 
@@ -201,6 +236,16 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.stack.size <= 1) return false
         if (s.screen == Screen.Paste) job?.cancel()
+        if (s.screen == Screen.Past && s.past.busy != null) {
+            pastJob?.cancel()
+            _state.update { it.copy(past = it.past.copy(busy = null, queued = 0)) }
+        }
+        if (s.screen == Screen.Past && s.past.phase != PastPhase.Pick) {
+            // Leaving the how-to, a reading or a problem: keep only what's waiting.
+            if (s.past.phase == PastPhase.Reading || s.past.phase == PastPhase.Who) pastJob?.cancel()
+            pastParsed = null
+            _state.update { it.copy(past = it.past.copy(phase = if (it.past.waiting.isEmpty()) PastPhase.Howto else PastPhase.Pick)) }
+        }
         if (s.screen == Screen.Taste) tasteStore.skipOnboarding()
         _state.update { it.copy(stack = it.stack.dropLast(1), loading = false, error = null) }
         return true
@@ -221,13 +266,19 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun acceptConsent() {
         markConsent()
         _state.update { it.copy(askConsent = false) }
-        summarize()
+        val next = afterConsent
+        afterConsent = null
+        if (next != null) next() else summarize()
     }
 
     fun declineConsent() {
         pendingLabel = null
-        _state.update { it.copy(askConsent = false) }
+        afterConsent = null
+        _state.update { it.copy(askConsent = false, past = it.past.copy(busy = null, queued = 0)) }
     }
+
+    /** What to do once the AI-processing pop-up is accepted, when it isn't a pasted summary. */
+    private var afterConsent: (() -> Unit)? = null
 
     private fun markConsent() {
         settings.consentGiven = true
@@ -264,6 +315,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         settings.autoPackages = packages
         settings.autoEnabled = true
         _state.update { it.copy(autoPackages = packages, autoEnabled = true) }
+        com.honeytranslate.app.auto.HoneyNotificationListener.catchUpNow()
     }
 
     /** Step 4: a clearly labelled sample conversation, for when no real one is at hand. */
@@ -348,6 +400,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         settings.people = settings.people + name
         settings.recentSenders = settings.recentSenders.filterNot { People.matches(it, setOf(name)) }
         _state.update { it.copy(people = settings.people, recentSenders = settings.recentSenders) }
+        com.honeytranslate.app.auto.HoneyNotificationListener.catchUpNow()
     }
 
     fun removePerson(name: String) {
@@ -358,6 +411,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun setEveryone(on: Boolean) {
         settings.everyone = on
         _state.update { it.copy(everyone = on) }
+        if (on) com.honeytranslate.app.auto.HoneyNotificationListener.catchUpNow()
     }
 
     /** Hides the message at once; it's really deleted when the Undo snackbar goes away. */
@@ -372,6 +426,135 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         val id = _state.value.pendingDelete ?: return
         history.delete(id)
         _state.update { it.copy(pendingDelete = null) }
+    }
+
+    // --- past messages: WhatsApp exports ----------------------------------------------
+
+    private var pastJob: Job? = null
+
+    /** "Try it with a past message": the how-to, or the moments still waiting. */
+    fun openPast() {
+        if (!settings.onboardingDone) finishOnboarding()
+        _state.update {
+            val p = it.past
+            val next = if (p.waiting.isNotEmpty()) p.copy(phase = PastPhase.Pick, problem = null) else p.copy(phase = PastPhase.Howto, problem = null)
+            it.copy(past = next, stack = home() + Screen.Past)
+        }
+    }
+
+    /** "Add another chat": back to the how-to, keeping what's waiting. */
+    fun addAnotherChat() = _state.update { it.copy(past = it.past.copy(phase = PastPhase.Howto, problem = null)) }
+
+    /** "×" or "Let them go": forget every waiting moment. */
+    fun dismissPast() {
+        pastJob?.cancel()
+        _state.update { it.copy(past = PastState(), stack = if (it.screen == Screen.Past) home() else it.stack) }
+    }
+
+    /**
+     * An exported chat arrived (shared from WhatsApp, or chosen as a file). It is read on
+     * the phone; when the person is clear, the newest long moments are read straight away
+     * ([AUTO_READ]) and the others wait as rows to tap. Each chat adds to the list.
+     */
+    fun onSharedExport(uri: android.net.Uri, subject: String?) {
+        if (!settings.onboardingDone) finishOnboarding()
+        pastJob?.cancel()
+        _state.update {
+            it.copy(past = it.past.copy(phase = PastPhase.Reading, busy = null, queued = 0, problem = null), stack = listOf(Screen.Home, Screen.Past))
+        }
+        pastJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val parsed = withContext(Dispatchers.Default) {
+                runCatching {
+                    val export = withContext(Dispatchers.IO) { ExportReader.read(app, uri, subject) }
+                    export?.let { ChatExport.parse(it.text) to it.name }
+                }.getOrNull()
+            }
+            if (parsed == null || parsed.first.lines.isEmpty()) {
+                _state.update { it.copy(past = it.past.copy(phase = PastPhase.NotAChat)) }
+                return@launch
+            }
+            pastParsed = parsed.first
+            when (val who = ChatExport.whoIsOther(parsed.first, parsed.second, _state.value.myName)) {
+                is ChatExport.Who.Known -> findMoments(who.name)
+                is ChatExport.Who.Ask -> _state.update { it.copy(past = it.past.copy(phase = PastPhase.Who, names = who.names)) }
+                ChatExport.Who.Group -> { pastParsed = null; _state.update { it.copy(past = it.past.copy(phase = PastPhase.Group)) } }
+                ChatExport.Who.Nobody -> { pastParsed = null; _state.update { it.copy(past = it.past.copy(phase = PastPhase.NotAChat)) } }
+            }
+        }
+    }
+
+    /** The parsed export, only until its moments are found. */
+    private var pastParsed: ChatExport.Parsed? = null
+
+    /** "Whose messages?" answered. */
+    fun pickOther(name: String) = findMoments(name)
+
+    private fun findMoments(other: String) {
+        val parsed = pastParsed ?: return
+        pastParsed = null // the whole chat is let go; only its long moments stay, in memory
+        val found = ChatExport.moments(parsed, other).map { Waiting(other, it) }
+        if (found.isEmpty()) {
+            _state.update { it.copy(past = it.past.copy(phase = PastPhase.NoneFound, other = other)) }
+            return
+        }
+        // A chat brought in again replaces its own earlier moments; other chats stay.
+        _state.update {
+            it.copy(past = it.past.copy(phase = PastPhase.Pick, other = other, names = emptyList(), waiting = found + it.past.waiting.filterNot { w -> w.other == other }))
+        }
+        val auto = found.take(AUTO_READ).map { it.key }
+        if (!_state.value.consentGiven) {
+            afterConsent = { readInOrder(auto) }
+            _state.update { it.copy(askConsent = true) }
+        } else {
+            readInOrder(auto)
+        }
+    }
+
+    /** Tapped a waiting row: read that one. */
+    fun readMoment(key: String) {
+        if (_state.value.past.busy != null) return
+        if (!_state.value.consentGiven) {
+            afterConsent = { readInOrder(listOf(key)) }
+            _state.update { it.copy(askConsent = true) }
+            return
+        }
+        readInOrder(listOf(key))
+    }
+
+    /**
+     * Reads moments one after another. The first opens in the list as soon as it's ready;
+     * the rest arrive in the list while the person reads it.
+     */
+    private fun readInOrder(keys: List<String>) {
+        pastJob?.cancel()
+        pastJob = viewModelScope.launch {
+            var firstAt: Long? = null
+            keys.forEachIndexed { i, key ->
+                val w = _state.value.past.waiting.firstOrNull { it.key == key } ?: return@forEachIndexed
+                _state.update { it.copy(past = it.past.copy(busy = key, queued = keys.size - i - 1, problem = null)) }
+                try {
+                    val result = settings.api().summarize(
+                        SummaryRequest(w.moment.messages, w.other, taste = tasteStore.hints(), songWords = settings.messageWords)
+                    )
+                    // Read newest first; each older one goes just under it, so the list stays in order.
+                    val added = history.add(result, w.other, w.moment.messages.size, automatic = false, createdAt = firstAt?.let { it - i })
+                    if (firstAt == null) firstAt = added.createdAt
+                    val sent = (w.moment.end ?: w.moment.start)?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+                    history.update(added.id) { it.copy(sourceApp = "com.whatsapp", sentAt = sent) }
+                    _state.update {
+                        val left = it.past.copy(busy = null, waiting = it.past.waiting.filterNot { x -> x.key == key })
+                        if (i == 0) it.copy(past = left, stack = listOf(Screen.Home), expanded = added.id) else it.copy(past = left)
+                    }
+                } catch (e: HoneyApiException) {
+                    _state.update {
+                        it.copy(past = it.past.copy(busy = null, queued = 0, problem = e.message ?: "Couldn't read it. Try again in a moment."))
+                    }
+                    return@launch
+                }
+            }
+            _state.update { it.copy(past = it.past.copy(queued = 0)) }
+        }
     }
 
     override fun onCleared() {
@@ -800,6 +983,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 /** Shown only when the person picks "Try a sample". Clearly fictional. */
+/** Long moments read straight away from each chat brought in; the rest wait as rows. */
+private const val AUTO_READ = 2
+
 private val SAMPLE_CONVERSATION = """
 Ana: I can't believe you forgot again
 Ana: I told you three times this week that tonight mattered to me
