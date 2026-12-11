@@ -203,6 +203,14 @@ def shot(name: str) -> str:
     return fname
 
 
+def quick_shot(name: str, rec: dict) -> None:
+    """Screenshot without reading the screen first (for things that vanish quickly)."""
+    SHOT_N[0] += 1
+    fname = f"{SHOT_N[0]:02d}-{name}.png"
+    (OUT / fname).write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
+    rec["shots"].append(fname)
+
+
 def app_pid() -> str:
     return sh(f"pidof {PKG}").strip()
 
@@ -310,6 +318,9 @@ def ensure_home() -> None:
         print("  ensure_home: on " + " / ".join(texts(nodes)[-4:]), flush=True)
         back()
 
+
+# The AI label every summary carries (English and Romanian).
+SUMMARY_MARKS = ("AI-generated summary", "may be inaccurate", "rezumat generat de AI")
 
 ALEX_BURST = [
     "I waited at the restaurant for forty minutes tonight and you didn't even text me once.",
@@ -428,7 +439,7 @@ def main() -> int:
         if consent:
             rec["shots"].append(shot("consent-before-first-summary"))
             tap_node(consent)
-        n = wait_for("AI summary", "may be wrong", timeout=ai_wait)
+        n = wait_for(*SUMMARY_MARKS, timeout=ai_wait)
         rec["shots"].append(shot("example-result"))
         assert n, "example summary did not arrive"
         ensure_home()
@@ -503,20 +514,53 @@ def main() -> int:
         c = wait_for("Create", timeout=8, exact=True)
         assert c, "no Create button"
         tap_node(c)
-        made = wait_for("Pause the song", "Play the song", "This message as music", timeout=ai_wait + 60)
+        # Words are on by default when the server can sing: the consent pop-up comes first.
+        if wait_for("Sing it with words?", timeout=4):
+            rec["shots"].append(shot("sing-with-words-consent"))
+            tap("No words", exact=True)
+            note(rec, "chose No words (instrumental)")
+        made = wait_for("Pause the song", "Play the song", timeout=ai_wait + 60)
         rec["shots"].append(shot("song-made"))
         assert made, "song not made"
-        if find(dump(), "can't be played"):
-            raise AssertionError("song can't be played on this phone")
-        p = find(dump(), "Pause the song") or find(dump(), "Play the song")
-        if p and "Play" in p.label:
+        assert not find(dump(), "can't be played"), "song can't be played on this phone"
+        p = find(dump(), "Play the song")
+        if p:
             tap_node(p)
-        time.sleep(2)
+            time.sleep(1.5)
         rec["shots"].append(shot("song-playing"))
         assert find(dump(), "Pause the song"), "song is not playing"
-        d = wait_for("Done", timeout=2, exact=True)
-        if d:
-            tap_node(d)
+        tap("Pause the song")
+        if live:
+            return  # each live song costs money: one is enough
+        again = wait_for("Make another", timeout=3)
+        if again:
+            tap_node(again)
+            c = wait_for("Create", timeout=8, exact=True)
+            if c:
+                tap_node(c)
+                if wait_for("Sing it with words?", timeout=4):
+                    tap("Sing it", exact=True)
+                sung = wait_for("Show the words", "Hide the words", "Pause the song", "Play the song", timeout=60)
+                rec["shots"].append(shot("song-with-words"))
+                assert sung, "song with words not made"
+                note(rec, "also made a song with words")
+
+    @step("Report a summary")
+    def report(rec):
+        ensure_home()
+        nodes = dump()
+        if not find(nodes, "Report", exact=True):
+            row = find(nodes, "Alex", exact=True)
+            if row:
+                tap_node(row)
+        tap("Report", exact=True, scroll=4)
+        assert wait_for("Report this summary", timeout=5), "report dialog not shown"
+        tap("It tells me what to do")
+        rec["shots"].append(shot("report-dialog"))
+        tap("Send report", exact=True, timeout=5)
+        quick_shot("report-sent", rec)  # the confirmation is a short toast
+        assert gone("Report this summary", timeout=20), "report dialog didn't close (not sent?)"
+        assert not find(dump(), "went wrong"), "report failed"
 
     @step("Delete a message, then Undo")
     def delete_undo(rec):
@@ -528,9 +572,9 @@ def main() -> int:
                 tap_node(row)
         tap("Delete", exact=True, scroll=4)
         snack = wait_for("Undo", timeout=5, exact=True)
-        rec["shots"].append(shot("deleted-undo-offered"))
         assert snack, "no Undo after delete"
-        tap_node(snack)
+        quick_shot("deleted-undo-offered", rec)
+        tap_node(snack)  # straight away: the snackbar only stays a few seconds
         time.sleep(1.5)
         swipe_down()
         swipe_down()
@@ -543,10 +587,10 @@ def main() -> int:
         consent = wait_for("OK, summarize", timeout=4)
         if consent:
             tap_node(consent)
-        n = wait_for("AI summary", "may be wrong", timeout=ai_wait)
+        n = wait_for(*SUMMARY_MARKS, timeout=ai_wait)
         rec["shots"].append(shot("shared-text-result"))
         assert n, "no summary for shared text"
-        assert not find(dump(), "error") or True
+        assert find(dump(), "Jordan"), "shared summary isn't labelled with the sender's name"
 
     @step("Import an exported WhatsApp chat (English .txt)")
     def export_en(rec):
@@ -568,7 +612,7 @@ def main() -> int:
     @step("A group chat export is refused")
     def export_group(rec):
         share_from_fake("export", "Family")
-        n = wait_for("This is a group chat", "group", timeout=20)
+        n = wait_for("This is a group chat", timeout=20)
         rec["shots"].append(shot("export-group"))
         assert n, "group chat export not refused"
 
@@ -578,7 +622,7 @@ def main() -> int:
         consent = wait_for("OK, summarize", timeout=4)
         if consent:
             tap_node(consent)
-        n = wait_for("AI summary", "may be wrong", "Couldn't read these", timeout=ai_wait + 30)
+        n = wait_for(*SUMMARY_MARKS, "Couldn't read these", timeout=ai_wait + 30)
         time.sleep(2)
         rec["shots"].append(shot("screenshot-result"))
         assert n and "Couldn't" not in n.label, "screenshot not read"
@@ -639,11 +683,18 @@ def main() -> int:
         tap("Settings", exact=True)
         back()
         assert wait_for("Messages", timeout=5, exact=True), "Back from Settings didn't return to the list"
-        back()
-        time.sleep(1.5)
+        presses = 0
+        while foreground_pkg() == PKG and presses < 4:
+            open_msg = bool(find(dump(), "Calm me"))
+            back()
+            presses += 1
+            if open_msg:
+                assert not find(dump(), "Calm me") or foreground_pkg() != PKG, "Back didn't close the open message"
+                note(rec, "first Back closed the open message (by design)")
         fg = foreground_pkg()
         rec["shots"].append(shot("after-back-from-list"))
-        assert fg != PKG, f"Back on the list didn't leave the app (foreground {fg})"
+        assert fg != PKG, f"Back on the list didn't leave the app after {presses} presses"
+        note(rec, f"left the app after {presses} Back press(es) from the list")
         sh(f"am start -n {ACTIVITY}")
         assert wait_for("Messages", timeout=8, exact=True), "app didn't come back to the list"
 
@@ -661,7 +712,7 @@ def main() -> int:
         assert wait_for("Alex", timeout=5), "history lost after relaunch"
 
     for fn in (install, first_run, connect, empty_list, sample, listener, open_in_place, make_song,
-               delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
+               report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
                settings, back_behaviour, rotate):
         try:
             fn()

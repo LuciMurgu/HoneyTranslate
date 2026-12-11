@@ -7,6 +7,16 @@ import org.junit.Test
 class ModelsTest {
 
     @Test
+    fun screenshotRequestAlwaysSendsMediaType() {
+        // The server requires media_type; a default value here would be left out of the JSON.
+        val body = HoneyApi.json.encodeToString(
+            ScreenshotRequest.serializer(),
+            ScreenshotRequest(listOf(ScreenshotImage("image/jpeg", "QUJD"))),
+        )
+        assertTrue(body, body.contains("\"media_type\":\"image/jpeg\""))
+    }
+
+    @Test
     fun decodesBackendResponse() {
         val body = """
         {"summary":"She feels ignored.","key_points":["Plans cancelled twice"],"intensity":7,
@@ -53,6 +63,10 @@ class ModelsTest {
         val api = HoneyApi("http://x")
         assertEquals("Honey Translate couldn't connect to its server. Try updating the app.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
+        assertEquals(
+            "Honey Translate's server is having trouble right now. Try again in a few minutes.",
+            api.errorMessage(503, """{"detail":"Server is not configured (HONEY_APP_KEY)"}"""),
+        )
     }
 
     @Test
