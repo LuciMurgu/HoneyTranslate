@@ -1,0 +1,120 @@
+"""Personal song ranking from the listener's on-device taste.
+
+The learning happens on the phone: onboarding answers plus thumbs up/down feed a
+small Beta-Bernoulli learner per vibe (Thompson sampling, so it keeps exploring).
+Each request carries only the result, a few numbers and up to 15 artist names
+(`Taste`). This module turns that into an order over the songs MusicBrainz
+verified. The server keeps nothing between requests.
+
+Scoring, per verified candidate (higher is better):
+
+    vibe fit     sum over vibes of learned weight x the song's share of that vibe
+    goal fit     afterwards slot only: closeness to what the listener wants music
+                 to do after a hard message (calm / lift / feel)
+    era          the song comes from the listener's era (or next to it); with no
+                 era chosen, the house default leans to songs from before 2010
+    artists      the listener named the artist, or keeps liking them
+    model order  small bonus for the order Claude proposed, so ties keep its pick
+
+Care limit: the message song mirrors the sender's mood. Sad music can deepen a
+low mood for people who ruminate, so message songs darker than the listener's
+floor (default -0.6 valence) are dropped. The floor is never below -0.85, even
+when the listener asks to "feel it".
+"""
+
+from __future__ import annotations
+
+import math
+
+from .music import Candidate, MatchContext, Slot, normalize, vibe_profile
+from .schema import SongIdea, Taste
+
+DEFAULT_MIRROR_FLOOR = -0.6
+FEEL_MIRROR_FLOOR = -0.85
+MIN_MIRROR_FLOOR = -0.85
+
+# Where each after-goal sits on the valence/arousal plane.
+GOAL_TARGETS: dict[str, tuple[float, float]] = {
+    "calm": (0.2, -0.7),  # quiet, settled
+    "lift": (0.55, 0.0),  # gently warmer, not forced cheer
+    "feel": (-0.3, -0.4),  # stays near the feeling, but slower
+}
+
+W_VIBE = 1.0
+W_GOAL = 0.6
+W_ERA_EXACT = 0.4
+W_ERA_NEAR = 0.15
+W_ARTIST = 0.6
+# House default (Lucian, Dec 2026): mostly older music, newer only for hits or indie.
+CLASSIC_BEFORE = 2010
+W_CLASSIC = 0.25
+W_ORDER = 0.15
+
+
+def mirror_floor(taste: Taste | None) -> float:
+    """The darkest message song this listener is shown."""
+    if taste is None:
+        return DEFAULT_MIRROR_FLOOR
+    if taste.mirror_floor is not None:
+        return max(MIN_MIRROR_FLOOR, taste.mirror_floor)
+    return FEEL_MIRROR_FLOOR if taste.after_goal == "feel" else DEFAULT_MIRROR_FLOOR
+
+
+def _era_start(era: str) -> int:
+    return int(era[:4])
+
+
+def _artist_hit(names: list[str], credited: str) -> bool:
+    credit = normalize(credited)
+    for name in names:
+        n = normalize(name)
+        if n and (n == credit or n in credit.split(" and ")):
+            return True
+    return False
+
+
+def score(candidate: Candidate, slot: Slot, taste: Taste, order: int) -> float:
+    idea, match = candidate.idea, candidate.match
+    _, mix = vibe_profile(idea.valence, idea.arousal)
+    weights = taste.message_vibes if slot == "message_song" else taste.after_vibes
+    s = W_VIBE * sum(weights.get(v, 1.0) * share for v, share in mix.items())
+
+    if slot == "after_song" and taste.after_goal:
+        tv, ta = GOAL_TARGETS[taste.after_goal]
+        dist = math.hypot(idea.valence - tv, idea.arousal - ta)  # 0 .. ~2.8
+        s -= W_GOAL * dist
+
+    if match.year and match.year.isdigit():
+        year = int(match.year)
+        if taste.era:
+            start = _era_start(taste.era)
+            if start <= year < start + 10:
+                s += W_ERA_EXACT
+            elif start - 10 <= year < start + 20:
+                s += W_ERA_NEAR
+        elif year < CLASSIC_BEFORE:
+            s += W_CLASSIC
+
+    if taste.artists and _artist_hit(taste.artists, match.artist):
+        s += W_ARTIST
+
+    return s - W_ORDER * order
+
+
+def allowed(slot: Slot, idea: SongIdea, taste: Taste | None) -> bool:
+    """Checked before the catalog lookup, for every listener (with or without taste):
+    too-dark message songs and artists the listener keeps turning down are skipped."""
+    if slot == "message_song" and idea.valence < mirror_floor(taste):
+        return False
+    return not (taste and _artist_hit(taste.avoid_artists, idea.artist))
+
+
+class TasteRanker:
+    """SongRanker that orders verified songs by the listener's taste (see module doc)."""
+
+    def rank(self, slot: Slot, candidates: list[Candidate], context: MatchContext) -> list[Candidate]:
+        taste = context.taste or Taste()
+        kept = [c for c in candidates if allowed(slot, c.idea, taste)]
+        scored = [(score(c, slot, taste, i), i, c) for i, c in enumerate(kept)]
+        scored.sort(key=lambda t: (-t[0], t[1]))
+        return [c for _, _, c in scored]

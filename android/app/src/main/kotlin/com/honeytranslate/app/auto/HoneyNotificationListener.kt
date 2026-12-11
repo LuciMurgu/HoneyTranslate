@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.honeytranslate.app.History
 import com.honeytranslate.app.Settings
+import com.honeytranslate.app.TasteStore
 import com.honeytranslate.core.BurstCollector
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
@@ -69,7 +70,9 @@ class HoneyNotificationListener : NotificationListenerService() {
         val burst = collector.takeIfReady(key, System.currentTimeMillis()) ?: return
         val api = settings.api()
         try {
-            val result = api.summarize(SummaryRequest(burst.messages, burst.senderName))
+            val result = api.summarize(
+                SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints())
+            )
             val entry = History.get(this).add(result, burst.senderName, burst.messages.size, automatic = true)
             SummaryNotifier.post(this, key, entry)
         } catch (e: HoneyApiException) {
