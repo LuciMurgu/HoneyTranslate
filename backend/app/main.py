@@ -46,9 +46,11 @@ log = logging.getLogger("honey")
 
 
 @lru_cache
-def get_summarizer() -> Summarizer:
+def get_summarizer() -> Summarizer | None:
     # HONEY_MUSIC=off turns song picks off for the whole server.
     music_on = os.environ.get("HONEY_MUSIC", "on").lower() != "off"
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        return None  # answered as "not configured" instead of a bare 500
     return Summarizer(music_catalog=MusicBrainzCatalog() if music_on else None)
 
 
@@ -149,10 +151,21 @@ def limit_summaries(install_id: str = Depends(require_install)) -> str:
     if wait := limits.global_day.hit("*"):
         raise _too_many(wait, "Honey Translate is very busy today. Please try again later.")
     if wait := limits.per_hour.hit(install_id):
+        limits.global_day.refund("*")
         raise _too_many(wait, f"You've reached {limits.per_hour.limit} summaries this hour. Try again later.")
     if wait := limits.per_day.hit(install_id):
+        limits.global_day.refund("*")
+        limits.per_hour.refund(install_id)
         raise _too_many(wait, f"You've reached {limits.per_day.limit} summaries today. Try again tomorrow.")
     return install_id
+
+
+def _refund_summary(install_id: str) -> None:
+    """A summary that failed cost the person nothing, so it doesn't count against them."""
+    limits = get_limits()
+    limits.global_day.refund("*")
+    limits.per_hour.refund(install_id)
+    limits.per_day.refund(install_id)
 
 
 class RegisterResponse(BaseModel):
@@ -178,20 +191,29 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/v1/summarize", response_model=SummaryResult, dependencies=[Depends(limit_summaries)])
+@app.post("/v1/summarize", response_model=SummaryResult)
 def summarize(
-    request: SummaryRequest, summarizer: Summarizer = Depends(get_summarizer)
+    request: SummaryRequest,
+    install_id: str = Depends(limit_summaries),
+    summarizer: Summarizer | None = Depends(get_summarizer),
 ) -> SummaryResult:
+    if summarizer is None:
+        _refund_summary(install_id)
+        raise HTTPException(status_code=503, detail="Server is not configured (ANTHROPIC_API_KEY)")
     try:
         return summarizer.summarize(request)
-    except SummarizerError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except anthropic.RateLimitError as exc:
-        raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
-    except anthropic.APIStatusError as exc:
-        raise HTTPException(status_code=502, detail="AI service error") from exc
-    except anthropic.APIConnectionError as exc:
-        raise HTTPException(status_code=503, detail="AI service unreachable") from exc
+    except Exception as exc:
+        # A failed summary cost the person nothing, so it doesn't count against them.
+        _refund_summary(install_id)
+        if isinstance(exc, SummarizerError):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, anthropic.RateLimitError):
+            raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
+        if isinstance(exc, anthropic.APIStatusError):
+            raise HTTPException(status_code=502, detail="AI service error") from exc
+        if isinstance(exc, anthropic.APIConnectionError):
+            raise HTTPException(status_code=503, detail="AI service unreachable") from exc
+        raise
 
 
 class SummaryReport(BaseModel):
@@ -317,7 +339,12 @@ class SongStory(BaseModel):
 
     summary: str = Field(min_length=1, max_length=2000)
     key_points: list[str] = Field(default_factory=list, max_length=8)
-    phrases: list[str] = Field(default_factory=list, max_length=5, description="Song phrases from the summary result")
+    phrases: list[str] = Field(
+        default_factory=list,
+        max_length=2,
+        description="Only with the reader's 'Use words from the message' opt-in: up to 2 phrases",
+    )
+    voice: str = Field(default="", max_length=120, description="How the sender writes (a description, not a quote)")
     names: list[str] = Field(default_factory=list, max_length=4, description="Sender and reader names, to keep out")
 
     @field_validator("key_points", "phrases", "names")
@@ -385,6 +412,9 @@ class SongResponse(BaseModel):
     seed: int | None = None
     words: bool = False
     lyrics: str | None = Field(default=None, description="The sung words, shown with the AI label")
+    personal_use: bool = Field(
+        default=False, description="Made with words from the message (reader's opt-in): personal use only"
+    )
 
 
 @app.post("/v1/song/options", response_model=SongOptions)
@@ -450,6 +480,8 @@ def make_song(
                 language=lang,
                 mood=recipe.describe(),
                 names=story.names,
+                voice=story.voice,
+                landing=body.after_goal,
             )
             song = composer.compose_sung(recipe, lyrics)
         else:
@@ -462,6 +494,13 @@ def make_song(
         raise HTTPException(status_code=502, detail="Couldn't make the song right now. Try again later.") from exc
     r = song.recipe
     label = (SUNG_LABEL_RO if ro else SUNG_LABEL) if song.lyrics else (SONG_LABEL_RO if ro else SONG_LABEL)
+    personal = bool(song.lyrics and body.story and body.story.phrases)
+    if personal:
+        label += (
+            " Conține cuvinte din mesaj: doar pentru uz personal."
+            if ro
+            else " It uses words from the message: for personal use only."
+        )
     return SongResponse(
         audio_b64=song.audio_b64,
         mime=song.mime,
@@ -477,4 +516,5 @@ def make_song(
         seed=song.seed,
         words=song.lyrics is not None,
         lyrics=song.lyrics.plain() if song.lyrics else None,
+        personal_use=personal,
     )

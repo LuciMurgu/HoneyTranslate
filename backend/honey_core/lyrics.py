@@ -1,10 +1,13 @@
 """Words for "Hear this message as music" (the optional sung version).
 
-Claude writes short lyrics that retell the message as a song, from the AI
-summary, its key points and up to three short phrases Claude picked from the
-sender's own words when it summarized (see `song_phrases` in the prompt). The
-raw conversation is never needed here and is never sent to the music provider:
-the provider receives only the finished lyrics and the fixed-word music
+Claude writes short lyrics that retell the message as a song, from what the
+phone keeps: the AI summary, its key points, the feelings, a short note on how
+the sender writes (`sender_voice`, a description, never a quote) and where the
+reader likes to land (calm / lift / feel). Songs contain no words of the sender,
+unless the reader opted in to "Use words from the message" (personal use): then
+up to two short, de-identified phrases picked at summary time may be woven in.
+The raw conversation is never needed here and is never sent to the music
+provider: it receives only the finished lyrics and the fixed-word music
 description from song_recipe.
 
 Rules the lyrics follow (checked again in code after Claude writes them):
@@ -12,7 +15,7 @@ Rules the lyrics follow (checked again in code after Claude writes them):
   where the summary is unsure; no new facts;
 - never advice, never blame or labels for either person, no taking sides;
 - no names, places, dates, numbers or contact details;
-- at most two of the sender's phrases, woven in briefly;
+- the sender's own words only if the reader opted in, at most two phrases;
 - in the summary's language; short (two verses and a chorus at most).
 """
 
@@ -71,6 +74,33 @@ def clean_phrases(phrases: list[str], names: list[str] | None = None) -> list[st
     return out[:MAX_PHRASES]
 
 
+_WORD = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _words(text: str) -> list[str]:
+    return [w.casefold() for w in _WORD.findall(text)]
+
+
+def clean_voice(voice: str, source: str, names: list[str] | None = None) -> str:
+    """A short description of how the sender writes, or "" if it quotes them.
+
+    Copying is caught by any 3-word run shared with the sender's messages, or quote
+    marks; names, digits and contacts are not allowed either."""
+    voice = _SPACE.sub(" ", voice or "").strip()
+    if not voice or len(voice) > 100 or re.search(r"[\"“”„«»]", voice):
+        return ""
+    if _DIGITS.search(voice) or _CONTACT.search(voice) or contains_advice(voice):
+        return ""
+    pattern = _names_re(names or [])
+    if pattern and pattern.search(voice):
+        return ""
+    v, src = _words(voice), _words(source)
+    grams = {tuple(src[i : i + 3]) for i in range(len(src) - 2)}
+    if any(tuple(v[i : i + 3]) in grams for i in range(len(v) - 2)):
+        return ""
+    return voice
+
+
 class LyricSection(BaseModel):
     part: str = Field(description="verse, chorus or bridge")
     lines: list[str] = Field(description="2-4 short sung lines")
@@ -104,13 +134,18 @@ You write short song lyrics that retell one message as a song, for the person \
 who received it. The app labels the song as an AI interpretation.
 
 You get an AI summary of what the sender said, its key points, the feelings it \
-may carry, and up to three short phrases from the sender's own words.
+may carry, a note on how the sender writes, where the song should land, and \
+sometimes up to two short phrases from the sender's own words.
 
 Write lyrics that:
 - retell the sender's side faithfully, sung in the first person as the sender \
 ("I"), staying within what the summary says. Where the summary is unsure, stay \
 unsure. Add no new facts, events or promises.
-- may weave in at most two of the given phrases, briefly. Never invent quotes.
+- sound like the sender as the voice note describes (rhythm, plainness, tone), \
+in your own words. Use the sender's own words only if phrases are given, then \
+at most two, briefly. Never invent quotes.
+- let the last section move gently toward where the song should land, without \
+telling anyone what to feel or do.
 - never give advice or tell anyone what to do, say or feel; never blame, judge \
 or label either person; never take sides; no mental-health terms.
 - contain no names, nicknames, places, dates, numbers or contact details.
@@ -128,10 +163,27 @@ def _neutral(text: str) -> str:
     return text.replace("</story", "</ story").replace("<story", "< story")
 
 
-def render_story(summary: str, key_points: list[str], phrases: list[str], feelings: list[str], language: str, mood: str) -> str:
+LANDINGS = {
+    "calm": "settled and quiet",
+    "lift": "a little warmer, hopeful but not forced",
+    "feel": "staying close to the feeling, slower",
+}
+
+
+def render_story(
+    summary: str,
+    key_points: list[str],
+    phrases: list[str],
+    feelings: list[str],
+    language: str,
+    mood: str,
+    voice: str = "",
+    landing: str | None = None,
+) -> str:
     parts = [
         f"Language: {language}",
         f"Music: {mood}",
+        f"Land: {LANDINGS.get(landing or '', 'settled and quiet')}",
         "<story>",
         "Summary: " + _neutral(summary),
     ]
@@ -139,6 +191,8 @@ def render_story(summary: str, key_points: list[str], phrases: list[str], feelin
         parts.append("Key points:\n" + "\n".join("- " + _neutral(k) for k in key_points))
     if feelings:
         parts.append("Feelings it may carry: " + ", ".join(_neutral(f) for f in feelings))
+    if voice:
+        parts.append("How the sender writes: " + _neutral(voice))
     if phrases:
         parts.append("Sender's phrases:\n" + "\n".join("- " + _neutral(p) for p in phrases))
     parts.append("</story>")
@@ -191,9 +245,12 @@ class LyricsWriter:
         language: str,
         mood: str,
         names: list[str],
+        voice: str = "",
+        landing: str | None = None,
     ) -> Lyrics:
-        phrases = clean_phrases(phrases, names)
-        user = render_story(summary, key_points[:6], phrases, feelings[:4], language, mood)
+        phrases = clean_phrases(phrases, names)[:2]
+        voice = clean_voice(voice, "", names)
+        user = render_story(summary, key_points[:6], phrases, feelings[:4], language, mood, voice, landing)
         try:
             response = self.client.beta.messages.parse(
                 model=self.model,

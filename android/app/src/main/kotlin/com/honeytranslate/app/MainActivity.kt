@@ -29,10 +29,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Access as of the last resume, to confirm the moment it is switched on. */
+    private var lastGranted: Boolean? = null
+
     override fun onResume() {
         super.onResume()
         // The user may have just come back from the notification-access screen.
-        viewModel.onResume(NotificationAccess.isGranted(this))
+        val granted = NotificationAccess.isGranted(this)
+        if (granted && lastGranted == false) {
+            val s = viewModel.state.value
+            val msg = if (s.people.isEmpty() && !s.everyone) "Connected. Now choose whose messages to read." else "Connected. Long messages will wait for you here."
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+        lastGranted = granted
+        viewModel.onResume(granted)
     }
 
     override fun onNewIntent(intent: Intent) {

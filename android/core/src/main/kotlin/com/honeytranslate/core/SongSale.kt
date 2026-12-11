@@ -51,7 +51,11 @@ object SongSale {
     fun fileName(made: MadeSong, date: String): String {
         val what = made.describe.substringBefore(" · ").ifBlank { "Song" }
             .replace(Regex("""[^\p{L}\p{N} ]"""), "").trim().take(40)
-        val kind = if (made.lyrics.isNullOrBlank()) "AI instrumental" else "AI song"
+        val kind = when {
+            made.lyrics.isNullOrBlank() -> "AI instrumental"
+            made.personalUse -> "AI song, personal use"
+            else -> "AI song"
+        }
         return "Honey Translate - $what ($kind) - $date.mp3"
     }
 }

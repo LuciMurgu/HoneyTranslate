@@ -2,6 +2,7 @@ package com.honeytranslate.app.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -73,20 +74,22 @@ private const val WHATSAPP = "com.whatsapp"
 private data class Goal(val key: String, val title: String, val color: Color)
 
 private val goals = listOf(
-    Goal("calm", "Calm me down", Deep.Calm),
-    Goal("lift", "Lift me a little", Deep.Honey),
-    Goal("feel", "Let me feel it first", Deep.Mind),
+    Goal("calm", "Calm me", Deep.Calm),
+    Goal("feel", "Feel it", Deep.Mind),
+    Goal("lift", "Lift me", Deep.Honey),
 )
 private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000s", "2010s" to "2010s", "2020s" to "Today")
 
 /**
- * First run, four light steps, every one with a default so "Continue" always works:
- * 1. your name, 2. a few music taps, 3. connect WhatsApp, 4. see a first summary.
+ * First run, three light steps: 1. your name, 2. whose messages + connect WhatsApp,
+ * 3. done. (The music question is asked in context, inside the first open message.)
  * No agreements up front: each one pops up at the moment it's needed.
  */
 @Composable
 fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
     var step by rememberSaveable { mutableStateOf(0) }
+    // Back steps back through the first run (connect -> name) instead of closing the app.
+    BackHandler(enabled = step > 0) { step = if (step == 3) 2 else 0 }
     Column(
         Modifier
             .fillMaxSize()
@@ -95,9 +98,9 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
             .padding(horizontal = 24.dp),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dots(step, 4)
+            Dots(if (step == 0) 0 else if (step == 2) 1 else 2, 3)
             Spacer(Modifier.weight(1f))
-            if (step in 1..2) {
+            if (step == 2) {
                 TextButton(onClick = {
                     if (step == 1) viewModel.skipTaste() // no music questions later on the result screen
                     step += 1
@@ -112,7 +115,7 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
         ) { s ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (s) {
-                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = 1 }
+                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = 2 }
                     1 -> TasteStep { era, goal -> viewModel.saveFirstRunTaste(era, goal); step = 2 }
                     2 -> ConnectStep(state, viewModel) { step = 3 }
                     else -> FirstSummaryStep(state, viewModel)
@@ -128,7 +131,7 @@ private fun Title(first: String, second: String) {
         buildAnnotatedString {
             append(first)
             append("\n")
-            withStyle(SpanStyle(color = Deep.Honey)) { append(second) }
+            withStyle(SpanStyle(color = Deep.TextDim)) { append(second) }
         },
         style = MaterialTheme.typography.headlineMedium,
         modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
@@ -248,14 +251,16 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     // Back from Android's settings with access on: move on by itself.
     LaunchedEffect(state.notificationAccess, asked) { if (asked && state.notificationAccess) onNext() }
 
-    Title("Connect WhatsApp", "and we'll catch the long ones.")
-    Hint("When someone sends a long burst of messages, you get a calm summary. Group chats are skipped.")
+    Title("Whose long messages?", "Then connect WhatsApp.")
+    Hint("Type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored. Muted chats send no notification, so they aren't seen.")
+    Spacer(Modifier.height(12.dp))
+    PeoplePicker(state, viewModel)
     FlowRow(
         Modifier.padding(top = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        KnownApps.all.filter { it.packageName != "com.whatsapp.w4b" }.forEach { app ->
+        KnownApps.all.forEach { app ->
             Pill(app.label, selected = app.packageName in picked) {
                 picked = if (app.packageName in picked) picked - app.packageName else picked + app.packageName
             }
@@ -263,12 +268,13 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     }
     val label = when {
         picked.isEmpty() -> "Pick an app"
+        state.people.isEmpty() && !state.everyone -> "Add someone first"
         picked == setOf(WHATSAPP) -> "Connect WhatsApp"
         else -> "Connect ${picked.size} apps"
     }
     Button(
         onClick = { disclosure = true },
-        enabled = picked.isNotEmpty(),
+        enabled = picked.isNotEmpty() && (state.people.isNotEmpty() || state.everyone),
         modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(52.dp),
     ) { Text(label, style = MaterialTheme.typography.titleMedium) }
     TextButton(onClick = onNext, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -283,8 +289,12 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
             title = { Text("Read incoming messages?") },
             text = {
                 Text(
-                    "Honey Translate will read the notifications of the apps you picked, including " +
-                        "message text and the sender's name.\n\nWhen someone sends a long burst, that text " +
+                    (if (state.everyone) "Honey Translate will read the notifications of the apps you picked, including " +
+                        "message text and the sender's name. Group chats are skipped."
+                    else "Honey Translate will read the notifications of the apps you picked, and keep only " +
+                        "messages from ${state.people.sorted().joinToString(", ")}. Anyone else's are ignored " +
+                        "as they arrive (only their name is kept, so you can add them later).") +
+                        "\n\nWhen a chosen person sends a long burst, that text " +
                         "goes to our server and to Anthropic's Claude AI to make a summary. We don't store " +
                         "your messages; the summary stays on this phone for 7 days. Summaries are AI " +
                         "readings: they may be wrong and are never advice.\n\nYou can turn this off any " +
@@ -317,7 +327,7 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
     )
     if (connected) {
         Title("You're all set.", "Long messages will wait for you.")
-        Hint("Each one shows up in your list with its vibe and a short gist. Before reading, you can listen to songs that say it, or make one from it.")
+        Hint("Each one waits in your list with a short gist. Tap it to read it, then pick Calm me, Feel it or Lift me for songs that fit.")
     } else {
         Title("That's it.", "Your list is ready.")
         Hint("Connect WhatsApp anytime from the list. Until then, see how a message looks with an example.")

@@ -70,6 +70,13 @@ fun ImproveScreen(state: UiState, viewModel: SummaryViewModel) {
             )
             LinkRow("Artists you love", "A few names help pick songs that sound like you.") { viewModel.openTaste() }
             HorizontalDivider(color = Deep.Line)
+            SwitchRow(
+                "More about each message and song",
+                "Key points, thumbs up or down, song style options and Peek the waves.",
+                state.extras,
+                viewModel::setExtras,
+            )
+            HorizontalDivider(color = Deep.Line)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -85,7 +92,7 @@ fun ImproveScreen(state: UiState, viewModel: SummaryViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text("Ask how a message landed", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "One tap under a summary. It helps choose the song for afterwards.",
+                        "One tap inside a message. It helps choose the songs. Needs the switch above.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -135,5 +142,24 @@ fun ImproveInvite(viewModel: SummaryViewModel) {
             androidx.compose.material3.TextButton(onClick = viewModel::answerImproveInvite) { Text("No thanks", color = Deep.TextDim) }
             androidx.compose.material3.TextButton(onClick = viewModel::openImprove) { Text("Show me") }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, line: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 72.dp)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

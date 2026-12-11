@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -73,7 +74,7 @@ import java.io.File
  * Hidden when the server has no music provider, or when a safety concern was flagged.
  */
 @Composable
-fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel, simple: Boolean = !state.extras) {
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
     val options = state.songMaker.options
     if (options?.available != true || !SongMaking.allowed(entry.result)) return
@@ -94,7 +95,10 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         if (made != null && file != null && !making) {
             MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
             KeepSong(entry, state, viewModel)
-            TextButton(onClick = { choosing = true }, enabled = state.songMaker.making == null) {
+            TextButton(
+                onClick = { if (simple) viewModel.makeSong(entry, vibe, style, words) else choosing = true },
+                enabled = state.songMaker.making == null,
+            ) {
                 Text("Make another", color = Deep.TextDim)
             }
         } else {
@@ -111,13 +115,19 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Hear this message as music", style = MaterialTheme.typography.titleMedium)
+                    Text("Make a song", style = MaterialTheme.typography.titleMedium)
                     if (making) {
                         Text(
                             if (sings) "Writing the words and making your song…" else "Making your song…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    } else if (simple) {
+                        Text(
+                            if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         Text(
@@ -143,7 +153,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                     FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
                 }
             }
-            Text(
+            // The simple row's subtitle already says it's AI-made; this line keeps the open message short.
+            if (!simple) Text(
                 if (sings) {
                     "An AI-made song that retells this summary. Its words are an AI interpretation."
                 } else {
@@ -163,6 +174,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
             vibe = vibe,
             style = style,
             words = if (canChooseWords) sings else null,
+            messageWords = if (options.lyricsAvailable) state.songMaker.messageWords else null,
+            onMessageWords = viewModel::setMessageWords,
             onDone = { v, s, w ->
                 vibe = v
                 style = s
@@ -174,6 +187,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
             remake = entry.madeSong != null,
         )
     }
+
+    if (state.songMaker.askMessageWords && choosing) MessageWordsDialog(viewModel)
 
     if (state.songMaker.askWords?.entryId == entry.id) {
         WordsConsentDialog(
@@ -196,9 +211,9 @@ private fun WordsConsentDialog(onYes: () -> Unit, onNo: () -> Unit, onDismiss: (
         title = { Text("Sing it with words?") },
         text = {
             Text(
-                "To write the words, the AI summary of this message and up to three short phrases " +
-                    "from it (no names or numbers) go to Anthropic's AI. Only the finished words go to " +
-                    "Google's Lyria, which sings them. Nothing is kept on our server, and the song " +
+                "The words are written from the summary on this phone, not from the messages: " +
+                    "the summary goes to Anthropic's AI to write them, and only the finished words go " +
+                    "to Google's Lyria, which sings them. Nothing is kept on our server, and the song " +
                     "stays on this phone. The words are an AI interpretation and may be wrong.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -296,6 +311,9 @@ private fun SongChoices(
     style: String,
     /** null = the choice isn't offered (the server can only do one kind). */
     words: Boolean?,
+    /** "Use words from the message"; null = not offered (no singing on this server). */
+    messageWords: Boolean?,
+    onMessageWords: (Boolean) -> Unit,
     remake: Boolean,
     onDone: (String?, String, Boolean?) -> Unit,
     onDismiss: () -> Unit,
@@ -329,6 +347,19 @@ private fun SongChoices(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = w == true, onClick = { w = true }, label = { Text("With words") })
                     FilterChip(selected = w == false, onClick = { w = false }, label = { Text("Instrumental") })
+                }
+            }
+            if (messageWords != null && w != false) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Use words from the message", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Off: songs retell the summary in the AI's words. On: a phrase or two of theirs, for personal use.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = messageWords, onCheckedChange = onMessageWords)
                 }
             }
             Text(
@@ -407,10 +438,15 @@ private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryView
                             "the summary is gone. Listening here stays free.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    if (!made.lyrics.isNullOrBlank()) {
+                    if (made.personalUse) {
                         Text(
-                            "Its words retell the message and may include a short phrase from it, so " +
-                                "anyone you share it with will hear them.",
+                            "It uses words from the message, so it's for your personal use only. " +
+                                "Anyone you share it with will hear them.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else if (!made.lyrics.isNullOrBlank()) {
+                        Text(
+                            "Its words retell the summary in the AI's own words.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -438,4 +474,35 @@ private fun android.content.Context.findActivity(): android.app.Activity? {
         c = c.baseContext
     }
     return null
+}
+
+/**
+ * The just-in-time agreement for "Use words from the message": the reader's own
+ * choice, personal use only, and exactly what is kept and sent.
+ */
+@Composable
+fun MessageWordsDialog(viewModel: SummaryViewModel) {
+    AlertDialog(
+        onDismissRequest = { viewModel.agreeMessageWords(false) },
+        title = { Text("Use words from the message?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Songs can include a phrase or two the sender actually wrote. This is your choice, " +
+                        "and songs made this way are for your personal use only.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "From your next summaries, the AI keeps up to two short phrases (no names or numbers) " +
+                        "with each summary on this phone, for its 7 days. When you make a song they go to " +
+                        "Anthropic's AI to write the words, and the words go to Google's Lyria to sing them. " +
+                        "Nothing is kept on our server. Turning this off deletes the kept phrases.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { viewModel.agreeMessageWords(true) }) { Text("I agree") } },
+        dismissButton = { TextButton(onClick = { viewModel.agreeMessageWords(false) }) { Text("Not now") } },
+    )
 }

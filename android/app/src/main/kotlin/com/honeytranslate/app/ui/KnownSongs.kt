@@ -80,12 +80,14 @@ private fun MannerChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun LearningSongRow(label: String, song: SongPick, slot: String, entryId: String, state: UiState, viewModel: SummaryViewModel) {
+internal fun LearningSongRow(label: String, song: SongPick, slot: String, entryId: String, state: UiState, viewModel: SummaryViewModel, playerInSheet: Boolean = false) {
     SongRow(
         label,
         song,
         vote = state.taste.votes[TasteLearner.songKey(slot, song)],
-        onVote = if (state.taste.enabled) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
+        onVote = if (state.extras && state.taste.enabled) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
         onPlay = { viewModel.songPlayed(entryId, slot, song) },
+        extras = state.extras,
+        playerInSheet = playerInSheet,
     )
 }

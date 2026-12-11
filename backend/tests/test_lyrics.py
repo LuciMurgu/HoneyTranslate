@@ -122,3 +122,32 @@ def test_sung_prompt_has_lyrics_and_no_instrumental_words():
 def test_romanian_named():
     lyr = check_lyrics(out(("verse", ["Am așteptat la ușă", "noaptea a trecut încet", "vreau să contez", "vreau să fiu văzută"]), lang="ro"), [])
     assert "Romanian" in sung_prompt(make_recipe(message_wave(6, ["tristă"]), "piano"), lyr)
+
+
+from honey_core.lyrics import clean_voice  # noqa: E402
+from honey_core.prompt import render_conversation  # noqa: E402
+from honey_core.schema import Message  # noqa: E402
+
+
+def test_voice_describes_never_quotes():
+    src = "I told you three times this week that tonight mattered to me"
+    assert clean_voice("short, tired sentences; repeats one worry", src) == "short, tired sentences; repeats one worry"
+    assert clean_voice("says tonight mattered to me a lot", src) == ""  # 3-word run copied
+    assert clean_voice('quotes "tonight"', src) == ""
+    assert clean_voice("writes like Ana", src, ["Ana"]) == ""
+
+
+def test_phrases_requested_only_with_opt_in():
+    msgs = [Message(sender="them", text="hi")]
+    assert "Song phrases: not wanted" in render_conversation(msgs, None, None)
+    assert "Song phrases: wanted" in render_conversation(msgs, None, None, song_words=True)
+
+
+def test_writer_gets_voice_and_landing_and_caps_phrases():
+    c = FakeClaude(GOOD)
+    LyricsWriter(client=c).write(
+        summary="s", key_points=[], phrases=["one two", "three four", "five six"], feelings=[],
+        language="en", mood="m", names=[], voice="plain, short lines", landing="lift",
+    )
+    user = c.calls[0]["messages"][0]["content"]
+    assert "plain, short lines" in user and "hopeful" in user and "five six" not in user

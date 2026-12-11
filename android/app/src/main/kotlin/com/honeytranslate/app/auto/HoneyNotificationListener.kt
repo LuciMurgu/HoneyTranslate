@@ -60,6 +60,12 @@ class HoneyNotificationListener : NotificationListenerService() {
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
         val extracted = extract(sbn) ?: return
+        // Only the people the user chose. Anyone else is ignored right here: nothing is
+        // buffered or sent; only their display name is kept so it can be picked later.
+        if (!settings.everyone && !People.matches(extracted.senderName, settings.people)) {
+            extracted.senderName?.let { settings.noteRecentSender(it) }
+            return
+        }
         val key = "${sbn.packageName}:${extracted.conversationId}"
         val now = System.currentTimeMillis()
         if (!collector.add(key, extracted.senderName, extracted.items, now)) return
@@ -79,21 +85,29 @@ class HoneyNotificationListener : NotificationListenerService() {
     private suspend fun summarize(key: String) {
         val burst = collector.takeIfReady(key, System.currentTimeMillis()) ?: return
         val api = settings.api()
+        val app = key.substringBefore(':')
+        val cut = FailedBursts.looksCut(burst.messages)
         try {
             val result = api.summarize(
-                SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints())
+                SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints(), songWords = settings.messageWords)
             )
-            val entry = History.get(this).add(result, burst.senderName, burst.messages.size, automatic = true)
+            val history = History.get(this)
+            val added = history.add(result, burst.senderName, burst.messages.size, automatic = true)
+            val entry = history.update(added.id) { it.copy(sourceApp = app, maybeCut = cut) } ?: added
             SummaryNotifier.post(this, key, entry)
         } catch (e: HoneyApiException) {
             Log.w(TAG, "automatic summary failed: ${e.httpCode}") // never log content
+            // Never fail silently: the list shows a row with Retry (text in memory only).
+            FailedBursts.add(burst.senderName, app, burst.messages, cut)
         }
     }
 
     private fun dropEverything() {
+        if (settings.recentSenders.isNotEmpty()) settings.recentSenders = emptyList()
         val jobs = synchronized(pending) { pending.values.toList().also { pending.clear() } }
         jobs.forEach { it.cancel() }
         collector.clearAll()
+        FailedBursts.clear()
     }
 
     private data class Extracted(

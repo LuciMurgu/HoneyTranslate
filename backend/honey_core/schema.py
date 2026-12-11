@@ -125,6 +125,13 @@ class SummaryRequest(BaseModel):
     taste: Taste | None = Field(
         default=None, description="Optional on-device music taste, used in memory to pick songs"
     )
+    song_words: bool = Field(
+        default=False,
+        description=(
+            "The reader turned on 'Use words from the message' (personal-use agreement): also "
+            "return up to 2 short de-identified phrases for their made songs"
+        ),
+    )
 
     @model_validator(mode="after")
     def _limit_total_size(self) -> "SummaryRequest":
@@ -186,7 +193,7 @@ class MusicIdeas(BaseModel):
     )
     gentle_song: list[SongIdea] = Field(
         default_factory=list,
-        description="2-3 real songs that say the same thing as the message, but more softly and warmly, best first",
+        description="2-3 real songs that say the same thing as the message, warmer and gently hopeful, best first",
     )
     after_song: list[SongIdea] = Field(
         description="2-3 real calm, contemplative songs for the reader to listen to afterwards, best first"
@@ -205,11 +212,15 @@ class SummaryFields(BaseModel):
         description="True only if the text mentions self-harm, harm to others or danger"
     )
     language: str = Field(description="ISO 639-1 code of the language used in this output")
+    sender_voice: str = Field(
+        default="",
+        description="How the sender writes (rhythm, tone), max 12 words. Describes, never quotes.",
+    )
     song_phrases: list[str] = Field(
         default_factory=list,
         description=(
-            "0-3 short phrases (2-8 words) from the [them] messages that carry the heart of it, "
-            "for an optional song. No names, places, dates, numbers or anything identifying."
+            "Only when the request asks for song phrases: at most 2 short phrases from the [them] "
+            "messages. No names, places, dates, numbers or anything identifying. Otherwise empty."
         ),
     )
 
@@ -261,7 +272,10 @@ class MusicPicks(BaseModel):
         description='"As it is": up to 3 known songs that say what the message says; the first is message_song',
     )
     gentle_songs: list[SongPick] = Field(
-        default_factory=list, description='"Gently": up to 2 known songs that say the same thing more softly'
+        default_factory=list, description='"Lift me": up to 2 known songs, the same feeling said warmer and gently hopeful'
+    )
+    calm_songs: list[SongPick] = Field(
+        default_factory=list, description='"Calm me": up to 2 calm songs; the first is after_song'
     )
     note: str = Field(description="Fixed label: AI-picked mood music, not advice")
 

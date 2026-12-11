@@ -37,6 +37,8 @@ class TasteStore private constructor(context: Context) {
     fun saveAnswers(era: String?, artists: List<String>, afterGoal: String?) =
         update { TasteLearner.withAnswers(it, era, artists, afterGoal) }
 
+    fun setNeed(goal: String) = update { it.copy(afterGoal = goal.takeIf { g -> g in TasteLearner.GOALS }) }
+
     fun skipOnboarding() = update { it.copy(onboardingSeen = true) }
 
     fun record(slot: String, song: SongPick, signal: SongSignal) = update { TasteLearner.record(it, slot, song, signal) }

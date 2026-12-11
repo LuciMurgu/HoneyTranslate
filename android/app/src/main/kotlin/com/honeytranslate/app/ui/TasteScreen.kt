@@ -31,6 +31,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -61,9 +64,9 @@ import com.honeytranslate.core.TasteProfile
 private data class Choice(val key: String, val title: String, val line: String, val color: Color)
 
 private val Goals = listOf(
-    Choice("calm", "Calm me down", "Slow, quiet, settled", Deep.Calm),
-    Choice("lift", "Lift me a little", "Warmer, gently hopeful", Deep.Honey),
-    Choice("feel", "Let me feel it first", "Close to the feeling, then easing", Deep.Mind),
+    Choice("calm", "Calm me", "Slow, quiet, settled", Deep.Calm),
+    Choice("feel", "Feel it", "Close to the feeling, then easing", Deep.Mind),
+    Choice("lift", "Lift me", "Warmer, gently hopeful", Deep.Honey),
 )
 
 private val EraLabels = mapOf(
@@ -81,6 +84,7 @@ fun TasteScreen(
     saved: TasteProfile,
     onDone: (era: String?, artists: List<String>, afterGoal: String?) -> Unit,
     onSkip: () -> Unit,
+    onBack: () -> Unit = onSkip,
 ) {
     var step by remember { mutableIntStateOf(0) }
     var goal by remember { mutableStateOf(saved.afterGoal) }
@@ -96,7 +100,12 @@ fun TasteScreen(
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
+        // Back steps back through the questions first, then leaves (same as Skip).
+        BackHandler(enabled = step > 0) { step-- }
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (step > 0) step-- else onBack() }, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Deep.TextDim)
+            }
             StepDots(step, 3)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onSkip) { Text("Skip", color = Deep.TextDim) }
@@ -164,7 +173,7 @@ fun TasteScreen(
 @Composable
 private fun Question(first: String, second: String) {
     Text(first, style = MaterialTheme.typography.headlineMedium)
-    Text(second, style = MaterialTheme.typography.headlineMedium, color = Deep.Honey)
+    Text(second, style = MaterialTheme.typography.headlineMedium, color = Deep.TextDim)
     Spacer(Modifier.height(28.dp))
 }
 

@@ -18,20 +18,25 @@ and 1-2 sentences describing the likely state. Use hedged language \
 - mentions_safety_concern: true only if the text mentions self-harm, \
 suicide, harming others, or being in danger.
 - language: the language you wrote in.
-- song_phrases: 0-3 short phrases (2-8 words each) taken from the [them] \
-messages, in their original language, that carry the heart of what the sender \
-is saying, for an optional song. Light clean-up is fine. Leave out names, \
-nicknames, places, dates, numbers, contact details and anything else that \
-identifies a person, and leave out insults and anything about self-harm or \
-danger. Return an empty list if nothing fits.
+- sender_voice: up to 12 words describing HOW the sender writes (rhythm and \
+tone, e.g. "short, tired sentences; asks the same question twice"), in the \
+output language. Describe, never quote: no words or phrases copied from the \
+messages, no names.
+- song_phrases: leave empty unless the request says "Song phrases: wanted". \
+Then give at most 2 short phrases (2-8 words each) from the [them] messages, \
+in their original language, that carry the heart of what the sender is \
+saying. Leave out names, nicknames, places, dates, numbers, contact details \
+and anything else that identifies a person, insults, and anything about \
+self-harm or danger. Return an empty list if nothing fits.
 - music_ideas: song ideas the app will check against a music catalog.
   - message_song: 3-4 real, released songs that "translate" the message: \
 what the song's lyrics are about should say what the sender is trying to \
 say (the feeling or need behind the words), and its sound should carry the \
 same vibe. Best first.
   - gentle_song: 2-3 real, released songs that say the same thing as \
-message_song, but more softly: a warmer, tenderer way of putting the same \
-feeling or need. Different songs from message_song. Best first.
+message_song, but warmer and gently hopeful: a tender, lifting way of \
+putting the same feeling or need, never dismissive. Different songs from \
+message_song. Best first.
   - after_song: 2-3 real, released songs that are calm and contemplative, \
 good to sit with quietly after reading messages like these, best first. \
 Gentle and reflective, not cheerful in a way that dismisses the feelings.
@@ -113,6 +118,7 @@ def render_conversation(
     output_language: str | None,
     taste=None,
     mirror_floor: float = -0.6,
+    song_words: bool = False,
 ) -> str:
     """Wrap the conversation in tags so the model can tell content from instructions."""
     name = sender_name or "the sender"
@@ -123,7 +129,8 @@ def render_conversation(
     body = "\n".join(lines)
     lang = output_language or "same as the [them] messages"
     return (
-        f"Sender: {_neutralize(name)}\nOutput language: {lang}\n\n"
+        f"Sender: {_neutralize(name)}\nOutput language: {lang}\n"
+        f"Song phrases: {'wanted' if song_words else 'not wanted'}\n\n"
         f"{render_taste(taste, mirror_floor)}\n\n"
         f"<conversation>\n{body}\n</conversation>"
     )
