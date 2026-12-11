@@ -570,12 +570,23 @@ def main() -> int:
             note(rec, "skipped on the live server (each sung song costs money)")
             return
         ensure_home()
-        nodes = dump()
-        row = find(nodes, "Sample conversation", exact=True)
-        if row and not find(nodes, "Report", exact=True):
-            tap_node(row)
+        # Open the sample conversation's row (it sits below Alex's open message).
+        row = None
+        for _ in range(6):
+            row = find(dump(), "Sample conversation", exact=True)
+            if row:
+                break
+            swipe_up()
+        assert row, "sample conversation row not found"
+        tap_node(row)
+        time.sleep(1)
         # The earlier "No words" is remembered: switch this one to words in its choices.
-        sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=8)
+        sub = None
+        for _ in range(4):
+            sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=3)
+            if sub:
+                break
+            swipe_up()
         assert sub, "no Make a song row"
         if "instrumental" in sub.label:
             tap_node(sub)
