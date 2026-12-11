@@ -205,6 +205,13 @@ class SummaryFields(BaseModel):
         description="True only if the text mentions self-harm, harm to others or danger"
     )
     language: str = Field(description="ISO 639-1 code of the language used in this output")
+    song_phrases: list[str] = Field(
+        default_factory=list,
+        description=(
+            "0-3 short phrases (2-8 words) from the [them] messages that carry the heart of it, "
+            "for an optional song. No names, places, dates, numbers or anything identifying."
+        ),
+    )
 
     @field_validator("intensity")
     @classmethod

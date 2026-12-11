@@ -9,6 +9,7 @@ from typing import Any
 import anthropic
 
 from .guardrails import contains_advice, strip_advice
+from .lyrics import clean_phrases
 from .music import MatchContext, MusicCatalog, SongRanker, pick_songs
 from .taste import TasteRanker, allowed, mirror_floor
 from .prompt import SYSTEM_PROMPT, render_conversation
@@ -102,6 +103,11 @@ class Summarizer:
             raise SummarizerError("The model returned no structured output.")
 
         result = self._finalize(parsed, served_by=response.model)
+        # Phrases for an optional sung song: short, nothing identifying, none at all
+        # when the messages mention danger (no song is offered then anyway).
+        result.song_phrases = (
+            [] if result.mentions_safety_concern else clean_phrases(result.song_phrases, [request.sender_name or ""])
+        )
         # Music is a bonus: skipped when off, and never shown next to a safety concern.
         if self.music_catalog and request.include_music and not result.mentions_safety_concern:
             lang = result.language.lower()[:2]

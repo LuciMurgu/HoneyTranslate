@@ -275,15 +275,22 @@ class Recipe:
     extras: tuple[str, ...] = field(default_factory=tuple)
 
     def prompt(self) -> str:
+        return self.description(sung=False)
+
+    def description(self, sung: bool = False) -> str:
+        """The music in fixed words. sung=True describes a song with a soft lead
+        vocal (the lyrics are added separately, see lyrics.py)."""
+        kind = f"Gentle {self.style_name} song with a soft, warm lead vocal" if sung else f"Instrumental {self.style_name} piece"
         parts = [
-            f"Instrumental {self.style_name} piece, {STYLE_SOUND[self.style]}.",
+            f"{kind}, {STYLE_SOUND[self.style]}.",
             f"{self.key}, {self.bpm} BPM.",
             f"Opens {self.opening}, {self.middle}, then {self.ending}.",
         ]
         if self.era_feel:
             parts.append(self.era_feel[0].upper() + self.era_feel[1:] + ".")
         parts.extend(self.extras)
-        parts.append("No vocals, no lyrics.")
+        if not sung:
+            parts.append("No vocals, no lyrics.")
         return " ".join(parts)
 
     @property
