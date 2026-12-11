@@ -1,5 +1,7 @@
 package com.honeytranslate.app.ui
 
+import android.content.Context
+import android.content.pm.ApplicationInfo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
@@ -69,7 +72,8 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             AutoSummariesCard(state, viewModel)
             NameCard(state.myName, viewModel::saveMyName)
             HistoryCard(state.history.size, viewModel::clearHistory)
-            DeveloperCard(state, viewModel)
+            // Only test builds can change the server; real users never see this.
+            if (isDebuggable(LocalContext.current)) DeveloperCard(state, viewModel)
             DeepCard {
                 SectionLabel("About")
                 Text(FALLBACK_DISCLAIMER, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -106,7 +110,7 @@ private fun NameCard(saved: String, onSave: (String) -> Unit) {
 private fun HistoryCard(count: Int, onClear: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     DeepCard {
-        SectionLabel("Recent waves")
+        SectionLabel("Recent summaries")
         Text(
             "Only the AI summaries are kept, never your messages. They stay on this phone and " +
                 "are deleted after 7 days. Saved now: $count.",
@@ -127,6 +131,9 @@ private fun HistoryCard(count: Int, onClear: () -> Unit) {
         )
     }
 }
+
+private fun isDebuggable(context: Context): Boolean =
+    context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
 /** Server address and key. Hidden by default: ordinary users never need them. */
 @Composable

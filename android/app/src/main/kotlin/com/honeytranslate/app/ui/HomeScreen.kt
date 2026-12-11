@@ -28,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,15 +97,14 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Text(
-                    "Share a long message from any chat. You'll see what it says, the feeling " +
-                        "underneath, and how strong the wave is.",
+                    "Share a long message from any chat and see the gist, calmly.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste message") }
-                    OutlinedButton(onClick = { showHowTo = true }) { Text("How to share") }
+                    TextButton(onClick = { showHowTo = true }) { Text("How to share") }
                 }
                 Spacer(Modifier.height(22.dp))
                 AutoStatusCard(state) { viewModel.navigate(Screen.Settings) }
@@ -115,12 +113,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    Text("Recent waves", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "On this phone · 7 days",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("Recent", style = MaterialTheme.typography.titleLarge)
                 }
                 if (state.history.isEmpty()) {
                     Text(

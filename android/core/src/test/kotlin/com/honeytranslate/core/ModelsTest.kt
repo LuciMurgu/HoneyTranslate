@@ -51,7 +51,7 @@ class ModelsTest {
     @Test
     fun errorMessages() {
         val api = HoneyApi("http://x")
-        assertEquals("The app key doesn't match the server. Check Settings.", api.errorMessage(401, ""))
+        assertEquals("Honey Translate couldn't connect to its server. Try updating the app.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
     }
 

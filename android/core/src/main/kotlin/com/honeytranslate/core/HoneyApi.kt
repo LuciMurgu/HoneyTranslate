@@ -60,7 +60,7 @@ class HoneyApi(
         } catch (e: HoneyApiException) {
             throw e
         } catch (e: IOException) {
-            throw HoneyApiException("Can't reach the Honey Translate server. Check the server address in Settings.")
+            throw HoneyApiException("Can't reach Honey Translate right now. Check your internet connection and try again.")
         } catch (e: SerializationException) {
             throw HoneyApiException("The server sent an answer the app doesn't understand. Is the server address right?")
         } catch (e: IllegalArgumentException) {
@@ -77,7 +77,7 @@ class HoneyApi(
             json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.content
         }.getOrNull()
         return when (code) {
-            401 -> "The app key doesn't match the server. Check Settings."
+            401 -> "Honey Translate couldn't connect to its server. Try updating the app."
             429 -> "The AI service is busy. Try again in a moment."
             413 -> "These messages are too long to summarize at once. Try sharing fewer."
             422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
