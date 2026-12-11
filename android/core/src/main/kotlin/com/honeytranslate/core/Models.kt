@@ -19,6 +19,8 @@ data class SummaryRequest(
     @SerialName("include_music") val includeMusic: Boolean = true,
     /** The listener's music taste from this phone; null sends nothing. */
     val taste: TasteHints? = null,
+    /** "Use words from the message" is on (personal-use opt-in): ask for up to 2 short phrases. */
+    @SerialName("song_words") val songWords: Boolean = false,
 )
 
 @Serializable
@@ -112,7 +114,12 @@ data class SummaryResult(
     @SerialName("safety_note") val safetyNote: String? = null,
     val model: String = "",
     val music: MusicPicks? = null,
-    /** Up to 3 short, non-identifying phrases from the sender, for an optional sung song. */
+    /** How the sender writes (rhythm, tone): a description for made songs, never a quote. */
+    @SerialName("sender_voice") val senderVoice: String = "",
+    /**
+     * Only with the reader's "Use words from the message" opt-in: up to 2 short,
+     * de-identified phrases, kept with the summary for its 7 days. Empty otherwise.
+     */
     @SerialName("song_phrases") val songPhrases: List<String> = emptyList(),
 )
 

@@ -70,6 +70,14 @@ class SummaryHistory(
         return new
     }
 
+    /** Removes every kept song phrase (when the reader turns "Use words from the message" off). */
+    @Synchronized
+    fun clearSongPhrases() {
+        if (entries.any { it.result.songPhrases.isNotEmpty() }) {
+            save(entries.map { it.copy(result = it.result.copy(songPhrases = emptyList())) })
+        }
+    }
+
     /** Removes every pulse reading (when the user turns pulse off). */
     @Synchronized
     fun clearPulse() {

@@ -194,6 +194,20 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
                 Switch(checked = state.songMaker.wordsConsent == true, onCheckedChange = viewModel::setSongWords)
             }
         }
+        if (state.songMaker.options?.lyricsAvailable == true) {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Use words from the message", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Off: songs never contain the sender's words. On: up to two short phrases, personal use only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = state.songMaker.messageWords, onCheckedChange = viewModel::setMessageWords)
+            }
+            if (state.songMaker.askMessageWords) MessageWordsDialog(viewModel)
+        }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = t.enabled, onClick = { viewModel.navigate(Screen.Taste) }) { Text("Edit") }
             TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty() || t.reactions.isNotEmpty() ||

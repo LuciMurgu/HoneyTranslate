@@ -34,6 +34,7 @@ data class SongStory(
     @SerialName("key_points") val keyPoints: List<String> = emptyList(),
     val phrases: List<String> = emptyList(),
     val names: List<String> = emptyList(),
+    val voice: String = "",
 )
 
 @Serializable
@@ -68,6 +69,7 @@ data class SongResponse(
     val seed: Long? = null,
     val words: Boolean = false,
     val lyrics: String? = null,
+    @SerialName("personal_use") val personalUse: Boolean = false,
 )
 
 /** What the phone remembers about a made song; the audio file sits next to the history. */
@@ -81,6 +83,8 @@ data class MadeSong(
     val createdAt: Long,
     /** The sung words, if it's a song with words (shown with the AI label). */
     val lyrics: String? = null,
+    /** Made with words from the message (the reader's opt-in): for personal use only. */
+    val personalUse: Boolean = false,
     /** Where the bought copy was saved (content Uri), once it was bought and saved. */
     val savedUri: String? = null,
 )
@@ -150,6 +154,8 @@ object SongMaking {
         style: String,
         words: Boolean = false,
         names: List<String> = emptyList(),
+        /** "Use words from the message" is on; otherwise songs never carry the sender's words. */
+        messageWords: Boolean = false,
     ): SongRequest {
         val intensity = result.intensity.coerceIn(0, 10)
         val emotions = (listOf(result.emotionalState.primary) + result.emotionalState.secondary)
@@ -174,8 +180,9 @@ object SongMaking {
                 SongStory(
                     summary = result.summary.take(2000),
                     keyPoints = result.keyPoints.take(6).map { it.take(200) },
-                    phrases = result.songPhrases.take(3).map { it.take(80) },
+                    phrases = if (messageWords) result.songPhrases.take(2).map { it.take(80) } else emptyList(),
                     names = names.map { it.trim() }.filter { it.isNotBlank() && it != "Me" }.distinct().take(4),
+                    voice = result.senderVoice.take(120),
                 )
             } else null,
         )

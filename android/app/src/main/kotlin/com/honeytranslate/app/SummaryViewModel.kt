@@ -119,6 +119,9 @@ data class SongMakerState(
     val errorFor: String? = null,
     /** Songs with words: null = not asked, true = OK, false = no words. */
     val wordsConsent: Boolean? = null,
+    /** "Use words from the message" (personal-use opt-in), and its agreement pop-up. */
+    val messageWords: Boolean = false,
+    val askMessageWords: Boolean = false,
     /** A song waiting for the one-time "sing it with words?" pop-up. */
     val askWords: PendingSong? = null,
 )
@@ -169,7 +172,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             everyone = settings.everyone,
             recentSenders = settings.recentSenders,
             pulse = PulseState(enabled = settings.pulseEnabled, availability = HealthPulse.availability(app)),
-            songMaker = SongMakerState(wordsConsent = settings.songWords),
+            songMaker = SongMakerState(wordsConsent = settings.songWords, messageWords = settings.messageWords),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -306,7 +309,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val result = settings.api().summarize(
-                    SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints())
+                    SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints(), songWords = settings.messageWords)
                 )
                 val entry = history.add(result, label ?: parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
@@ -496,6 +499,35 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissWords() = _state.update { it.copy(songMaker = it.songMaker.copy(askWords = null)) }
 
+    /** "Use words from the message": turning it on goes through the agreement pop-up. */
+    fun setMessageWords(on: Boolean) {
+        if (on) {
+            _state.update { it.copy(songMaker = it.songMaker.copy(askMessageWords = true)) }
+            return
+        }
+        settings.messageWords = false
+        history.clearSongPhrases()
+        _state.update { it.copy(songMaker = it.songMaker.copy(messageWords = false, askMessageWords = false)) }
+    }
+
+    /** The reader agreed: their choice, personal use, and what is sent where. */
+    fun agreeMessageWords(agree: Boolean) {
+        if (agree) {
+            settings.messageWords = true
+            // Using words means singing them: this agreement covers the words pop-up too.
+            if (settings.songWords != true) settings.songWords = true
+        }
+        _state.update {
+            it.copy(
+                songMaker = it.songMaker.copy(
+                    askMessageWords = false,
+                    messageWords = settings.messageWords,
+                    wordsConsent = settings.songWords,
+                )
+            )
+        }
+    }
+
     /** Settings: turn songs with words on or off again. */
     fun setSongWords(on: Boolean) {
         settings.songWords = on
@@ -508,7 +540,10 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(songMaker = it.songMaker.copy(making = entry.id, error = null, errorFor = null)) }
         viewModelScope.launch {
             val error = try {
-                val request = SongMaking.request(entry.result, tasteStore.profile.value, vibe, style, words, names)
+                val request = SongMaking.request(
+                    entry.result, tasteStore.profile.value, vibe, style, words, names,
+                    messageWords = settings.messageWords,
+                )
                 val song = settings.api().makeSong(request)
                 history.saveSong(entry.id, song)
                 null

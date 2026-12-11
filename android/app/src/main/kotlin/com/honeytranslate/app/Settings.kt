@@ -93,6 +93,15 @@ class Settings(context: Context) {
         set(v) = prefs.edit().apply { if (v == null) remove(KEY_SONG_WORDS) else putBoolean(KEY_SONG_WORDS, v) }.apply()
 
     /**
+     * "Use words from the message" for made songs: off by default. On only after the
+     * reader agreed (their choice, personal use, what goes where). While on, summaries
+     * keep up to 2 short de-identified phrases for songs.
+     */
+    var messageWords: Boolean
+        get() = prefs.getBoolean(KEY_MESSAGE_WORDS, false)
+        set(v) = prefs.edit().putBoolean(KEY_MESSAGE_WORDS, v).apply()
+
+    /**
      * The anonymous install token from the server, remembered per server address so
      * switching servers gets a fresh one. Never leaves the device except to that server.
      */
@@ -119,6 +128,7 @@ class Settings(context: Context) {
         private const val KEY_AUTO = "auto_enabled"
         private const val KEY_PULSE = "pulse_enabled"
         private const val KEY_SONG_WORDS = "song_words"
+        private const val KEY_MESSAGE_WORDS = "message_words"
         private const val KEY_AUTO_PACKAGES = "auto_packages"
         // The Android emulator reaches the computer's localhost at 10.0.2.2.
         // Release builds bake in the deployed server (honey.serverUrl in gradle.properties).

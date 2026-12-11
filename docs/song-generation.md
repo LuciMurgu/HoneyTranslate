@@ -79,18 +79,31 @@ instrumental. Nothing is ever made without a tap.
 
 How it works:
 
-1. When summarizing, Claude also picks up to three short phrases from the sender's own words
-   (`song_phrases`), without names, places, numbers or anything identifying. The server checks
-   them again (drops anything with digits, contacts, advice or the sender's name).
-2. When the reader asks for a song with words, the phone sends the AI summary, key points and
-   those phrases (plus sender and reader names, only so they can be removed).
+Songs are made **from the summary**, which the phone keeps; the messages themselves aren't needed,
+so a song can be made for any row in the list at any time.
+
+1. When summarizing, Claude also writes `sender_voice`, up to 12 words on *how* the sender writes
+   ("short, tired sentences; asks the same question twice"). The server drops it if it shares any
+   3-word run with the messages, has quotes, names or numbers, so it describes and never quotes.
+2. When the reader asks for a song with words, the phone sends the AI summary, key points, feelings,
+   the voice note and their "after a hard message" choice (plus sender and reader names, only so
+   they can be removed).
 3. `backend/honey_core/lyrics.py` asks Claude for 2-4 short sections in the summary's language,
-   sung as the sender's side, faithful to the summary, no advice, no blame, no names, at most two
-   of the phrases. Code then drops any line with a name, number, contact or advice.
+   sung as the sender's side in the voice the note describes, faithful to the summary, ending
+   toward the reader's calm / lift / feel landing, no advice, no blame, no names. Code then drops any line with a name, number, contact or advice.
 4. `song_maker.Lyria` sends Google's Lyria 3.5 only the fixed-word music description and the
    finished lyrics (`[Verse]`/`[Chorus]` tags, "sing only these lyrics").
 5. The phone stores the song and its words with the summary (7 days). The app shows the words
    under the player with the label "AI-made song. The words are an AI retelling…".
+
+**Opt-in: "Use words from the message"** (off by default; a switch in the song's Change sheet and
+in Settings > Your music, turned on through a short agreement: the reader's choice, personal use
+only, what is kept and sent). While it's on, each new summary request asks Claude for up to two
+short phrases from the [them] messages (`song_phrases`, no names, places, numbers, contacts,
+insults or danger; the server re-checks). They're kept with the summary on the phone for its 7
+days, sent with the summary when a song is made, and Claude may weave them in. Such songs carry
+"for personal use only" in their label, purchase text and file name. Turning it off deletes every
+kept phrase. Older summaries made while it was off have no phrases.
 
 ### Turn it on (about 5 minutes)
 

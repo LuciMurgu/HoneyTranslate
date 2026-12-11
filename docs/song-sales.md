@@ -40,8 +40,10 @@ after the 7-day summary is deleted, and can be shared. Each download is one purc
 
 - Nothing about the purchase is sent to our server in the test phase (Play checks it on the
   phone). Google Play processes the payment; we see orders in the Play Console.
-- A song with words can contain a short phrase from the messages (names and numbers removed). The
-  purchase sheet says so, because a downloaded file can be shared anywhere.
+- By default a song's words are the AI's retelling of the summary, with none of the sender's words.
+  Only with the reader's "Use words from the message" opt-in can a song include a short phrase of
+  theirs; such songs are marked personal use in the app, the purchase sheet and the file name
+  ("… (AI song, personal use) …").
 
 ## Before charging real money (Lucian)
 
