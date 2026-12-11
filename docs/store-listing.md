@@ -53,6 +53,20 @@ Honey Translate is an AI tool for reading, not a counselling or medical service.
 First test version. Thank you for trying Honey Translate! Use "Report" on any summary that looks wrong.
 ```
 
+## Note for testers (send with the join link)
+
+```
+Thanks for testing Honey Translate! Please use it a few times over the next two weeks and stay
+opted in for at least 14 days (Google requires it before the app can go public).
+Good to know in this test version:
+- The test server sleeps when nobody uses it, so the first summary after a quiet spell can take
+  about a minute.
+- Android cuts a single very long notification message at about 1,000 characters. The app marks
+  those and offers one tap to share the full text instead.
+- Messages from muted chats aren't seen by automatic summaries. Share them instead.
+- Summaries are AI-made and can be wrong: tap Report on any that look off.
+```
+
 ## Category and details
 
 - App category: **Communication** (alternative: Productivity)

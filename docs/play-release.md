@@ -26,8 +26,7 @@ Sources: [App testing requirements for new personal developer accounts](https://
 Secrets are typed into GitHub once and are never shown again, not even to you.
 
 1. Open **https://github.com/LuciMurgu/HoneyTranslate/settings/secrets/actions/new**
-2. *Name*: `HONEY_SERVER_URL`. *Secret*: the server address from Render (Render dashboard >
-   honey-translate > the `https://….onrender.com` link at the top). Tap **Add secret**.
+2. *Name*: `HONEY_SERVER_URL`. *Secret*: `https://honey-translate.onrender.com` Tap **Add secret**.
 3. Open the same link again. *Name*: `HONEY_APP_KEY`. *Secret*: Render dashboard >
    honey-translate > **Environment** > the value of `HONEY_APP_KEY` (tap the eye, then copy).
    Tap **Add secret**.
@@ -105,7 +104,8 @@ Answers that match the app (details in `play-store-checklist.md`):
 2. **Countries / regions**: add Romania and the countries your testers are in.
    **Testers**: tick the "Honey testers" list. Add a feedback email.
 3. **Publishing overview > Send changes for review**.
-4. After approval, send the closed-test **join link** to every tester. Each one must tap
+4. After approval, send the closed-test **join link** to every tester, with the
+   note for testers from `store-listing.md`. Each one must tap
    **Become a tester** and install. The 14 days start once 12 are opted in.
 
 Ask testers to really use it a few times (share a long message, open a summary, report one
