@@ -2,6 +2,14 @@ package com.honeytranslate.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,78 +82,85 @@ private fun vibeColor(v: String) = VibeColors[v] ?: Deep.TextDim
 private fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.uppercase() }
 
 /**
- * One song: label, title, the line that "translates" it, its vibe, and two quiet
- * actions. Tapping "Peek the waves" opens the detailed view.
+ * The one way a song appears anywhere in the app.
  *
- * With [onVote], a quiet "Right for you?" row teaches the on-device taste learner
- * ([vote] is the current thumbs: 1, -1 or null). [onPlay] is told when a play link opens.
+ * At rest it is a single quiet row: a small wave, title, artist and vibe, and a Play
+ * button. Tapping the row opens it in place: what the song is about, its vibe mix,
+ * the Spotify / YouTube Music buttons, "Peek the waves" and the thumbs. Play starts
+ * YouTube's embedded player under the row (when a [LocalSongPlayback] is provided).
+ *
+ * The row's wave is drawn from the song's own warmth and intensity, the first real
+ * "song wave" data (see [WaveSpec]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SongCard(
+fun SongRow(
     label: String,
     song: SongPick,
-    note: String? = null,
     vote: Int? = null,
     onVote: ((up: Boolean) -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
 ) {
+    var open by remember { mutableStateOf(false) }
     var peek by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val playback = LocalSongPlayback.current
     val scope = rememberCoroutineScope()
     val playState = playback?.state(song) ?: PlayState.Idle
-    DeepCard {
-        SectionLabel(label)
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(song.title, style = MaterialTheme.typography.titleLarge)
-                val year = song.year?.let { " · $it" } ?: ""
-                Text(
-                    "${song.artist}$year",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Chip(vibeWord(song.vibe), vibeColor(song.vibe))
-        }
-        if (song.translation.isNotBlank()) {
-            Text(
-                song.translation,
-                style = SummaryTextStyle.copy(fontSize = 17.sp, lineHeight = 25.sp, fontStyle = FontStyle.Italic),
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        if (song.vibeMix.isNotEmpty()) {
-            VibeBar(song, Modifier.padding(top = 14.dp))
-        }
-        // Wraps onto a second line on narrow phones instead of squeezing the buttons.
-        FlowRow(
+    val color = vibeColor(song.vibe)
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClickLabel = if (open) "Show less" else "Show more about this song") { open = !open }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (playback != null) {
-                when (playState) {
-                    is PlayState.Playing -> TextButton(onClick = { playback.stop(song) }) { Text("■ Stop") }
-                    PlayState.Finding -> TextButton(onClick = {}, enabled = false) { Text("Finding…") }
-                    else -> TextButton(onClick = { scope.launch { playback.play(song) } }) { Text("▶ Play") }
+            WaveView(
+                songWave(song),
+                colors = listOf(color),
+                modifier = Modifier.size(width = 40.dp, height = 26.dp),
+                glow = false,
+                animate = false,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${song.artist} · ${vibeWord(song.vibe)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            when {
+                playback == null -> Unit
+                playState is PlayState.Playing -> IconButton(onClick = { playback.stop(song) }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Stop ${song.title}", tint = Deep.Honey)
+                }
+                playState == PlayState.Finding -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Deep.Honey)
+                }
+                else -> FilledTonalIconButton(onClick = { onPlay?.invoke(); scope.launch { playback.play(song) } }) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${song.title}")
                 }
             }
-            if (song.arc.size >= 2 || song.vibeMix.isNotEmpty()) {
-                TextButton(onClick = { peek = true }) { Text("Peek the waves") }
-            }
-            // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
-            TextButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
-            TextButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube") }
         }
+
         when (playState) {
             is PlayState.Playing -> {
                 // Nothing may be drawn over YouTube's player, so its label sits underneath.
                 InlineYouTubePlayer(playState.videoId, song.title, Modifier.padding(top = 4.dp))
                 Text(
-                    "Playing from YouTube · song found by AI, may not be the exact recording",
+                    "Playing from YouTube. Found by AI, so it may not be the exact recording.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -158,16 +173,39 @@ fun SongCard(
             )
             else -> Unit
         }
-        if (onVote != null) SongVote(vote, onVote)
-        if (note != null && note.isNotBlank()) {
-            Text(
-                note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 8.dp)) {
+                if (song.translation.isNotBlank()) {
+                    Text(
+                        song.translation,
+                        style = SummaryTextStyle.copy(fontSize = 17.sp, lineHeight = 25.sp, fontStyle = FontStyle.Italic),
+                    )
+                }
+                if (song.vibeMix.isNotEmpty()) VibeBar(song, Modifier.padding(top = 12.dp))
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
+                    OutlinedButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
+                    OutlinedButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube Music") }
+                    if (song.arc.size >= 2 || song.vibeMix.isNotEmpty()) {
+                        TextButton(onClick = { peek = true }) { Text("Peek the waves") }
+                    }
+                }
+                if (onVote != null) SongVote(vote, onVote)
+            }
         }
     }
     if (peek) SongWavesSheet(song, onDismiss = { peek = false })
+}
+
+/** A song's wave from its own warmth (valence) and intensity (arousal). */
+fun songWave(song: SongPick): WaveSpec {
+    val intensity = ((song.arousal + 1f) / 2f).coerceIn(0f, 1f)
+    val warmth = ((song.valence + 1f) / 2f).coerceIn(0f, 1f)
+    return WaveSpec(amplitude = 0.15f + intensity * 0.75f, frequency = 1.4f + intensity * 2.6f, phase = warmth * 3f)
 }
 
 /** Thumbs for the taste learner. Tapping the chosen thumb again takes it back. */
@@ -266,8 +304,8 @@ private fun SongWavesSheet(song: SongPick, onDismiss: () -> Unit) {
                 Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
                 AiBadge(
-                    if (song.arcSource == "measured") "✦ Measured from the audio"
-                    else "✦ Estimated by AI · not measured from the audio"
+                    if (song.arcSource == "measured") "Measured from the audio"
+                    else "Estimated by AI, not measured from the audio"
                 )
             }
 

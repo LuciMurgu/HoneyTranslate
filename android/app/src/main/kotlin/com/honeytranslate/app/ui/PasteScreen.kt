@@ -100,6 +100,7 @@ private fun Reading() {
             WaveSpec(amplitude = 0.35f, frequency = 2.5f),
             colors = listOf(Deep.Honey, Deep.Mind),
             modifier = Modifier.fillMaxWidth().height(120.dp),
+            settle = false,
             description = "Reading the messages",
         )
         Text("Reading the messages…", style = MaterialTheme.typography.titleLarge)

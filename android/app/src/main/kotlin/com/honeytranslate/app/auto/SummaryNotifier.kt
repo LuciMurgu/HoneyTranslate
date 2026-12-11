@@ -43,7 +43,7 @@ object SummaryNotifier {
         ensureChannel(context)
 
         val who = senderName ?: "New messages"
-        val title = "$who · intensity ${result.intensity}/10 · ${result.emotionalState.primary}"
+        val title = "$who · ${result.intensity}/10 · may be feeling ${result.emotionalState.primary.lowercase()}"
         val body = buildString {
             result.safetyNote?.let { append(it).append("\n\n") }
             append(result.summary)

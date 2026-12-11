@@ -57,7 +57,8 @@ private val DeepColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF222B4A),
     inverseSurface = Deep.Text,
     inverseOnSurface = Deep.Night,
-    outline = Color(0xFF4A5378),
+    // 3.5:1 on the night background: enough for text-field borders (WCAG 1.4.11).
+    outline = Color(0xFF5F6890),
     outlineVariant = Deep.Line,
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),

@@ -1,6 +1,8 @@
 package com.honeytranslate.app.ui
 
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -45,7 +48,10 @@ data class WaveSpec(
     }
 }
 
-/** A wave with softer echo layers and a glow. Drifts slowly unless animations are off. */
+/**
+ * A wave with softer echo layers and a glow. It drifts for about 6 seconds and settles
+ * ([settle] = false keeps it moving, for waiting states). Still when animations are off.
+ */
 @Composable
 fun WaveView(
     spec: WaveSpec,
@@ -53,22 +59,33 @@ fun WaveView(
     modifier: Modifier = Modifier,
     glow: Boolean = true,
     animate: Boolean = true,
+    settle: Boolean = true,
     description: String? = null,
 ) {
     val context = LocalContext.current
     val motionOn = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
-    val drift = if (animate && motionOn) {
-        val t = rememberInfiniteTransition(label = "wave")
-        val v by t.animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
-            label = "drift",
-        )
-        v
-    } else 0f
+    val drift = when {
+        !animate || !motionOn -> 0f
+        // Keeps moving only while something is happening (for example while reading).
+        !settle -> {
+            val t = rememberInfiniteTransition(label = "wave")
+            val v by t.animateFloat(
+                initialValue = 0f,
+                targetValue = (2 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+                label = "drift",
+            )
+            v
+        }
+        // Otherwise the wave arrives, breathes for a few seconds, and comes to rest.
+        else -> {
+            val a = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { a.animateTo((3 * PI).toFloat(), tween(6000, easing = FastOutSlowInEasing)) }
+            a.value
+        }
+    }
 
     val semantics = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
     Canvas(modifier.then(semantics)) {

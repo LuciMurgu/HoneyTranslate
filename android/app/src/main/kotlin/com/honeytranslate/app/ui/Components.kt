@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -65,13 +67,13 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(bottom = 10.dp),
+        modifier = modifier.padding(bottom = 10.dp).semantics { heading() },
     )
 }
 
 /** Always-visible label that this is an AI reading. */
 @Composable
-fun AiBadge(text: String = "✦ AI reading · may be wrong · not advice") {
+fun AiBadge(text: String = "AI reading · may be wrong · not advice") {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,

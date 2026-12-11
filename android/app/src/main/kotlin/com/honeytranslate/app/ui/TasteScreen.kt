@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -95,7 +96,7 @@ fun TasteScreen(
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             StepDots(step, 3)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onSkip) { Text("Skip", color = Deep.TextDim) }
@@ -254,7 +255,8 @@ private fun ArtistInput(artists: MutableList<String>, text: String, onText: (Str
                     .background(Deep.Honey.copy(alpha = 0.08f))
                     .border(1.dp, Deep.Honey.copy(alpha = 0.35f), shape)
                     .clickable(onClickLabel = "Remove $name") { artists.remove(name) }
-                    .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    .heightIn(min = 48.dp) // full-size touch target for removing an artist
+                    .padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(name, style = MaterialTheme.typography.labelLarge, color = Deep.Honey)

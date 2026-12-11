@@ -63,12 +63,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     private val tasteStore = TasteStore.get(app)
     private val _state = MutableStateFlow(
         UiState(
-            stack = when {
-                !settings.consentGiven -> listOf(Screen.Welcome)
-                // Existing users see the taste questions once too (skippable).
-                !tasteStore.profile.value.onboardingSeen -> listOf(Screen.Home, Screen.Taste)
-                else -> listOf(Screen.Home)
-            },
+            // First launch is one screen. The music questions are offered later, under
+            // the first songs, so nothing stands between a person and their first summary.
+            stack = listOf(if (settings.consentGiven) Screen.Home else Screen.Welcome),
             taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
@@ -116,17 +113,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun giveConsent() {
         settings.consentGiven = true
         val pending = _state.value.input.isNotBlank()
-        // Shared text waits for no one: summarize first, ask about music another time.
-        val askTaste = !pending && !tasteStore.profile.value.onboardingSeen
         _state.update {
-            it.copy(
-                consentGiven = true,
-                stack = when {
-                    pending -> listOf(Screen.Home, Screen.Paste)
-                    askTaste -> listOf(Screen.Home, Screen.Taste)
-                    else -> listOf(Screen.Home)
-                },
-            )
+            it.copy(consentGiven = true, stack = if (pending) listOf(Screen.Home, Screen.Paste) else listOf(Screen.Home))
         }
         if (pending) summarize()
     }
@@ -221,6 +209,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         tasteStore.saveAnswers(era, artists, afterGoal)
         closeTaste()
     }
+
+    /** Opens the three music questions (from the invite under a song, or from Settings). */
+    fun openTaste() = navigate(Screen.Taste)
 
     fun skipTaste() {
         tasteStore.skipOnboarding()

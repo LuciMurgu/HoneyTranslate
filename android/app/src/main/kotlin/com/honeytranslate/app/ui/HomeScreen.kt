@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -113,7 +116,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    Text("Recent", style = MaterialTheme.typography.titleLarge)
+                    Text("Recent", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 }
                 if (state.history.isEmpty()) {
                     Text(
@@ -177,7 +180,7 @@ private fun AutoStatusCard(state: UiState, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text("›", color = Deep.TextDim, style = MaterialTheme.typography.titleLarge)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Deep.TextDim)
         }
     }
 }
