@@ -38,9 +38,17 @@ jobs:
     steps:
       - name: Check the server secrets
         id: cfg
+        env:
+          VAR_URL: ${{ vars.HONEY_SERVER_URL }}
+          VAR_KEY: ${{ vars.HONEY_APP_KEY }}
         run: |
+          for n in HONEY_SERVER_URL HONEY_APP_KEY; do
+            if [ -z "${!n}" ]; then echo "::warning::Repository secret $n is missing"; else echo "$n is set"; fi
+          done
+          # Common slip: added under the Variables tab instead of Secrets.
+          [ -n "$VAR_URL" ] && echo "::warning::HONEY_SERVER_URL exists as a Variable; it must be a Secret"
+          [ -n "$VAR_KEY" ] && echo "::warning::HONEY_APP_KEY exists as a Variable; it must be a Secret"
           if [ -z "$HONEY_SERVER_URL" ] || [ -z "$HONEY_APP_KEY" ]; then
-            echo "::notice::HONEY_SERVER_URL / HONEY_APP_KEY secrets are not set yet, skipping the phone build."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
