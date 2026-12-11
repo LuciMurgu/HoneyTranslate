@@ -48,6 +48,19 @@ class EmotionalState(BaseModel):
     description: str = Field(description="1-2 neutral sentences describing the likely state")
 
 
+class ArcPoint(BaseModel):
+    """One moment in a song's estimated emotional arc."""
+
+    part: str = Field(description="Section name, e.g. intro, verse, chorus, bridge, outro")
+    energy: float = Field(description="-1 still to 1 intense, at this point of the song")
+    warmth: float = Field(description="-1 dark/hurt to 1 warm/loving, at this point of the song")
+
+    @field_validator("energy", "warmth")
+    @classmethod
+    def _clamp_unit(cls, v: float) -> float:
+        return max(-1.0, min(1.0, float(v)))
+
+
 class SongIdea(BaseModel):
     """A song Claude proposes. Unverified until the music catalog confirms it exists."""
 
@@ -56,6 +69,22 @@ class SongIdea(BaseModel):
     why: str = Field(
         description="One neutral sentence on the song's mood or theme and how it connects. No lyrics, no advice."
     )
+    translation: str = Field(
+        description="What the song's lyrics are about, in your own words, one short line (max ~15 words). Never quote lyrics."
+    )
+    valence: float = Field(description="The song's overall feeling, -1 (dark, hurt) to 1 (warm, loving)")
+    arousal: float = Field(description="The song's energy, -1 (still, quiet) to 1 (intense, heated)")
+    arc: list[ArcPoint] = Field(
+        description="4-8 points in order from start to end: how energy and warmth move through the recording"
+    )
+
+    @field_validator("valence", "arousal")
+    @classmethod
+    def _clamp_unit(cls, v: float) -> float:
+        return max(-1.0, min(1.0, float(v)))
+
+
+Vibe = Literal["love", "heat", "ache", "balance"]
 
 
 class MusicIdeas(BaseModel):
@@ -103,6 +132,17 @@ class SongPick(BaseModel):
     youtube_music_url: str = Field(description="YouTube Music search link for this exact song")
     source_url: str = Field(description="Catalog page that verified the song")
     recording_id: str | None = Field(default=None, description="MusicBrainz recording id")
+    translation: str = Field(default="", description="What the song is about, in plain words; never lyrics")
+    vibe: Vibe = Field(default="balance", description="The vibe the song peaks in")
+    vibe_mix: dict[Vibe, float] = Field(
+        default_factory=dict, description="Share of each vibe, summing to 1, from the song's valence and arousal"
+    )
+    valence: float = Field(default=0.0, description="-1 dark to 1 warm")
+    arousal: float = Field(default=0.0, description="-1 still to 1 intense")
+    arc: list[ArcPoint] = Field(default_factory=list, description="Estimated emotional arc, start to end")
+    arc_source: Literal["estimated", "measured"] = Field(
+        default="estimated", description="estimated = AI's reading of the recording; measured = audio analysis"
+    )
 
 
 class MusicPicks(BaseModel):

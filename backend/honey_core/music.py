@@ -12,6 +12,7 @@ Only the song title and artist are sent to MusicBrainz, never message text.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import threading
 import time
@@ -214,10 +215,54 @@ def play_links(title: str, artist: str) -> tuple[str, str]:
     )
 
 
+# --- vibes ----------------------------------------------------------------
+
+# Each vibe is a point on the valence/arousal plane used by the wave design:
+# valence -1 dark .. 1 warm, arousal -1 still .. 1 intense.
+VIBE_ANCHORS: dict[str, tuple[float, float]] = {
+    "love": (0.7, 0.1),  # warm, tender
+    "heat": (-0.2, 0.8),  # intense: anger, passion, urgency
+    "ache": (-0.6, -0.3),  # hurt, longing, sadness
+    "balance": (0.2, -0.6),  # steady, quiet, settled
+}
+_VIBE_SHARPNESS = 3.0
+
+
+def vibe_profile(valence: float, arousal: float) -> tuple[str, dict[str, float]]:
+    """Peak vibe and the share of each vibe, from where the song sits on the plane."""
+    weights = {
+        name: math.exp(-_VIBE_SHARPNESS * ((valence - v) ** 2 + (arousal - a) ** 2))
+        for name, (v, a) in VIBE_ANCHORS.items()
+    }
+    total = sum(weights.values())
+    mix = {name: round(w / total, 2) for name, w in weights.items()}
+    peak = max(weights, key=weights.__getitem__)
+    return peak, mix
+
+
+_QUOTES = re.compile(r"[\"“”„«»]")
+
+
+def clean_translation(text: str, limit: int = 140) -> str:
+    """One plain line: no quote marks (so no quoted lyrics), no advice, bounded length."""
+    text, _ = strip_advice(_QUOTES.sub("", text).strip())
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[: limit - 1].rsplit(" ", 1)[0] + "…"
+    return text
+
+
 def _to_pick(c: Candidate) -> SongPick:
     why, _ = strip_advice(c.idea.why)
     spotify, youtube = play_links(c.match.title, c.match.artist)
+    vibe, mix = vibe_profile(c.idea.valence, c.idea.arousal)
     return SongPick(
+        translation=clean_translation(c.idea.translation),
+        vibe=vibe,
+        vibe_mix=mix,
+        valence=c.idea.valence,
+        arousal=c.idea.arousal,
+        arc=c.idea.arc[:8] if len(c.idea.arc) >= 2 else [],
         title=c.match.title,
         artist=c.match.artist,
         year=c.match.year,

@@ -11,7 +11,7 @@ from honey_core.music import (
     titles_match,
 )
 from honey_core.schema import MusicIdeas, SongIdea
-from tests.fakes import FakeCatalog, FakeClient, make_output
+from tests.fakes import FakeCatalog, FakeClient, idea, make_output
 
 REQ = SummaryRequest(messages=[Message(text="You cancelled AGAIN!! Do I even matter?")])
 
@@ -59,7 +59,7 @@ def test_catalog_failure_never_breaks_the_summary():
 
 def test_advice_in_why_is_removed():
     ideas = MusicIdeas(
-        message_song=[SongIdea(title="Holocene", artist="Bon Iver", why="Quiet and wide. You should play it loud.")],
+        message_song=[idea(title="Holocene", artist="Bon Iver", why="Quiet and wide. You should play it loud.")],
         after_song=[],
     )
     picks = pick_songs(FakeCatalog(), ideas)
@@ -68,7 +68,7 @@ def test_advice_in_why_is_removed():
 
 
 def test_same_song_not_picked_twice():
-    same = SongIdea(title="Holocene", artist="Bon Iver", why="Calm.")
+    same = idea(title="Holocene", artist="Bon Iver", why="Calm.")
     picks = pick_songs(FakeCatalog(), MusicIdeas(message_song=[same], after_song=[same]))
     assert picks.message_song and picks.after_song is None
 
@@ -132,9 +132,9 @@ class CalmestLast:
 def test_ranker_sees_all_verified_candidates_and_decides_order():
     ideas = MusicIdeas(
         message_song=[
-            SongIdea(title="Someone Like You", artist="Adele", why="Longing."),
-            SongIdea(title="Fake", artist="Nobody", why="x"),
-            SongIdea(title="Holocene", artist="Bon Iver", why="Wide."),
+            idea(title="Someone Like You", artist="Adele", why="Longing."),
+            idea(title="Fake", artist="Nobody", why="x"),
+            idea(title="Holocene", artist="Bon Iver", why="Wide."),
         ],
         after_song=[],
     )
@@ -163,3 +163,40 @@ def test_summarizer_passes_context_to_ranker():
     assert slots == {"message_song", "after_song"}
     assert all(isinstance(ctx, MatchContext) and ctx.primary_emotion == "hurt" for _, _, ctx in ranker.seen)
     assert Candidate  # exported for ranker authors
+
+
+def test_vibe_profile_maps_the_mood_plane():
+    from honey_core.music import VIBE_ANCHORS, vibe_profile
+
+    for name, (v, a) in VIBE_ANCHORS.items():
+        peak, mix = vibe_profile(v, a)
+        assert peak == name
+        assert abs(sum(mix.values()) - 1) < 0.02
+    peak, mix = vibe_profile(0.0, 0.0)
+    assert max(mix.values()) < 0.6  # the middle of the plane is a blend, not one vibe
+
+
+def test_pick_carries_vibe_translation_and_arc():
+    picks = pick_songs(FakeCatalog(), make_output().music_ideas)
+    song = picks.message_song
+    assert song.vibe == "ache" and set(song.vibe_mix) == {"love", "heat", "ache", "balance"}
+    assert song.translation == "A song about missing someone."
+    assert [p.part for p in song.arc] == ["intro", "chorus", "outro"]
+    assert song.arc_source == "estimated"
+
+
+def test_translation_never_carries_quotes_or_advice():
+    from honey_core.music import clean_translation
+
+    assert clean_translation('About "never letting go" of someone.') == "About never letting go of someone."
+    assert clean_translation("About love. You should call her.") == "About love."
+    assert len(clean_translation("word " * 80)) <= 140
+
+
+def test_one_point_arc_is_dropped_and_values_clamped():
+    from honey_core.schema import ArcPoint
+
+    i = idea("Holocene", "Bon Iver", arc=[ArcPoint(part="all", energy=5, warmth=-9)], valence=3)
+    assert i.arc[0].energy == 1.0 and i.arc[0].warmth == -1.0 and i.valence == 1.0
+    picks = pick_songs(FakeCatalog(), MusicIdeas(message_song=[i], after_song=[]))
+    assert picks.message_song.arc == []

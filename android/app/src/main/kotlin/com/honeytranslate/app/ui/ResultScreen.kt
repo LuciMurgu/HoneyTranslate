@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,8 +62,6 @@ import com.honeytranslate.app.ReportStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
-import com.honeytranslate.core.MusicPicks
-import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryResult
 import com.honeytranslate.core.shownDisclaimer
 
@@ -134,8 +131,18 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 SectionLabel("In short")
                 Text(r.summary, style = SummaryTextStyle)
             }
+            // The song that "translates" the message sits right under its summary.
+            r.music?.messageSong?.let { SongCard("The song in this message", it) }
             KeyPointsCard(r, entry.senderName)
-            r.music?.let { MusicCard(it, r.intensity) }
+            r.music?.afterSong?.let { SongCard("To sit with afterwards", it, note = r.music?.note) }
+            if (r.music != null && r.music?.afterSong == null && r.music?.messageSong != null) {
+                Text(
+                    r.music?.note.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             Text(
                 r.shownDisclaimer,
                 style = MaterialTheme.typography.bodySmall,
@@ -269,63 +276,6 @@ private fun KeyPointsCard(r: SummaryResult, senderName: String?) {
                 )
                 Text(point, style = MaterialTheme.typography.bodyLarge)
             }
-        }
-    }
-}
-
-@Composable
-private fun MusicCard(music: MusicPicks, intensity: Int) {
-    if (music.messageSong == null && music.afterSong == null) return
-    DeepCard {
-        SectionLabel("Music for this moment")
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Song waves are drawn from the message intensity for now; real song analysis later.
-            music.messageSong?.let { SongCard("Meets the wave", it, WaveSpec.fromIntensity(intensity - 1), Deep.Rose) }
-            music.afterSong?.let { SongCard("Settles it afterwards", it, WaveSpec.fromIntensity(2), Deep.Calm) }
-        }
-        if (music.note.isNotBlank()) {
-            Text(
-                music.note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SongCard(label: String, song: SongPick, wave: WaveSpec, color: Color) {
-    val uriHandler = LocalUriHandler.current
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color(0xFF0E1428))
-            .padding(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(song.title, style = MaterialTheme.typography.titleMedium)
-                val year = song.year?.let { " · $it" } ?: ""
-                Text("${song.artist}$year", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            WaveView(wave, listOf(color, Deep.Mind), Modifier.size(width = 100.dp, height = 40.dp), animate = false)
-        }
-        if (song.why.isNotBlank()) {
-            Text(
-                song.why,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
-            OutlinedButton(onClick = { runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("▶ Spotify") }
-            OutlinedButton(onClick = { runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("▶ YouTube Music") }
         }
     }
 }
