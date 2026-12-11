@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.honeytranslate.app"
-    compileSdk = 36
+    // Compose BOM 2026.12 needs Android API 37.1+ to compile against.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.honeytranslate.app"

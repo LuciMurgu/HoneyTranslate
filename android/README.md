@@ -27,4 +27,4 @@ are split into separate messages. Set **Your name in chats** in Settings so your
 
 CI builds a debug APK on every push (`.github/workflows/android.yml`); download it from the run's artifacts.
 
-Toolchain: AGP 9.5.3 (built-in Kotlin), Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, JDK 17, minSdk 26, targetSdk 36.
+Toolchain: AGP 9.5.3 (built-in Kotlin), Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, JDK 17, minSdk 26, targetSdk 36, compileSdk 37.2.
