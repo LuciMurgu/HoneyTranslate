@@ -1,6 +1,7 @@
 package com.honeytranslate.app
 
 import android.content.Context
+import com.honeytranslate.app.auto.KnownApps
 
 /** Small user settings. Message text is never stored. */
 class Settings(context: Context) {
@@ -23,7 +24,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_CONSENT, false)
         set(v) = prefs.edit().putBoolean(KEY_CONSENT, v).apply()
 
+    /** Automatic summaries of incoming messages (needs notification access). */
+    var autoEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO, false)
+        set(v) = prefs.edit().putBoolean(KEY_AUTO, v).apply()
+
+    /** Package names of chat apps the user allowed for automatic summaries. */
+    var autoPackages: Set<String>
+        get() = prefs.getStringSet(KEY_AUTO_PACKAGES, null)?.toSet() ?: KnownApps.defaults
+        set(v) = prefs.edit().putStringSet(KEY_AUTO_PACKAGES, v).apply()
+
     companion object {
+        private const val KEY_AUTO = "auto_enabled"
+        private const val KEY_AUTO_PACKAGES = "auto_packages"
         // The Android emulator reaches the computer's localhost at 10.0.2.2.
         const val DEFAULT_URL = "http://10.0.2.2:8000"
         private const val KEY_URL = "server_url"

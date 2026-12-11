@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.honeytranslate.app.auto.NotificationAccess
+import com.honeytranslate.app.auto.SummaryNotifier
 import com.honeytranslate.app.ui.HoneyTheme
 import com.honeytranslate.app.ui.SummaryScreen
 
@@ -21,12 +23,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The user may have just come back from the notification-access screen.
+        viewModel.refreshNotificationAccess(NotificationAccess.isGranted(this))
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
+        intent?.getStringExtra(SummaryNotifier.EXTRA_RESULT_TOKEN)?.let {
+            viewModel.showStoredResult(it)
+            return
+        }
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()

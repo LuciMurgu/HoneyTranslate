@@ -10,6 +10,25 @@ Kotlin + Jetpack Compose. Step 2 of the roadmap: the share-sheet version.
    intensity (0-10), how the sender may be feeling, a summary, key points and the AI disclaimer.
 3. Nothing is stored. Only the server address, optional app key and your chat name are saved.
 
+### Automatic summaries (optional, step 3)
+
+Turn on **Automatic summaries** on the main screen and grant notification access when Android asks.
+For the chat apps you tick (WhatsApp and Google Messages by default), the app reads incoming one-to-one
+message notifications. When a conversation goes quiet for 20 seconds after a long burst
+(400+ characters or 5+ messages from them), it sends the burst for summarizing and posts a notification:
+`Ana · intensity 7/10 · hurt`. Tapping it opens the full result. Group chats are skipped, short exchanges are
+ignored, and message text is only held in memory until it's summarized or dropped.
+
+Turning the toggle on first shows an in-app disclosure (what is read, where it goes) that needs an explicit
+"Agree and continue" before Android's notification-access screen opens. Summary notifications hide their
+content on the lock screen, and a tapped notification opens the summary from memory by a random token,
+so no other app can make Honey Translate display a fake summary.
+
+Play Store notes (roadmap step 4): the disclosure above covers Google Play's User Data "prominent
+disclosure" rule; the Data safety form must list message content and names as collected and shared with
+a processor (Anthropic); a privacy policy link is required; and Play's AI-Generated Content policy
+requires a way to report an offensive summary from inside the app.
+
 WhatsApp copies of several messages (`[date, time] Name: text`) and chat exports (`date, time - Name: text`)
 are split into separate messages. Set **Your name in chats** in Settings so your own messages are marked as yours.
 

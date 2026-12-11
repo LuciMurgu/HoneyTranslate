@@ -95,6 +95,7 @@ fun SummaryScreen(viewModel: SummaryViewModel) {
                 is SummaryStatus.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error)
                 is SummaryStatus.Done -> ResultCard(s.result)
             }
+            AutoSummariesCard(state, viewModel)
             Spacer(Modifier.height(24.dp))
         }
     }
