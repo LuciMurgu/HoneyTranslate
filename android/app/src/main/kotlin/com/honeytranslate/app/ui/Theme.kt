@@ -1,9 +1,11 @@
 package com.honeytranslate.app.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -89,7 +91,11 @@ val SummaryTextStyle = TextStyle(fontFamily = Fraunces, fontSize = 19.sp, lineHe
 
 @Composable
 fun HoneyTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DeepColors, typography = DeepType, content = content)
+    MaterialTheme(colorScheme = DeepColors, typography = DeepType) {
+        // Compose's default text colour is black, and only Surface-like containers change
+        // it. Our night background isn't one, so set it here for every screen.
+        CompositionLocalProvider(LocalContentColor provides Deep.Text, content = content)
+    }
 }
 
 /** Calm teal, honey, then rose as the 0-10 intensity rises. */
