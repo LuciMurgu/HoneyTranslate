@@ -74,9 +74,9 @@ private const val WHATSAPP = "com.whatsapp"
 private data class Goal(val key: String, val title: String, val color: Color)
 
 private val goals = listOf(
-    Goal("calm", "Calm me down", Deep.Calm),
-    Goal("lift", "Lift me a little", Deep.Honey),
-    Goal("feel", "Let me feel it first", Deep.Mind),
+    Goal("calm", "Calm me", Deep.Calm),
+    Goal("feel", "Feel it", Deep.Mind),
+    Goal("lift", "Lift me", Deep.Honey),
 )
 private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000s", "2010s" to "2010s", "2020s" to "Today")
 
@@ -131,7 +131,7 @@ private fun Title(first: String, second: String) {
         buildAnnotatedString {
             append(first)
             append("\n")
-            withStyle(SpanStyle(color = Deep.Honey)) { append(second) }
+            withStyle(SpanStyle(color = Deep.TextDim)) { append(second) }
         },
         style = MaterialTheme.typography.headlineMedium,
         modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
@@ -252,7 +252,7 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     LaunchedEffect(state.notificationAccess, asked) { if (asked && state.notificationAccess) onNext() }
 
     Title("Whose long messages?", "Then connect WhatsApp.")
-    Hint("Type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored.")
+    Hint("Type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored. Muted chats send no notification, so they aren't seen.")
     Spacer(Modifier.height(12.dp))
     PeoplePicker(state, viewModel)
     FlowRow(
@@ -260,7 +260,7 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        KnownApps.all.filter { it.packageName != "com.whatsapp.w4b" }.forEach { app ->
+        KnownApps.all.forEach { app ->
             Pill(app.label, selected = app.packageName in picked) {
                 picked = if (app.packageName in picked) picked - app.packageName else picked + app.packageName
             }

@@ -1,5 +1,7 @@
 package com.honeytranslate.app.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.compose.animation.AnimatedVisibility
@@ -74,6 +76,23 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AutoSummariesCard(state, viewModel)
+            // Always reachable here, even after "No thanks" on the invite in the list.
+            DeepCard {
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { viewModel.openImprove() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Make it yours", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "More about each message and song, your music, check-ins.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Deep.TextDim)
+                }
+            }
             MusicTasteCard(state, viewModel)
             ListeningCard(state, viewModel)
             PulseCard(state, viewModel)
@@ -135,7 +154,7 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
             Switch(checked = t.enabled, onCheckedChange = viewModel::setPersonalize)
         }
         val summary = buildList {
-            t.afterGoal?.let { add(mapOf("calm" to "Calm me down", "lift" to "Lift me a little", "feel" to "Let me feel it first")[it] ?: it) }
+            t.afterGoal?.let { g -> add(NEEDS.firstOrNull { it.first == g }?.second ?: g) }
             t.era?.let { add(it) }
             if (t.artists.isNotEmpty()) add(t.artists.joinToString(", "))
             if (votes > 0) add("$votes song${if (votes == 1) "" else "s"} rated")

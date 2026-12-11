@@ -85,16 +85,20 @@ class HoneyNotificationListener : NotificationListenerService() {
     private suspend fun summarize(key: String) {
         val burst = collector.takeIfReady(key, System.currentTimeMillis()) ?: return
         val api = settings.api()
+        val app = key.substringBefore(':')
+        val cut = FailedBursts.looksCut(burst.messages)
         try {
             val result = api.summarize(
                 SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints())
             )
             val history = History.get(this)
             val added = history.add(result, burst.senderName, burst.messages.size, automatic = true)
-            val entry = history.update(added.id) { it.copy(sourceApp = key.substringBefore(':')) } ?: added
+            val entry = history.update(added.id) { it.copy(sourceApp = app, maybeCut = cut) } ?: added
             SummaryNotifier.post(this, key, entry)
         } catch (e: HoneyApiException) {
             Log.w(TAG, "automatic summary failed: ${e.httpCode}") // never log content
+            // Never fail silently: the list shows a row with Retry (text in memory only).
+            FailedBursts.add(burst.senderName, app, burst.messages, cut)
         }
     }
 
@@ -103,6 +107,7 @@ class HoneyNotificationListener : NotificationListenerService() {
         val jobs = synchronized(pending) { pending.values.toList().also { pending.clear() } }
         jobs.forEach { it.cancel() }
         collector.clearAll()
+        FailedBursts.clear()
     }
 
     private data class Extracted(

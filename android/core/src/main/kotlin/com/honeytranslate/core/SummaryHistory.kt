@@ -24,6 +24,8 @@ data class HistoryEntry(
     val madeSong: MadeSong? = null,
     /** The chat app it came from (package name), to open the original conversation there. */
     val sourceApp: String? = null,
+    /** A message was at Android's notification length limit, so the text may have been cut off. */
+    val maybeCut: Boolean = false,
 )
 
 /**

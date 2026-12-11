@@ -55,7 +55,9 @@ senders (never their messages) are kept on your phone, so you can add them with 
 deleted when you turn automatic summaries off. Group chats are skipped, and only long message
 bursts from chosen people are sent for summarizing. Short messages are dropped from memory
 without being sent. The app never keeps the text of your messages: "Read the original" opens
-the chat app itself.
+the chat app itself. If a summary can't be made (for example, no connection), the text
+stays in the app's memory only, so you can tap Retry; it is never written to storage and is gone
+when you retry, dismiss it, turn automatic summaries off or the app closes.
 
 **Health Connect data.** The use of information received from Health Connect adheres to the Health
 Connect Permissions policy, including the Limited Use requirements. The app asks only to *read* heart

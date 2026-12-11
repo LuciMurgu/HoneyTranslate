@@ -37,7 +37,9 @@ class MainActivity : ComponentActivity() {
         // The user may have just come back from the notification-access screen.
         val granted = NotificationAccess.isGranted(this)
         if (granted && lastGranted == false) {
-            android.widget.Toast.makeText(this, "Connected. Long messages will wait for you here.", android.widget.Toast.LENGTH_LONG).show()
+            val s = viewModel.state.value
+            val msg = if (s.people.isEmpty() && !s.everyone) "Connected. Now choose whose messages to read." else "Connected. Long messages will wait for you here."
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
         }
         lastGranted = granted
         viewModel.onResume(granted)

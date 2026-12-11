@@ -1,5 +1,12 @@
 package com.honeytranslate.app.ui
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import com.honeytranslate.app.auto.FailedBursts
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateUtils
@@ -87,12 +94,21 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
     var menu by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
     // Back closes the open message before it ever leaves the app.
-    BackHandler(enabled = state.expanded != null) { state.expanded?.let(viewModel::toggleExpanded) }
+    // Only while Home is the screen on top: Settings, Paste or Make it yours go back first.
+    BackHandler(enabled = state.expanded != null && state.screen == Screen.Home) { state.expanded?.let(viewModel::toggleExpanded) }
+    val visible = state.history.filterNot { it.id == state.pendingDelete }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.pendingDelete) {
+        if (state.pendingDelete != null) {
+            val r = snackbar.showSnackbar("Message deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.commitDelete()
+        }
+    }
     // A message opened from a notification may be far down the list: scroll to it first,
     // then the row itself brings its open part into view.
     val listState = rememberLazyListState()
     LaunchedEffect(state.expanded) {
-        val i = state.history.indexOfFirst { it.id == state.expanded }
+        val i = visible.indexOfFirst { it.id == state.expanded }
         if (i >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.key == state.expanded }) {
             listState.scrollToItem(i + 1) // +1 for the hint/invite item at the top
         }
@@ -101,6 +117,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Messages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) },
@@ -123,7 +140,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             )
         },
     ) { padding ->
-        if (state.history.isEmpty()) {
+        if (visible.isEmpty() && state.failed.isEmpty()) {
             EmptyHome(connected, Modifier.padding(padding), viewModel)
             return@Scaffold
         }
@@ -141,8 +158,9 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                 if (!connected) ConnectHint { viewModel.navigate(Screen.Settings) }
                 // Once they've had a couple of summaries and caught their breath, offer the extras once.
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
+                state.failed.forEach { f -> FailedRow(f, state.retrying == f.id, viewModel) }
             }
-            items(state.history, key = { it.id }) { entry ->
+            items(visible, key = { it.id }) { entry ->
                 MessageRow(entry, open = state.expanded == entry.id, state, viewModel)
                 HorizontalDivider(color = Deep.Line)
             }
@@ -256,6 +274,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
     var reporting by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         r.safetyNote?.let { SafetyCard(it) }
+        if (entry.maybeCut) CutNote(entry, context)
         Text(feelingLine(r), style = MaterialTheme.typography.titleSmall)
         Text(
             r.summary,
@@ -285,9 +304,9 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
             val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
             CompositionLocalProvider(LocalSongPlayback provides playback) {
-                music.songsFor(need).forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+                music.songsFor(need).take(2).forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
             }
-            if (music.note.isNotBlank()) {
+            if (state.extras && music.note.isNotBlank()) {
                 Text(
                     music.note,
                     style = MaterialTheme.typography.bodySmall,
@@ -301,14 +320,15 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             CheckInCard(entry, state, viewModel)
             Details(r, entry.senderName, inSheet = true)
         }
-        if (entry.automatic) {
-            // The only step away from this page: the original lives in the chat app,
-            // because Honey Translate never keeps message text.
-            TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }, modifier = Modifier.padding(top = 6.dp)) {
-                Text("Read the original in ${OpenChat.label(entry.sourceApp)}")
+        // The only step away from this page: the original lives in the chat app,
+        // because Honey Translate never keeps message text.
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (entry.automatic) {
+                TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }) {
+                    Text("Read the original", color = MaterialTheme.colorScheme.primary)
+                }
             }
-        }
-        Row {
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = { reporting = true }) { Text("Report", color = Deep.TextDim) }
             TextButton(onClick = { viewModel.deleteEntry(entry.id) }) { Text("Delete", color = Deep.TextDim) }
         }
@@ -321,6 +341,55 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         )
     }
     LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
+}
+
+/**
+ * Android shortens very long notification text, so this summary may be missing the end
+ * of a message. One tap opens the chat; sharing the message to Honey Translate (or
+ * copying it and using Paste a message) summarizes the full text.
+ */
+@Composable
+private fun CutNote(entry: HistoryEntry, context: android.content.Context) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(Deep.CardHigh)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text("A message may be cut off", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Android shortens very long notifications. For the full text, open the chat, then share or copy the message here.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
+            Text("Open ${OpenChat.label(entry.sourceApp)}")
+        }
+    }
+}
+
+/** An automatic summary that couldn't be made: never dropped silently. */
+@Composable
+private fun FailedRow(f: FailedBursts.Failed, retrying: Boolean, viewModel: SummaryViewModel) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(f.senderName ?: "A message", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(DateUtils.getRelativeTimeSpanString(f.at).toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(
+            if (retrying) "Trying again…" else "Couldn't summarize this one. The connection or our server may be busy.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Row {
+            TextButton(enabled = !retrying, onClick = { viewModel.retryFailed(f.id) }) { Text("Retry") }
+            TextButton(onClick = { viewModel.dismissFailed(f.id) }) { Text("Dismiss", color = Deep.TextDim) }
+        }
+        HorizontalDivider(color = Deep.Line)
+    }
 }
 
 /** One vocabulary for what the songs do, used everywhere. */

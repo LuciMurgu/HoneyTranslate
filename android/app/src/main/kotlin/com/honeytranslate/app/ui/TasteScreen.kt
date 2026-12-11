@@ -64,9 +64,9 @@ import com.honeytranslate.core.TasteProfile
 private data class Choice(val key: String, val title: String, val line: String, val color: Color)
 
 private val Goals = listOf(
-    Choice("calm", "Calm me down", "Slow, quiet, settled", Deep.Calm),
-    Choice("lift", "Lift me a little", "Warmer, gently hopeful", Deep.Honey),
-    Choice("feel", "Let me feel it first", "Close to the feeling, then easing", Deep.Mind),
+    Choice("calm", "Calm me", "Slow, quiet, settled", Deep.Calm),
+    Choice("feel", "Feel it", "Close to the feeling, then easing", Deep.Mind),
+    Choice("lift", "Lift me", "Warmer, gently hopeful", Deep.Honey),
 )
 
 private val EraLabels = mapOf(
@@ -173,7 +173,7 @@ fun TasteScreen(
 @Composable
 private fun Question(first: String, second: String) {
     Text(first, style = MaterialTheme.typography.headlineMedium)
-    Text(second, style = MaterialTheme.typography.headlineMedium, color = Deep.Honey)
+    Text(second, style = MaterialTheme.typography.headlineMedium, color = Deep.TextDim)
     Spacer(Modifier.height(28.dp))
 }
 

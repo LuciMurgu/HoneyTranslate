@@ -72,10 +72,10 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Automatic summaries", style = MaterialTheme.typography.titleMedium)
+                    Text("Connect WhatsApp", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "When someone sends a long burst of messages, get a summary notification " +
-                            "once they stop typing. Group chats are skipped.",
+                        "Long messages from the people you choose wait in your list once they stop " +
+                            "typing. Group chats and muted chats aren't seen.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -99,8 +99,14 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                     OutlinedButton(onClick = { NotificationAccess.openSettings(context) }) {
                         Text("Grant notification access")
                     }
+                } else if (state.people.isEmpty() && !state.everyone) {
+                    Text(
+                        "Choose someone below. Until then, nothing is read.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
-                    Text("Notification access is on.", style = MaterialTheme.typography.bodySmall)
+                    Text("Connected.", style = MaterialTheme.typography.bodySmall)
                 }
                 Text("Whose messages", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Text(
@@ -110,7 +116,7 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
                 PeoplePicker(state, viewModel)
-                Text("Apps to watch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text("Also read from", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 KnownApps.all.forEach { app ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(

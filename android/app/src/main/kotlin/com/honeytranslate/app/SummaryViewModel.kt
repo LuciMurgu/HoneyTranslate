@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.honeytranslate.app.auto.FailedBursts
 import com.honeytranslate.app.auto.People
 import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
@@ -89,6 +90,12 @@ data class UiState(
     val recentSenders: List<String> = emptyList(),
     val notificationAccess: Boolean = false,
     val history: List<HistoryEntry> = emptyList(),
+    /** Automatic summaries that couldn't be made; text in memory only, see [FailedBursts]. */
+    val failed: List<FailedBursts.Failed> = emptyList(),
+    /** Deleted a moment ago and hidden, until the Undo snackbar goes away. */
+    val pendingDelete: String? = null,
+    /** A Retry is running for this failed row. */
+    val retrying: String? = null,
     val report: ReportStatus = ReportStatus.Idle,
     val taste: TasteProfile = TasteProfile(),
     /** Optional pulse from a watch (Health Connect). On only with access granted. */
@@ -171,6 +178,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             history.entries.collect { list -> _state.update { it.copy(history = list) } }
+        }
+        viewModelScope.launch {
+            FailedBursts.items.collect { list -> _state.update { it.copy(failed = list) } }
         }
         viewModelScope.launch {
             tasteStore.profile.collect { p -> _state.update { it.copy(taste = p) } }
@@ -347,10 +357,44 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(everyone = on) }
     }
 
+    /** Hides the message at once; it's really deleted when the Undo snackbar goes away. */
     fun deleteEntry(id: String) {
-        history.delete(id)
-        _state.update { it.copy(expanded = it.expanded.takeIf { e -> e != id }, stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
+        commitDelete()
+        _state.update { it.copy(pendingDelete = id, expanded = it.expanded.takeIf { e -> e != id }, stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
     }
+
+    fun undoDelete() = _state.update { it.copy(pendingDelete = null) }
+
+    fun commitDelete() {
+        val id = _state.value.pendingDelete ?: return
+        history.delete(id)
+        _state.update { it.copy(pendingDelete = null) }
+    }
+
+    override fun onCleared() {
+        commitDelete()
+        super.onCleared()
+    }
+
+    /** Retry on a row whose automatic summary couldn't be made. */
+    fun retryFailed(id: String) {
+        val f = FailedBursts.get(id) ?: return
+        if (_state.value.retrying != null) return
+        _state.update { it.copy(retrying = id) }
+        viewModelScope.launch {
+            try {
+                val result = settings.api().summarize(SummaryRequest(f.messages, f.senderName, taste = tasteStore.hints()))
+                val added = history.add(result, f.senderName, f.messages.size, automatic = true)
+                history.update(added.id) { it.copy(sourceApp = f.sourceApp, maybeCut = f.maybeCut) }
+                FailedBursts.remove(id)
+                _state.update { it.copy(retrying = null, expanded = added.id) }
+            } catch (e: HoneyApiException) {
+                _state.update { it.copy(retrying = null) }
+            }
+        }
+    }
+
+    fun dismissFailed(id: String) = FailedBursts.remove(id)
 
     fun clearHistory() = history.clear()
 
