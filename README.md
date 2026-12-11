@@ -21,7 +21,7 @@ pip install -e ".[dev]"
 pytest                                   # offline tests, no API cost
 
 ant auth login                           # or: export ANTHROPIC_API_KEY=...
-uvicorn app.main:app --reload            # http://127.0.0.1:8000/docs
+HONEY_DEV_NO_KEY=1 uvicorn app.main:app --reload   # http://127.0.0.1:8000/docs (dev: no app key)
 python -m evals.run_eval                 # live check on sample conversations (uses API tokens)
 ```
 
@@ -50,4 +50,10 @@ The response holds `summary`, `key_points`, `intensity`, `intensity_reason`, `em
 ## Privacy
 
 Message text is processed in memory and never logged or stored by the backend.
-Set `HONEY_APP_KEY` so only your app can call the API.
+It is sent to Anthropic's API to be summarized and handled under Anthropic's API data
+retention policy, so the app's consent screen says so.
+
+The API refuses requests unless `HONEY_APP_KEY` is set (or `HONEY_DEV_NO_KEY=1` for local
+development). A key built into an app can be extracted, so before a public release put real
+per-user auth and rate limiting in front of `/v1/summarize` (roadmap step 4).
+Requests are capped at 200 messages and 60,000 characters.
