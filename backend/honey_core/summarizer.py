@@ -8,7 +8,7 @@ from typing import Any
 
 import anthropic
 
-from .guardrails import strip_advice
+from .guardrails import contains_advice, strip_advice
 from .prompt import SYSTEM_PROMPT, render_conversation
 from .schema import ModelOutput, SummaryRequest, SummaryResult
 
@@ -60,7 +60,9 @@ class Summarizer:
         )
         response = self.client.beta.messages.parse(
             model=self.model,
-            max_tokens=4000,
+            # Opus 5.5 always thinks, and thinking counts toward max_tokens, so leave
+            # room; the effort setting keeps real usage far below this.
+            max_tokens=16000,
             # Prompt-cached: the system prompt is identical on every call.
             system=[
                 {
@@ -99,9 +101,13 @@ class Summarizer:
             data["emotional_state"]["description"]
         )
         filtered |= changed
-        kept_points = [p for p in data["key_points"] if strip_advice(p)[0]]
+        kept_points = [p for p in data["key_points"] if not contains_advice(p)]
         filtered |= len(kept_points) != len(data["key_points"])
         data["key_points"] = kept_points
+        data["emotional_state"]["secondary"] = data["emotional_state"]["secondary"][:3]
+        if not data["summary"].strip():
+            # Everything the model wrote was advice: better no summary than a bad one.
+            raise SummarizerError("Could not produce a neutral summary. Please try again.")
         if filtered:
             # Log that it happened, never the content.
             log.warning("advice-like text removed from model output")

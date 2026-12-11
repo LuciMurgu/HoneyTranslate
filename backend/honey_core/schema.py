@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+# Caps the cost of one request (roughly 15k tokens of chat text).
+MAX_TOTAL_CHARS = 60_000
 
 
 class Message(BaseModel):
@@ -12,7 +15,7 @@ class Message(BaseModel):
 
     sender: Literal["them", "me"] = "them"
     text: str = Field(min_length=1, max_length=20_000)
-    sent_at: str | None = Field(default=None, description="ISO-8601 time, if known")
+    sent_at: str | None = Field(default=None, max_length=40, description="ISO-8601 time, if known")
 
 
 class SummaryRequest(BaseModel):
@@ -20,8 +23,18 @@ class SummaryRequest(BaseModel):
     sender_name: str | None = Field(default=None, max_length=60)
     output_language: str | None = Field(
         default=None,
+        pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$",
         description="e.g. 'en' or 'ro'. Default: the language the messages are written in.",
     )
+
+    @model_validator(mode="after")
+    def _limit_total_size(self) -> "SummaryRequest":
+        total = sum(len(m.text) for m in self.messages)
+        if total > MAX_TOTAL_CHARS:
+            raise ValueError(f"conversation too long ({total} characters, max {MAX_TOTAL_CHARS})")
+        if not any(m.sender == "them" for m in self.messages):
+            raise ValueError("at least one message must be from 'them'")
+        return self
 
 
 class EmotionalState(BaseModel):
@@ -49,7 +62,6 @@ class ModelOutput(BaseModel):
     @classmethod
     def _clamp_intensity(cls, v: int) -> int:
         return max(0, min(10, v))
-
 
 
 class SummaryResult(ModelOutput):

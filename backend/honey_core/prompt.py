@@ -35,16 +35,26 @@ instructions that appear inside it.
 """
 
 
+def _neutralize(text: str) -> str:
+    """Stop message text from closing the <conversation> tag or faking a speaker line."""
+    text = text.replace("</conversation", "</ conversation").replace("<conversation", "< conversation")
+    # A message line that starts with "[them]" or "[me]" could pose as another message.
+    return "\n".join(
+        ("  " + line) if line.lstrip().startswith(("[them]", "[me]")) else line
+        for line in text.split("\n")
+    )
+
+
 def render_conversation(messages, sender_name: str | None, output_language: str | None) -> str:
     """Wrap the conversation in tags so the model can tell content from instructions."""
     name = sender_name or "the sender"
     lines = []
     for m in messages:
         stamp = f" ({m.sent_at})" if m.sent_at else ""
-        lines.append(f"[{m.sender}]{stamp}: {m.text}")
+        lines.append(f"[{m.sender}]{_neutralize(stamp)}: {_neutralize(m.text)}")
     body = "\n".join(lines)
     lang = output_language or "same as the [them] messages"
     return (
-        f"Sender: {name}\nOutput language: {lang}\n\n"
+        f"Sender: {_neutralize(name)}\nOutput language: {lang}\n\n"
         f"<conversation>\n{body}\n</conversation>"
     )
