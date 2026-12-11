@@ -26,7 +26,7 @@ In the repo: Settings > Secrets and variables > Actions > **New repository secre
 - `HONEY_APP_KEY` = the `HONEY_APP_KEY` value from Render
 
 The next push to the branch builds the APK into a private draft release `phone-test`
-(a commit message containing `[eval]` also runs the live eval against the server). Once this
+and then runs the live eval against the server. Once this
 workflow is on `main`, Actions > **Phone test build** > **Run workflow** does both.
 
 ## 3. Install on the Pixel

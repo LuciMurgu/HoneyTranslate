@@ -6,8 +6,8 @@ name: Phone test build
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   HONEY_SERVER_URL  e.g. https://honey-translate-xxxx.onrender.com
 #   HONEY_APP_KEY     the HONEY_APP_KEY value from the server's environment
-# The live eval (8 sample conversations against the server) runs on "Run workflow", or on a
-# push whose commit message contains [eval]. ("Run workflow" appears only once this file is
+# The live eval (8 sample conversations against the server) runs after each push to this
+# branch, and on "Run workflow". ("Run workflow" appears only once this file is
 # on the default branch.)
 
 on:
@@ -19,7 +19,7 @@ on:
         default: true
   push:
     branches: [claude/project-thread-gx5hvl]
-    paths: ["android/**", ".github/workflows/phone-test.yml"]
+    paths: ["android/**", "backend/**", ".github/workflows/phone-test.yml"]
 
 permissions:
   contents: write
@@ -73,7 +73,10 @@ jobs:
             --notes "Test build from ${GITHUB_SHA::7}. Private draft: do not publish, the APK contains the app key."
 
   live-eval:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_eval) || contains(github.event.head_commit.message, '[eval]')
+    # This branch is the test-server pointer, so every push here also checks the live server.
+    # It waits for the APK job, which gives Render time to finish deploying the same commit.
+    needs: apk
+    if: github.event_name == 'push' || inputs.run_eval
     runs-on: ubuntu-latest
     defaults:
       run:
