@@ -17,6 +17,8 @@ data class SummaryRequest(
     @SerialName("sender_name") val senderName: String? = null,
     @SerialName("output_language") val outputLanguage: String? = null,
     @SerialName("include_music") val includeMusic: Boolean = true,
+    /** The listener's music taste from this phone; null sends nothing. */
+    val taste: TasteHints? = null,
 )
 
 @Serializable
@@ -36,6 +38,37 @@ data class SongPick(
     @SerialName("spotify_url") val spotifyUrl: String,
     @SerialName("youtube_music_url") val youtubeMusicUrl: String,
     @SerialName("source_url") val sourceUrl: String = "",
+    @SerialName("recording_id") val recordingId: String? = null,
+    /** What the song is about, in plain words (never lyrics). */
+    val translation: String = "",
+    /** The vibe it peaks in: love, heat, ache or balance. */
+    val vibe: String = "balance",
+    /** Share of each vibe, summing to about 1. */
+    @SerialName("vibe_mix") val vibeMix: Map<String, Float> = emptyMap(),
+    /** -1 dark .. 1 warm. */
+    val valence: Float = 0f,
+    /** -1 still .. 1 intense. */
+    val arousal: Float = 0f,
+    /** How energy and warmth move through the song, start to end. */
+    val arc: List<ArcPoint> = emptyList(),
+    /** "estimated" (AI's reading) or "measured" (audio analysis). */
+    @SerialName("arc_source") val arcSource: String = "estimated",
+) {
+    /** The loudest moment of the arc, if there is one. */
+    val peak: ArcPoint? get() = arc.maxByOrNull { it.energy }
+
+    /** Vibes from strongest to weakest, ignoring traces under 5%. */
+    val vibesRanked: List<Pair<String, Float>>
+        get() = vibeMix.entries.filter { it.value >= 0.05f }.sortedByDescending { it.value }.map { it.key to it.value }
+}
+
+@Serializable
+data class ArcPoint(
+    val part: String,
+    /** -1 still .. 1 intense. */
+    val energy: Float,
+    /** -1 dark .. 1 warm. */
+    val warmth: Float,
 )
 
 @Serializable

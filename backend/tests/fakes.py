@@ -4,7 +4,18 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 from honey_core.music import CatalogMatch
-from honey_core.schema import EmotionalState, ModelOutput, MusicIdeas, SongIdea
+from honey_core.schema import ArcPoint, EmotionalState, ModelOutput, MusicIdeas, SongIdea
+
+
+def idea(title, artist, why="", translation="A song about missing someone.", valence=-0.5, arousal=-0.2, arc=None):
+    if arc is None:
+        arc = [
+            ArcPoint(part="intro", energy=-0.6, warmth=-0.2),
+            ArcPoint(part="chorus", energy=0.5, warmth=-0.4),
+            ArcPoint(part="outro", energy=-0.7, warmth=0.0),
+        ]
+    return SongIdea(title=title, artist=artist, why=why, translation=translation,
+                    valence=valence, arousal=arousal, arc=arc)
 
 
 def make_output(**overrides) -> ModelOutput:
@@ -22,11 +33,11 @@ def make_output(**overrides) -> ModelOutput:
         language="en",
         music_ideas=MusicIdeas(
             message_song=[
-                SongIdea(title="Invented Song", artist="Nobody", why="Made up."),
-                SongIdea(title="Someone Like You", artist="Adele", why="A song about longing."),
+                idea(title="Invented Song", artist="Nobody", why="Made up."),
+                idea(title="Someone Like You", artist="Adele", why="A song about longing."),
             ],
             after_song=[
-                SongIdea(title="Holocene", artist="Bon Iver", why="A slow, reflective song."),
+                idea(title="Holocene", artist="Bon Iver", why="A slow, reflective song."),
             ],
         ),
     )
@@ -55,8 +66,9 @@ class FakeCatalog:
     """Knows a few real songs; everything else 'does not exist'."""
 
     SONGS: ClassVar[dict] = {
-        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a"),
+        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a", "a"),
         ("holocene", "bon iver"): CatalogMatch("Holocene", "Bon Iver", "2011", "https://musicbrainz.org/recording/b"),
+        ("here comes the sun", "beatles"): CatalogMatch("Here Comes the Sun", "The Beatles", "1969", "https://musicbrainz.org/recording/c", "c"),
     }
 
     def __init__(self, fail=False):

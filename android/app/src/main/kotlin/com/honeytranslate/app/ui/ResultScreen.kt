@@ -5,14 +5,12 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -56,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,8 +62,11 @@ import com.honeytranslate.app.ReportStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
-import com.honeytranslate.core.MusicPicks
 import com.honeytranslate.core.SongPick
+import com.honeytranslate.core.SongSignal
+import com.honeytranslate.core.TasteLearner
+import com.honeytranslate.core.TasteLearner.AFTER
+import com.honeytranslate.core.TasteLearner.MESSAGE
 import com.honeytranslate.core.SummaryResult
 import com.honeytranslate.core.shownDisclaimer
 
@@ -73,7 +74,6 @@ import com.honeytranslate.core.shownDisclaimer
 @Composable
 fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
     val entry = state.history.firstOrNull { it.id == entryId }
-    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
 
@@ -99,22 +99,9 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "More")
                         }
-                        // Everything secondary lives here, so the screen itself stays quiet.
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Copy summary") }, onClick = {
-                                menu = false
-                                val r = entry.result
-                                context.getSystemService(ClipboardManager::class.java)
-                                    ?.setPrimaryClip(ClipData.newPlainText("AI summary", r.summary + "\n\n" + r.shownDisclaimer))
-                                Toast.makeText(context, "Summary copied", Toast.LENGTH_SHORT).show()
-                            })
-                            DropdownMenuItem(text = { Text("Report this summary") }, onClick = {
-                                menu = false
-                                viewModel.resetReport()
-                                reporting = true
-                            })
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text("Delete this summary") },
                                 onClick = { menu = false; viewModel.deleteEntry(entry.id) },
                             )
                         }
@@ -129,7 +116,8 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (entry == null) {
                 Text(
@@ -141,38 +129,45 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 return@Column
             }
             val r = entry.result
+            AiBadge()
             r.safetyNote?.let { SafetyCard(it) }
-            MessageWave(r)
-            Text(
-                feelingLine(r),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 20.dp),
-            )
-            Text(
-                r.summary,
-                style = SummaryTextStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            // The one AI label on the screen, right under what the AI wrote.
+            WaveCard(r)
+            DeepCard {
+                SectionLabel("In short")
+                Text(r.summary, style = SummaryTextStyle)
+            }
+            // The song that "translates" the message sits right under its summary.
+            r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, state, viewModel) }
+            KeyPointsCard(r, entry.senderName)
+            r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, state, viewModel, note = r.music?.note) }
+            if (r.music != null && r.music?.afterSong == null && r.music?.messageSong != null) {
+                Text(
+                    r.music?.note.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             Text(
                 r.shownDisclaimer,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                modifier = Modifier.padding(top = 16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
-            Details(r, entry.senderName)
-            r.music?.let { MusicRows(it) }
-            if (state.report == ReportStatus.Sent) {
-                Text(
-                    "Thanks. Your report was sent.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Deep.Calm,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+            val context = LocalContext.current
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val text = r.summary + "\n\n" + r.shownDisclaimer
+                    context.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("AI summary", text))
+                    Toast.makeText(context, "Summary copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy") }
+                OutlinedButton(onClick = { viewModel.resetReport(); reporting = true }) { Text("Report this summary") }
             }
-            Spacer(Modifier.height(32.dp))
+            if (state.report == ReportStatus.Sent) {
+                Text("Thanks. Your report was sent.", style = MaterialTheme.typography.bodySmall, color = Deep.Calm)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 
@@ -186,20 +181,30 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
     LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
 }
 
-private fun titleFor(entry: HistoryEntry): String = entry.senderName ?: "Pasted messages"
+/** A song card wired to the on-device taste learner (thumbs and plays). */
+@Composable
+private fun LearningSongCard(
+    label: String,
+    song: SongPick,
+    slot: String,
+    state: UiState,
+    viewModel: SummaryViewModel,
+    note: String? = null,
+) {
+    val learning = state.taste.enabled
+    SongCard(
+        label,
+        song,
+        note = note,
+        vote = state.taste.votes[TasteLearner.songKey(slot, song)],
+        onVote = if (learning) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
+        onPlay = { viewModel.songSignal(slot, song, SongSignal.Played) },
+    )
+}
 
-/** One humble line: what they may be feeling, never what they "are". */
-private fun feelingLine(r: SummaryResult): String {
-    val feelings = (listOf(r.emotionalState.primary) + r.emotionalState.secondary)
-        .map { it.trim().lowercase() }
-        .filter { it.isNotBlank() }
-        .distinct()
-        .take(2)
-    return when (feelings.size) {
-        0 -> "A message with feeling in it."
-        1 -> "They may be feeling ${feelings[0]}."
-        else -> "They may be feeling ${feelings[0]} and ${feelings[1]}."
-    }
+private fun titleFor(entry: HistoryEntry): String {
+    val who = entry.senderName?.let { "From $it" } ?: "Pasted messages"
+    return if (entry.messageCount > 0) "$who · ${entry.messageCount} messages" else who
 }
 
 @Composable
@@ -207,7 +212,6 @@ private fun SafetyCard(note: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.errorContainer)
             .padding(18.dp)
@@ -216,129 +220,87 @@ private fun SafetyCard(note: String) {
     }
 }
 
-@Composable
-private fun MessageWave(r: SummaryResult) {
-    val intensity = r.intensity.coerceIn(0, 10)
-    WaveView(
-        WaveSpec.fromIntensity(intensity),
-        colors = listOf(intensityColor(intensity), Deep.Mind),
-        modifier = Modifier.fillMaxWidth().height(110.dp),
-        description = "Intensity $intensity of 10, ${intensityWord(intensity)}",
-    )
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text("$intensity", style = MaterialTheme.typography.displaySmall, color = intensityColor(intensity))
-        Text(
-            " / 10 · ${intensityWord(intensity)}",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-    }
-}
-
-/** Key points, feelings and the reason for the score, folded away until asked for. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(r: SummaryResult, senderName: String?) {
-    var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { open = !open }
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(if (open) "Less" else "More detail", style = MaterialTheme.typography.titleSmall, color = Deep.Honey, modifier = Modifier.weight(1f))
-        Icon(
-            if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = Deep.Honey,
+private fun WaveCard(r: SummaryResult) {
+    val intensity = r.intensity.coerceIn(0, 10)
+    var why by remember { mutableStateOf(false) }
+    DeepCard(padding = PaddingValues(vertical = 20.dp)) {
+        SectionLabel("The message wave", Modifier.padding(horizontal = 20.dp))
+        WaveView(
+            WaveSpec.fromIntensity(intensity),
+            colors = listOf(Deep.Honey, Deep.Rose, Deep.Mind),
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            description = "Intensity $intensity of 10, ${intensityWord(intensity)}",
         )
-    }
-    AnimatedVisibility(open) {
-        DeepCard {
-            if (r.keyPoints.isNotEmpty()) {
-                SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
-                r.keyPoints.forEach { point ->
-                    Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Spacer(
-                            Modifier
-                                .padding(top = 9.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Deep.Honey)
-                        )
-                        Text(point, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-            }
-            SectionLabel("How they may be feeling")
-            val emotions = (listOf(r.emotionalState.primary) + r.emotionalState.secondary).filter { it.isNotBlank() }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                emotions.forEachIndexed { i, e -> Chip(e, EmotionColors[i % EmotionColors.size]) }
-            }
+        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.Bottom) {
+            Text("$intensity", style = MaterialTheme.typography.displaySmall, color = intensityColor(intensity))
             Text(
-                r.emotionalState.description,
-                style = MaterialTheme.typography.bodyMedium,
+                " / 10",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
-            if (r.intensityReason.isNotBlank()) {
-                SectionLabel("Why a ${r.intensity.coerceIn(0, 10)}", Modifier.padding(top = 14.dp))
-                Text(r.intensityReason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text(intensityWord(intensity), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        val emotions = listOf(r.emotionalState.primary) + r.emotionalState.secondary
+        FlowRow(
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            emotions.filter { it.isNotBlank() }.forEachIndexed { i, e -> Chip(e, EmotionColors[i % EmotionColors.size]) }
+        }
+        Text(
+            r.emotionalState.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
+        )
+        if (r.intensityReason.isNotBlank()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { why = !why }
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Why a $intensity?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(
+                    if (why) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (why) "Hide reason" else "Show reason",
+                    tint = Deep.TextDim,
+                )
+            }
+            AnimatedVisibility(why) {
+                Text(
+                    r.intensityReason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                )
             }
         }
     }
 }
 
-/** Music stays quiet: one line per song, a small wave, and a play button. */
 @Composable
-private fun MusicRows(music: MusicPicks) {
-    if (music.messageSong == null && music.afterSong == null) return
-    Column(Modifier.padding(top = 16.dp)) {
-        HorizontalDivider(color = Deep.Line)
-        // Song waves are placeholders shaped by mood for now; real song analysis later.
-        music.messageSong?.let { SongRow(it, WaveSpec(amplitude = 0.6f, frequency = 3f), Deep.Rose) }
-        music.afterSong?.let { SongRow(it, WaveSpec(amplitude = 0.2f, frequency = 1.6f), Deep.Calm) }
-        if (music.note.isNotBlank()) {
-            Text(
-                music.note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SongRow(song: SongPick, wave: WaveSpec, color: Color) {
-    val uriHandler = LocalUriHandler.current
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        WaveView(wave, listOf(color), Modifier.size(width = 36.dp, height = 22.dp), glow = false, animate = false)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                song.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box {
-            IconButton(onClick = { open = true }) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${song.title}", tint = Deep.Honey)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
-                DropdownMenuItem(text = { Text("Spotify") }, onClick = { open = false; runCatching { uriHandler.openUri(song.spotifyUrl) } })
-                DropdownMenuItem(text = { Text("YouTube Music") }, onClick = { open = false; runCatching { uriHandler.openUri(song.youtubeMusicUrl) } })
+private fun KeyPointsCard(r: SummaryResult, senderName: String?) {
+    if (r.keyPoints.isEmpty()) return
+    DeepCard {
+        SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
+        r.keyPoints.forEach { point ->
+            Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(
+                    Modifier
+                        .padding(top = 9.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Deep.Honey)
+                )
+                Text(point, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -18,6 +19,70 @@ class Message(BaseModel):
     sent_at: str | None = Field(default=None, max_length=40, description="ISO-8601 time, if known")
 
 
+Era = Literal["1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"]
+AfterGoal = Literal["calm", "lift", "feel"]
+Vibe = Literal["love", "heat", "ache", "balance"]
+
+# Artist names are user-typed: letters, digits, spaces and common punctuation only,
+# so nothing that looks like markup or a prompt can ride along.
+_ARTIST = r"^[\w][\w .,'&!?+/\-$]{0,59}$"
+
+
+class Taste(BaseModel):
+    """The listener's music taste, as the phone sends it with a request.
+
+    Built and kept on the phone (onboarding answers plus a small learner fed by
+    thumbs). The server uses it in memory to pick songs and never stores or logs it.
+    """
+
+    era: Era | None = Field(default=None, description="Music era that feels like theirs")
+    # Extra names are dropped rather than rejected: taste must never break a summary.
+    artists: list[str] = Field(default_factory=list, max_length=50, description="Artists they love (first 5 used)")
+    avoid_artists: list[str] = Field(
+        default_factory=list, max_length=50, description="Artists they keep turning down (first 10 used)"
+    )
+    after_goal: AfterGoal | None = Field(
+        default=None, description="What music should do after a hard message: calm, lift or feel"
+    )
+    message_vibes: dict[Vibe, float] = Field(
+        default_factory=dict, description="Learned weight per vibe for the message song, 0..2 (1 = neutral)"
+    )
+    after_vibes: dict[Vibe, float] = Field(
+        default_factory=dict, description="Learned weight per vibe for the afterwards song, 0..2"
+    )
+    mirror_floor: float | None = Field(
+        default=None, description="Darkest valence the listener accepts for the message song, -1..0"
+    )
+
+    @field_validator("artists", "avoid_artists")
+    @classmethod
+    def _clean_artists(cls, names: list[str], info) -> list[str]:
+        keep = 5 if info.field_name == "artists" else 10
+        out: list[str] = []
+        for name in names:
+            name = " ".join(name.split())
+            if re.match(_ARTIST, name) and name.casefold() not in {n.casefold() for n in out}:
+                out.append(name)
+        return out[:keep]
+
+    @field_validator("message_vibes", "after_vibes")
+    @classmethod
+    def _clamp_weights(cls, weights: dict[str, float]) -> dict[str, float]:
+        return {k: max(0.0, min(2.0, float(v))) for k, v in weights.items()}
+
+    @field_validator("mirror_floor")
+    @classmethod
+    def _clamp_floor(cls, v: float | None) -> float | None:
+        return None if v is None else max(-1.0, min(0.0, float(v)))
+
+    @property
+    def is_empty(self) -> bool:
+        return not (
+            self.era or self.artists or self.avoid_artists or self.after_goal
+            or self.message_vibes or self.after_vibes or self.mirror_floor is not None
+        )
+
+
 class SummaryRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=200)
     sender_name: str | None = Field(default=None, max_length=60)
@@ -28,6 +93,9 @@ class SummaryRequest(BaseModel):
     )
     include_music: bool = Field(
         default=True, description="Add two verified song picks to the result"
+    )
+    taste: Taste | None = Field(
+        default=None, description="Optional on-device music taste, used in memory to pick songs"
     )
 
     @model_validator(mode="after")
@@ -48,6 +116,19 @@ class EmotionalState(BaseModel):
     description: str = Field(description="1-2 neutral sentences describing the likely state")
 
 
+class ArcPoint(BaseModel):
+    """One moment in a song's estimated emotional arc."""
+
+    part: str = Field(description="Section name, e.g. intro, verse, chorus, bridge, outro")
+    energy: float = Field(description="-1 still to 1 intense, at this point of the song")
+    warmth: float = Field(description="-1 dark/hurt to 1 warm/loving, at this point of the song")
+
+    @field_validator("energy", "warmth")
+    @classmethod
+    def _clamp_unit(cls, v: float) -> float:
+        return max(-1.0, min(1.0, float(v)))
+
+
 class SongIdea(BaseModel):
     """A song Claude proposes. Unverified until the music catalog confirms it exists."""
 
@@ -56,6 +137,19 @@ class SongIdea(BaseModel):
     why: str = Field(
         description="One neutral sentence on the song's mood or theme and how it connects. No lyrics, no advice."
     )
+    translation: str = Field(
+        description="What the song's lyrics are about, in your own words, one short line (max ~15 words). Never quote lyrics."
+    )
+    valence: float = Field(description="The song's overall feeling, -1 (dark, hurt) to 1 (warm, loving)")
+    arousal: float = Field(description="The song's energy, -1 (still, quiet) to 1 (intense, heated)")
+    arc: list[ArcPoint] = Field(
+        description="4-8 points in order from start to end: how energy and warmth move through the recording"
+    )
+
+    @field_validator("valence", "arousal")
+    @classmethod
+    def _clamp_unit(cls, v: float) -> float:
+        return max(-1.0, min(1.0, float(v)))
 
 
 class MusicIdeas(BaseModel):
@@ -102,6 +196,18 @@ class SongPick(BaseModel):
     spotify_url: str = Field(description="Spotify search link for this exact song")
     youtube_music_url: str = Field(description="YouTube Music search link for this exact song")
     source_url: str = Field(description="Catalog page that verified the song")
+    recording_id: str | None = Field(default=None, description="MusicBrainz recording id")
+    translation: str = Field(default="", description="What the song is about, in plain words; never lyrics")
+    vibe: Vibe = Field(default="balance", description="The vibe the song peaks in")
+    vibe_mix: dict[Vibe, float] = Field(
+        default_factory=dict, description="Share of each vibe, summing to 1, from the song's valence and arousal"
+    )
+    valence: float = Field(default=0.0, description="-1 dark to 1 warm")
+    arousal: float = Field(default=0.0, description="-1 still to 1 intense")
+    arc: list[ArcPoint] = Field(default_factory=list, description="Estimated emotional arc, start to end")
+    arc_source: Literal["estimated", "measured"] = Field(
+        default="estimated", description="estimated = AI's reading of the recording; measured = audio analysis"
+    )
 
 
 class MusicPicks(BaseModel):

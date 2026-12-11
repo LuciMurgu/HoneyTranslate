@@ -73,4 +73,28 @@ class ModelsTest {
             assertTrue("$bad -> $e", e is HoneyApiException)
         }
     }
+
+    @Test
+    fun decodesSongVibesAndArc() {
+        val body = """
+        {"title":"Holocene","artist":"Bon Iver","spotify_url":"s","youtube_music_url":"y",
+         "translation":"About feeling small and still mattering.","vibe":"balance",
+         "vibe_mix":{"love":0.2,"heat":0.02,"ache":0.28,"balance":0.5},"valence":0.1,"arousal":-0.5,
+         "arc":[{"part":"intro","energy":-0.7,"warmth":0.0},{"part":"bridge","energy":0.4,"warmth":0.3},
+                {"part":"outro","energy":-0.6,"warmth":0.2}],"arc_source":"estimated"}
+        """.trimIndent()
+        val song = HoneyApi.json.decodeFromString(SongPick.serializer(), body)
+        assertEquals("bridge", song.peak?.part)
+        assertEquals(listOf("balance", "ache", "love"), song.vibesRanked.map { it.first })
+    }
+
+    @Test
+    fun oldSongPicksStillDecode() {
+        val song = HoneyApi.json.decodeFromString(
+            SongPick.serializer(),
+            """{"title":"t","artist":"a","spotify_url":"s","youtube_music_url":"y"}""",
+        )
+        assertEquals("balance", song.vibe)
+        assertEquals(null, song.peak)
+    }
 }

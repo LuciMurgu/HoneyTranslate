@@ -28,6 +28,7 @@ fun AppRoot(viewModel: SummaryViewModel) {
                 Screen.Home -> HomeScreen(state, viewModel)
                 Screen.Paste -> PasteScreen(state, viewModel)
                 Screen.Settings -> SettingsScreen(state, viewModel)
+                Screen.Taste -> TasteScreen(state.taste, onDone = viewModel::finishTaste, onSkip = viewModel::skipTaste)
                 is Screen.Result -> ResultScreen(state, screen.entryId, viewModel)
             }
         }

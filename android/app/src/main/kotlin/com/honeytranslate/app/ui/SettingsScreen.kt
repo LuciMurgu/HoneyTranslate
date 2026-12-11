@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,7 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
+import com.honeytranslate.app.Screen
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.FALLBACK_DISCLAIMER
@@ -70,6 +74,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AutoSummariesCard(state, viewModel)
+            MusicTasteCard(state, viewModel)
             NameCard(state.myName, viewModel::saveMyName)
             HistoryCard(state.history.size, viewModel::clearHistory)
             // Only test builds can change the server; real users never see this.
@@ -77,6 +82,13 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             DeepCard {
                 SectionLabel("About")
                 Text(FALLBACK_DISCLAIMER, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) {
+                    val uriHandler = LocalUriHandler.current
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri(BuildConfig.PRIVACY_POLICY_URL) } },
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) { Text("Privacy policy") }
+                }
                 Text(
                     "Headings use the Fraunces typeface (SIL Open Font License).",
                     style = MaterialTheme.typography.bodySmall,
@@ -86,6 +98,50 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** The listener's music taste: what's saved, edit it, turn learning off, or forget it all. */
+@Composable
+private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
+    val t = state.taste
+    var confirm by remember { mutableStateOf(false) }
+    val votes = t.votes.size
+    DeepCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SectionLabel("Your music")
+                Text("Songs that fit you", style = MaterialTheme.typography.titleMedium)
+            }
+            Switch(checked = t.enabled, onCheckedChange = viewModel::setPersonalize)
+        }
+        val summary = buildList {
+            t.afterGoal?.let { add(mapOf("calm" to "Calm me down", "lift" to "Lift me a little", "feel" to "Let me feel it first")[it] ?: it) }
+            t.era?.let { add(it) }
+            if (t.artists.isNotEmpty()) add(t.artists.joinToString(", "))
+            if (votes > 0) add("$votes song${if (votes == 1) "" else "s"} rated")
+        }.joinToString(" · ")
+        Text(
+            if (!t.enabled) "Off. Songs are picked for the message only, and nothing about your taste is sent."
+            else (summary.ifBlank { "Not set yet. Songs lean to older music until you tell it more." }) +
+                "\nKept on this phone. Sent with a summary only to pick songs, never saved.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = t.enabled, onClick = { viewModel.navigate(Screen.Taste) }) { Text("Edit") }
+            TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty(), onClick = { confirm = true }) { Text("Forget my taste") }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Forget your music taste?") },
+            text = { Text("This removes your answers and everything learned from your thumbs on this phone.") },
+            confirmButton = { TextButton(onClick = { confirm = false; viewModel.resetTaste() }) { Text("Forget") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        )
     }
 }
 

@@ -8,7 +8,10 @@ import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.SummaryReport
+import com.honeytranslate.core.SongPick
+import com.honeytranslate.core.SongSignal
 import com.honeytranslate.core.SummaryRequest
+import com.honeytranslate.core.TasteProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,8 @@ sealed interface Screen {
     data object Home : Screen
     data object Paste : Screen
     data object Settings : Screen
+    /** The short music-taste onboarding (also opened again from Settings). */
+    data object Taste : Screen
     data class Result(val entryId: String) : Screen
 }
 
@@ -45,6 +50,7 @@ data class UiState(
     val notificationAccess: Boolean = false,
     val history: List<HistoryEntry> = emptyList(),
     val report: ReportStatus = ReportStatus.Idle,
+    val taste: TasteProfile = TasteProfile(),
 ) {
     val screen: Screen get() = stack.last()
 }
@@ -52,9 +58,16 @@ data class UiState(
 class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
     private val history = History.get(app)
+    private val tasteStore = TasteStore.get(app)
     private val _state = MutableStateFlow(
         UiState(
-            stack = listOf(if (settings.consentGiven) Screen.Home else Screen.Welcome),
+            stack = when {
+                !settings.consentGiven -> listOf(Screen.Welcome)
+                // Existing users see the taste questions once too (skippable).
+                !tasteStore.profile.value.onboardingSeen -> listOf(Screen.Home, Screen.Taste)
+                else -> listOf(Screen.Home)
+            },
+            taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
             appKey = settings.appKey,
@@ -70,6 +83,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             history.entries.collect { list -> _state.update { it.copy(history = list) } }
         }
+        viewModelScope.launch {
+            tasteStore.profile.collect { p -> _state.update { it.copy(taste = p) } }
+        }
     }
 
     // --- navigation -------------------------------------------------------------
@@ -81,6 +97,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.stack.size <= 1) return false
         if (s.screen == Screen.Paste) job?.cancel()
+        if (s.screen == Screen.Taste) tasteStore.skipOnboarding()
         _state.update { it.copy(stack = it.stack.dropLast(1), loading = false, error = null) }
         return true
     }
@@ -97,8 +114,17 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun giveConsent() {
         settings.consentGiven = true
         val pending = _state.value.input.isNotBlank()
+        // Shared text waits for no one: summarize first, ask about music another time.
+        val askTaste = !pending && !tasteStore.profile.value.onboardingSeen
         _state.update {
-            it.copy(consentGiven = true, stack = if (pending) listOf(Screen.Home, Screen.Paste) else listOf(Screen.Home))
+            it.copy(
+                consentGiven = true,
+                stack = when {
+                    pending -> listOf(Screen.Home, Screen.Paste)
+                    askTaste -> listOf(Screen.Home, Screen.Taste)
+                    else -> listOf(Screen.Home)
+                },
+            )
         }
         if (pending) summarize()
     }
@@ -130,7 +156,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(loading = true, error = null) }
         job = viewModelScope.launch {
             try {
-                val result = HoneyApi(s.serverUrl, s.appKey).summarize(SummaryRequest(parsed.messages, parsed.senderName))
+                val result = settings.api().summarize(
+                    SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints())
+                )
                 val entry = history.add(result, parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
                     it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
@@ -162,7 +190,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(report = ReportStatus.Sending) }
         viewModelScope.launch {
             val status = try {
-                HoneyApi(s.serverUrl, s.appKey).report(
+                settings.api().report(
                     SummaryReport(
                         reason = reason,
                         note = note.take(500),
@@ -181,6 +209,29 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetReport() = _state.update { it.copy(report = ReportStatus.Idle) }
+
+    // --- music taste ------------------------------------------------------------
+
+    fun finishTaste(era: String?, artists: List<String>, afterGoal: String?) {
+        tasteStore.saveAnswers(era, artists, afterGoal)
+        closeTaste()
+    }
+
+    fun skipTaste() {
+        tasteStore.skipOnboarding()
+        closeTaste()
+    }
+
+    private fun closeTaste() {
+        _state.update { s -> s.copy(stack = s.stack.filterNot { it == Screen.Taste }.ifEmpty { home() }) }
+    }
+
+    /** Thumbs up/down (tap again to undo), or a play: the on-device learner takes it from here. */
+    fun songSignal(slot: String, song: SongPick, signal: SongSignal) = tasteStore.record(slot, song, signal)
+
+    fun setPersonalize(enabled: Boolean) = tasteStore.setEnabled(enabled)
+
+    fun resetTaste() = tasteStore.reset()
 
     // --- settings ---------------------------------------------------------------
 

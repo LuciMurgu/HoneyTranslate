@@ -17,6 +17,19 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        // Server address and app key for release builds. Set them in
+        // ~/.gradle/gradle.properties (not committed):
+        //   honey.serverUrl=https://honey-translate-xxxx.run.app
+        //   honey.appKey=...
+        // Without them the app targets a backend on the emulator's host computer.
+        val serverUrl = providers.gradleProperty("honey.serverUrl").orElse("http://10.0.2.2:8000").get()
+        val appKey = providers.gradleProperty("honey.appKey").orElse("").get()
+        // Public URL of docs/privacy-policy.md once hosted (Play requires one).
+        val privacyUrl = providers.gradleProperty("honey.privacyPolicyUrl").orElse("").get()
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"${serverUrl.replace("\"", "")}\"")
+        buildConfigField("String", "DEFAULT_APP_KEY", "\"${appKey.replace("\"", "")}\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyUrl.replace("\"", "")}\"")
     }
 
     buildTypes {
@@ -33,6 +46,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
