@@ -114,10 +114,23 @@ def find(nodes: list[Node], pattern: str, exact: bool = False) -> Node | None:
     return None
 
 
+def dismiss_anr(nodes: list[Node]) -> bool:
+    """The emulator's own apps (often the launcher) sometimes stall right after boot."""
+    if any("isn't responding" in n.label for n in nodes):
+        w = find(nodes, "Wait", exact=True)
+        if w:
+            print("  (dismissed a system 'isn't responding' dialog)", flush=True)
+            tap_node(w)
+            return True
+    return False
+
+
 def wait_for(*patterns: str, timeout: float = 15, exact: bool = False) -> Node | None:
     end = time.time() + timeout
     while True:
         nodes = dump()
+        if dismiss_anr(nodes):
+            nodes = dump()
         for p in patterns:
             n = find(nodes, p, exact)
             if n:
@@ -371,6 +384,8 @@ def main() -> int:
 
     @step("First run: name", critical=True)
     def first_run(rec):
+        time.sleep(5)  # let the freshly booted emulator settle
+        dismiss_anr(dump())
         sh(f"am start -W -n {ACTIVITY}")
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))

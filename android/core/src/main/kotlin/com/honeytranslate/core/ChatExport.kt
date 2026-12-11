@@ -89,9 +89,9 @@ object ChatExport {
 
     /** WhatsApp's notes that only appear in group chats (English and Romanian exports). */
     private val groupNote = Regex(
-        """(created group|created this group|changed the group|changed this group's|added .+|removed .+|""" +
+        """(created group|created this group|changed the group|changed this group's| added | removed |""" +
             """joined using this group's invite link|a creat grupul|a schimbat (subiectul|descrierea|pictograma) grupului|""" +
-            """a adăugat .+|a eliminat .+|s-a alăturat folosind linkul de invitație)""",
+            """a adăugat|a eliminat|s-a alăturat folosind linkul de invitație)""",
         RegexOption.IGNORE_CASE,
     )
 
