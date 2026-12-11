@@ -121,6 +121,13 @@ sending message-derived content to a new party. Songs with words are AI-generate
 label ("The words are an AI retelling … not advice"); Lyria also embeds Google's SynthID watermark.
 Never offered when a safety concern is flagged.
 
+**Song downloads ("Keep this song", $2.99, Play Billing)**: Google Play processes the payment.
+In the test phase nothing about purchases reaches our server, so **Financial info > Purchase
+history** is not collected by the app; once server-side purchase verification is added (see
+docs/song-sales.md), declare it: collected, not shared, required for the purchase, purpose App
+functionality and Fraud prevention. The listing shows "In-app purchases" automatically. The
+downloaded file is AI-generated content and is labelled as such in its name and tags.
+
 **Pulse (Health Connect)** is **not collected**: heart rate and HRV are read and kept on the phone and
 never transmitted. Play's Data safety form only covers data that leaves the device, so don't list
 "Health and fitness > Fitness info" or "Health info" for it. If pulse ever starts leaving the phone,

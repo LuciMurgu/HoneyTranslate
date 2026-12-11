@@ -98,6 +98,13 @@ is not used for advertising, is not sold, is not read by people, and is not used
 You can remove the app's access at any time with **Disconnect** in Settings or at
 https://myaccount.google.com/permissions.
 
+- **Google Play** handles payments when you buy a song download ("Keep this song"). We receive
+  the order details Google Play gives every developer (an order number, the product, the price,
+  your country), not your card details. Our app checks the purchase on your phone and sends nothing
+  about it to our server. The bought song is saved to your phone's Music folder; it's yours to keep
+  and share, and deleting the app or the summary doesn't remove it. A song with words may include
+  a short phrase from the messages (no names or numbers), so think about who you share it with.
+
 We don't sell or share your data with anyone else, or use it for advertising.
 
 ## Your choices
