@@ -207,12 +207,29 @@ def back() -> None:
     time.sleep(1.2)
 
 
+SUMMARIES: dict[str, dict] = {}
+
+
+def note_summaries(nodes: list[Node], fname: str) -> None:
+    """Remembers each open summary on screen (who, feeling line, summary, label) for the
+    report, so the AI's wording can be judged without opening every screenshot."""
+    labels = [n.label for n in nodes if n.label]
+    for i, t in enumerate(labels):
+        if t.startswith(("This is an AI-generated summary", "Acesta este un rezumat")) and i >= 2:
+            summary, feeling = labels[i - 1], labels[i - 2]
+            who = labels[i - 4] if i >= 4 else "?"
+            key = f"{who}|{summary[:60]}"
+            SUMMARIES.setdefault(key, {"who": who, "feeling": feeling, "summary": summary, "screenshot": fname})
+
+
 def shot(name: str) -> str:
     SHOT_N[0] += 1
     fname = f"{SHOT_N[0]:02d}-{name}.png"
     data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout
     (OUT / fname).write_bytes(data)
-    TEXT_LOG.append(f"\n## {fname}\n" + "\n".join(f"  {t}" for t in texts()))
+    nodes = dump()
+    note_summaries(nodes, fname)
+    TEXT_LOG.append(f"\n## {fname}\n" + "\n".join(f"  {t}" for t in texts(nodes)))
     return fname
 
 
@@ -812,6 +829,10 @@ def write_report(mode: str) -> None:
         res = "PASS" if r["ok"] else "**FAIL**"
         notes = "; ".join(r["notes"] + ([r["error"]] if r.get("error") else []) + (["CRASH"] if r.get("crash") else []))
         lines.append(f"| {r['step']} | {res} | {notes.replace('|', '/')} |")
+    if SUMMARIES:
+        lines += ["", "## Summaries the app showed", ""]
+        for v in SUMMARIES.values():
+            lines += [f"**{v['who']}** ({v['screenshot']})", f"> {v['feeling']}", f"> {v['summary']}", ""]
     (OUT / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
