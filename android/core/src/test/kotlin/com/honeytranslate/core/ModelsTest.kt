@@ -36,7 +36,8 @@ class ModelsTest {
         val r = HoneyApi.json.decodeFromString(SummaryResult.serializer(), body)
         assertEquals("Adele", r.music?.messageSong?.artist)
         assertEquals(null, r.music?.afterSong)
-        assertEquals(r, summaryResultFromJson(r.toJson()))
+        val roundTrip = HoneyApi.json.encodeToString(SummaryResult.serializer(), r)
+        assertEquals(r, HoneyApi.json.decodeFromString(SummaryResult.serializer(), roundTrip))
     }
 
     @Test
