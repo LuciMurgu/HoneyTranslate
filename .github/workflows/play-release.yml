@@ -136,8 +136,10 @@ jobs:
           aab=app/build/outputs/bundle/release/app-release.aab
           ls -l "$aab"
           echo "Permissions in the release manifest (what Play's forms will see):"
-          find app/build/intermediates -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' \
-            -exec grep -ho 'uses-permission[^>]*android:name="[^"]*"' {} + | sed 's/.*name=//' | sort -u
+          for m in $(find app/build/intermediates -path '*elease*' -name AndroidManifest.xml | grep -E 'merged_manifest|bundle_manifest'); do
+            echo "  $m"
+            grep -o 'uses-permission[^>]*android:name="[^"]*"' "$m" | sed 's/.*name=/    /' | sort -u
+          done
           if [ "${{ steps.cfg.outputs.signed }}" = "true" ]; then
             jarsigner -verify "$aab" | tail -1
           fi
