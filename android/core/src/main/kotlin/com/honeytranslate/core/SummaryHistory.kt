@@ -1,0 +1,80 @@
+package com.honeytranslate.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import java.io.File
+import java.util.UUID
+
+/** One saved summary. Holds the AI summary only, never the original messages. */
+@Serializable
+data class HistoryEntry(
+    val id: String,
+    val createdAt: Long,
+    val senderName: String? = null,
+    val messageCount: Int = 0,
+    val automatic: Boolean = false,
+    val result: SummaryResult,
+)
+
+/**
+ * Recent summaries, kept in a private file on the phone and deleted after
+ * [retentionMillis] (7 days by default). Entry ids are random, so a notification can
+ * point at one without carrying the summary and without being forgeable.
+ */
+class SummaryHistory(
+    private val file: File,
+    private val retentionMillis: Long = 7L * 24 * 60 * 60 * 1000,
+    private val maxEntries: Int = 50,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val serializer = ListSerializer(HistoryEntry.serializer())
+    private var entries: List<HistoryEntry> = load()
+
+    /** Newest first, expired entries removed. */
+    @Synchronized
+    fun all(): List<HistoryEntry> {
+        val kept = fresh(entries)
+        if (kept.size != entries.size) save(kept)
+        return kept
+    }
+
+    @Synchronized
+    fun get(id: String): HistoryEntry? = all().firstOrNull { it.id == id }
+
+    @Synchronized
+    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean): HistoryEntry {
+        val entry = HistoryEntry(UUID.randomUUID().toString(), clock(), senderName, messageCount, automatic, result)
+        save(fresh(listOf(entry) + entries).take(maxEntries))
+        return entry
+    }
+
+    @Synchronized
+    fun delete(id: String) = save(entries.filterNot { it.id == id })
+
+    @Synchronized
+    fun clear() = save(emptyList())
+
+    private fun fresh(list: List<HistoryEntry>): List<HistoryEntry> {
+        val cutoff = clock() - retentionMillis
+        return list.filter { it.createdAt >= cutoff }.sortedByDescending { it.createdAt }
+    }
+
+    private fun load(): List<HistoryEntry> = runCatching {
+        if (!file.exists()) emptyList() else HoneyApi.json.decodeFromString(serializer, file.readText())
+    }.getOrDefault(emptyList())
+
+    private fun save(list: List<HistoryEntry>) {
+        entries = list
+        if (list.isEmpty()) {
+            file.delete()
+            return
+        }
+        file.parentFile?.mkdirs()
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(HoneyApi.json.encodeToString(serializer, list))
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
+    }
+}

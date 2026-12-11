@@ -64,6 +64,17 @@ data class SummaryResult(
     val music: MusicPicks? = null,
 )
 
+/** A user's report that a summary was wrong or harmful. Mirrors backend SummaryReport. */
+@Serializable
+data class SummaryReport(
+    val reason: String, // inaccurate | advice | harmful | other
+    val note: String = "",
+    val summary: String,
+    val intensity: Int,
+    val emotion: String = "",
+    val model: String = "",
+)
+
 /**
  * Shown when the server's disclaimer is missing or blank. The app always shows a
  * disclaimer next to a summary, whatever the server sends.

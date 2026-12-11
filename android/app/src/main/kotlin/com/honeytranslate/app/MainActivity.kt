@@ -1,32 +1,38 @@
 package com.honeytranslate.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.honeytranslate.app.auto.NotificationAccess
 import com.honeytranslate.app.auto.SummaryNotifier
+import com.honeytranslate.app.ui.AppRoot
 import com.honeytranslate.app.ui.HoneyTheme
-import com.honeytranslate.app.ui.SummaryScreen
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SummaryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark: light status and navigation bar icons.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            HoneyTheme { SummaryScreen(viewModel) }
+            HoneyTheme { AppRoot(viewModel) }
         }
     }
 
     override fun onResume() {
         super.onResume()
         // The user may have just come back from the notification-access screen.
-        viewModel.refreshNotificationAccess(NotificationAccess.isGranted(this))
+        viewModel.onResume(NotificationAccess.isGranted(this))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -35,8 +41,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        intent?.getStringExtra(SummaryNotifier.EXTRA_RESULT_TOKEN)?.let {
-            viewModel.showStoredResult(it)
+        intent?.getStringExtra(SummaryNotifier.EXTRA_ENTRY_ID)?.let {
+            viewModel.openEntry(it)
             return
         }
         val text = when (intent?.action) {

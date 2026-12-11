@@ -4,11 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.honeytranslate.core.ChatTextParser
+import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
+import com.honeytranslate.core.SummaryReport
 import com.honeytranslate.core.SummaryRequest
-import com.honeytranslate.core.SummaryResult
-import com.honeytranslate.app.auto.SummaryNotifier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,30 +16,45 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-sealed interface SummaryStatus {
-    data object Idle : SummaryStatus
-    data object Loading : SummaryStatus
-    data class Done(val result: SummaryResult) : SummaryStatus
-    data class Failed(val message: String) : SummaryStatus
+sealed interface Screen {
+    data object Welcome : Screen
+    data object Home : Screen
+    data object Paste : Screen
+    data object Settings : Screen
+    data class Result(val entryId: String) : Screen
+}
+
+sealed interface ReportStatus {
+    data object Idle : ReportStatus
+    data object Sending : ReportStatus
+    data object Sent : ReportStatus
+    data class Failed(val message: String) : ReportStatus
 }
 
 data class UiState(
+    val stack: List<Screen> = listOf(Screen.Home),
     val input: String = "",
-    val status: SummaryStatus = SummaryStatus.Idle,
+    val loading: Boolean = false,
+    val error: String? = null,
     val consentGiven: Boolean = false,
-    val showSettings: Boolean = false,
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
     val autoEnabled: Boolean = false,
     val autoPackages: Set<String> = emptySet(),
     val notificationAccess: Boolean = false,
-)
+    val history: List<HistoryEntry> = emptyList(),
+    val report: ReportStatus = ReportStatus.Idle,
+) {
+    val screen: Screen get() = stack.last()
+}
 
 class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
+    private val history = History.get(app)
     private val _state = MutableStateFlow(
         UiState(
+            stack = listOf(if (settings.consentGiven) Screen.Home else Screen.Welcome),
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
             appKey = settings.appKey,
@@ -51,53 +66,126 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
     private var job: Job? = null
 
-    fun onInputChange(text: String) = _state.update { it.copy(input = text, status = SummaryStatus.Idle) }
-
-    /** Text arriving from the share sheet: fill it in and summarize right away. */
-    fun onSharedText(text: String) {
-        onInputChange(text)
-        if (_state.value.consentGiven) summarize()
+    init {
+        viewModelScope.launch {
+            history.entries.collect { list -> _state.update { it.copy(history = list) } }
+        }
     }
+
+    // --- navigation -------------------------------------------------------------
+
+    fun navigate(screen: Screen) = _state.update { it.copy(stack = it.stack + screen, report = ReportStatus.Idle) }
+
+    /** Returns false when there is nothing to go back to (the activity should close). */
+    fun back(): Boolean {
+        val s = _state.value
+        if (s.stack.size <= 1) return false
+        if (s.screen == Screen.Paste) job?.cancel()
+        _state.update { it.copy(stack = it.stack.dropLast(1), loading = false, error = null) }
+        return true
+    }
+
+    private fun home(): List<Screen> = listOf(if (_state.value.consentGiven) Screen.Home else Screen.Welcome)
+
+    fun onResume(notificationAccess: Boolean) {
+        history.refresh()
+        _state.update { it.copy(notificationAccess = notificationAccess) }
+    }
+
+    // --- consent and input --------------------------------------------------------
 
     fun giveConsent() {
         settings.consentGiven = true
-        _state.update { it.copy(consentGiven = true) }
-        if (_state.value.input.isNotBlank()) summarize()
+        val pending = _state.value.input.isNotBlank()
+        _state.update {
+            it.copy(consentGiven = true, stack = if (pending) listOf(Screen.Home, Screen.Paste) else listOf(Screen.Home))
+        }
+        if (pending) summarize()
+    }
+
+    fun onInputChange(text: String) = _state.update { it.copy(input = text, error = null) }
+
+    /** Opens the paste screen, optionally pre-filled (for example from the clipboard). */
+    fun openPaste(prefill: String? = null) {
+        _state.update {
+            it.copy(input = prefill ?: it.input, error = null, stack = home() + Screen.Paste)
+        }
+    }
+
+    /** Text arriving from the share sheet: fill it in and summarize right away. */
+    fun onSharedText(text: String) {
+        _state.update { it.copy(input = text, error = null) }
+        if (_state.value.consentGiven) {
+            _state.update { it.copy(stack = listOf(Screen.Home, Screen.Paste)) }
+            summarize()
+        }
     }
 
     fun summarize() {
         val s = _state.value
+        if (!s.consentGiven) return
         val parsed = ChatTextParser.parse(s.input, s.myName)
         if (parsed.messages.isEmpty()) return
         job?.cancel()
-        _state.update { it.copy(status = SummaryStatus.Loading) }
+        _state.update { it.copy(loading = true, error = null) }
         job = viewModelScope.launch {
-            val api = HoneyApi(s.serverUrl, s.appKey)
-            val status = try {
-                SummaryStatus.Done(api.summarize(SummaryRequest(parsed.messages, parsed.senderName)))
+            try {
+                val result = HoneyApi(s.serverUrl, s.appKey).summarize(SummaryRequest(parsed.messages, parsed.senderName))
+                val entry = history.add(result, parsed.senderName, parsed.messages.size, automatic = false)
+                _state.update {
+                    it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
+                }
             } catch (e: HoneyApiException) {
-                SummaryStatus.Failed(e.message ?: "Something went wrong.")
+                _state.update { it.copy(loading = false, error = e.message ?: "Something went wrong.") }
             }
-            _state.update { it.copy(status = status) }
         }
     }
 
-    fun clear() {
+    // --- results and history ----------------------------------------------------
+
+    /** A summary opened from a "summary ready" notification. */
+    fun openEntry(id: String) {
         job?.cancel()
-        _state.update { it.copy(input = "", status = SummaryStatus.Idle) }
+        history.refresh()
+        _state.update { it.copy(loading = false, stack = home() + Screen.Result(id), report = ReportStatus.Idle) }
     }
 
-    /** A result opened from a "summary ready" notification. */
-    fun showStoredResult(token: String) {
-        job?.cancel()
-        val status = SummaryNotifier.results.get(token)?.let { SummaryStatus.Done(it) }
-            ?: SummaryStatus.Failed("This summary is no longer available. Summaries are kept in memory only.")
-        _state.update { it.copy(input = "", status = status) }
+    fun deleteEntry(id: String) {
+        history.delete(id)
+        _state.update { it.copy(stack = it.stack.filterNot { s -> s == Screen.Result(id) }.ifEmpty { home() }) }
     }
+
+    fun clearHistory() = history.clear()
+
+    fun report(entry: HistoryEntry, reason: String, note: String) {
+        val s = _state.value
+        _state.update { it.copy(report = ReportStatus.Sending) }
+        viewModelScope.launch {
+            val status = try {
+                HoneyApi(s.serverUrl, s.appKey).report(
+                    SummaryReport(
+                        reason = reason,
+                        note = note.take(500),
+                        summary = entry.result.summary.take(4000),
+                        intensity = entry.result.intensity.coerceIn(0, 10),
+                        emotion = entry.result.emotionalState.primary.take(60),
+                        model = entry.result.model.take(80),
+                    )
+                )
+                ReportStatus.Sent
+            } catch (e: HoneyApiException) {
+                ReportStatus.Failed(e.message ?: "Couldn't send the report.")
+            }
+            _state.update { it.copy(report = status) }
+        }
+    }
+
+    fun resetReport() = _state.update { it.copy(report = ReportStatus.Idle) }
+
+    // --- settings ---------------------------------------------------------------
 
     fun setAutoEnabled(enabled: Boolean) {
         settings.autoEnabled = enabled
-        if (!enabled) SummaryNotifier.results.clear()
         _state.update { it.copy(autoEnabled = enabled) }
     }
 
@@ -107,16 +195,14 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(autoPackages = next) }
     }
 
-    fun refreshNotificationAccess(granted: Boolean) = _state.update { it.copy(notificationAccess = granted) }
+    fun saveMyName(name: String) {
+        settings.myName = name
+        _state.update { it.copy(myName = settings.myName) }
+    }
 
-    fun openSettings(open: Boolean) = _state.update { it.copy(showSettings = open) }
-
-    fun saveSettings(serverUrl: String, appKey: String, myName: String) {
+    fun saveServer(serverUrl: String, appKey: String) {
         settings.serverUrl = serverUrl
         settings.appKey = appKey
-        settings.myName = myName
-        _state.update {
-            it.copy(serverUrl = settings.serverUrl, appKey = settings.appKey, myName = settings.myName, showSettings = false)
-        }
+        _state.update { it.copy(serverUrl = settings.serverUrl, appKey = settings.appKey) }
     }
 }

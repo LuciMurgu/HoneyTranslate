@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
@@ -51,7 +49,8 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                         "including the text of incoming one-to-one messages and the sender's name.\n\n" +
                         "When someone sends a long burst of messages, that text is sent to the Honey " +
                         "Translate server and to Anthropic's Claude AI to make a summary. It is kept " +
-                        "in memory only and is not stored by Honey Translate. Group chats and short " +
+                        "in memory only and is not stored by Honey Translate; only the summary is kept " +
+                        "on this phone, for 7 days. Group chats and short " +
                         "exchanges are skipped.\n\n" +
                         "Android will ask you to allow notification access next. You can turn this off " +
                         "here at any time."
@@ -69,11 +68,11 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
         )
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    DeepCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Automatic summaries", fontWeight = FontWeight.Bold)
+                    Text("Automatic summaries", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "When someone sends a long burst of messages, get a summary notification " +
                             "once they stop typing. Group chats are skipped.",
@@ -104,7 +103,7 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                 } else {
                     Text("Notification access is on.", style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Apps to watch", fontWeight = FontWeight.Bold)
+                Text("Apps to watch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 KnownApps.all.forEach { app ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(

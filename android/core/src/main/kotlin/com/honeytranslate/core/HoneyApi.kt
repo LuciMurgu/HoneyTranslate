@@ -22,12 +22,22 @@ class HoneyApi(
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     }
 
-    suspend fun summarize(request: SummaryRequest): SummaryResult = withContext(Dispatchers.IO) {
+    suspend fun summarize(request: SummaryRequest): SummaryResult =
+        post("/v1/summarize", json.encodeToString(SummaryRequest.serializer(), request)) { body ->
+            json.decodeFromString(SummaryResult.serializer(), body)
+        }
+
+    /** Sends a user's report about a summary (the summary only, never the messages). */
+    suspend fun report(report: SummaryReport) {
+        post("/v1/report", json.encodeToString(SummaryReport.serializer(), report)) { }
+    }
+
+    private suspend fun <T> post(path: String, payload: String, parse: (String) -> T): T = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             // Inside the try: a malformed server address must become a friendly error,
             // not an uncaught exception that crashes the app or the listener service.
-            val url = URL(baseUrl.trim().trimEnd('/') + "/v1/summarize")
+            val url = URL(baseUrl.trim().trimEnd('/') + path)
             val c = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000
@@ -38,11 +48,11 @@ class HoneyApi(
                 appKey?.takeIf { it.isNotBlank() }?.let { setRequestProperty("X-Honey-Key", it) }
             }
             conn = c
-            c.outputStream.use { it.write(json.encodeToString(SummaryRequest.serializer(), request).toByteArray()) }
+            c.outputStream.use { it.write(payload.toByteArray()) }
             val code = c.responseCode
             if (code in 200..299) {
-                val body = c.inputStream.bufferedReader().use { it.readText() }
-                json.decodeFromString(SummaryResult.serializer(), body)
+                val body = if (code == 204) "" else c.inputStream.bufferedReader().use { it.readText() }
+                parse(body)
             } else {
                 val body = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw HoneyApiException(errorMessage(code, body), code)

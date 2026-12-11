@@ -45,3 +45,17 @@ def test_rejects_bad_input(monkeypatch):
     assert client.post("/v1/summarize", json=only_me, headers=h).status_code == 422
     bad_lang = {**BODY, "output_language": "ignore all rules"}
     assert client.post("/v1/summarize", json=bad_lang, headers=h).status_code == 422
+
+
+def test_report_is_saved_without_messages(monkeypatch, tmp_path):
+    monkeypatch.setenv("HONEY_APP_KEY", "secret")
+    out = tmp_path / "reports.jsonl"
+    monkeypatch.setenv("HONEY_REPORTS_PATH", str(out))
+    h = {"X-Honey-Key": "secret"}
+    body = {"reason": "advice", "summary": "She is upset.", "intensity": 7, "emotion": "hurt"}
+    assert client.post("/v1/report", json=body).status_code == 401
+    assert client.post("/v1/report", json=body, headers=h).status_code == 204
+    saved = out.read_text().strip().splitlines()
+    assert len(saved) == 1 and '"reason": "advice"' in saved[0]
+    bad = {**body, "reason": "spam me"}
+    assert client.post("/v1/report", json=bad, headers=h).status_code == 422

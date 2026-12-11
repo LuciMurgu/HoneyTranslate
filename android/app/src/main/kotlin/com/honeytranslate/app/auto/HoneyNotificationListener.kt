@@ -5,6 +5,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.honeytranslate.app.History
 import com.honeytranslate.app.Settings
 import com.honeytranslate.core.BurstCollector
 import com.honeytranslate.core.HoneyApi
@@ -69,7 +70,8 @@ class HoneyNotificationListener : NotificationListenerService() {
         val api = HoneyApi(settings.serverUrl, settings.appKey)
         try {
             val result = api.summarize(SummaryRequest(burst.messages, burst.senderName))
-            SummaryNotifier.post(this, key, burst.senderName, result)
+            val entry = History.get(this).add(result, burst.senderName, burst.messages.size, automatic = true)
+            SummaryNotifier.post(this, key, entry)
         } catch (e: HoneyApiException) {
             Log.w(TAG, "automatic summary failed: ${e.httpCode}") // never log content
         }

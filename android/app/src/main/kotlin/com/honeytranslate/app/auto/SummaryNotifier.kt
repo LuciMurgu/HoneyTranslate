@@ -12,17 +12,18 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.honeytranslate.app.MainActivity
 import com.honeytranslate.app.R
-import com.honeytranslate.core.SummaryResult
-import com.honeytranslate.core.ResultStore
+import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.shownDisclaimer
 
 /** Posts Honey Translate's own "summary ready" notification. */
 object SummaryNotifier {
     private const val CHANNEL_ID = "summaries"
-    const val EXTRA_RESULT_TOKEN = "com.honeytranslate.app.RESULT_TOKEN"
-
-    /** In-memory results the notifications point at (see ResultStore for why). */
-    val results = ResultStore()
+    /**
+     * The notification carries only the random id of a saved history entry, never the
+     * summary itself. Another app can't forge an id, so it can't make Honey Translate
+     * show a fake "AI summary".
+     */
+    const val EXTRA_ENTRY_ID = "com.honeytranslate.app.ENTRY_ID"
 
     fun ensureChannel(context: Context) {
         val channel = NotificationChannel(
@@ -33,7 +34,9 @@ object SummaryNotifier {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun post(context: Context, conversationKey: String, senderName: String?, result: SummaryResult) {
+    fun post(context: Context, conversationKey: String, entry: HistoryEntry) {
+        val result = entry.result
+        val senderName = entry.senderName
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED && android.os.Build.VERSION.SDK_INT >= 33
         ) return
@@ -48,7 +51,7 @@ object SummaryNotifier {
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_RESULT_TOKEN, results.put(result))
+            putExtra(EXTRA_ENTRY_ID, entry.id)
         }
         val id = conversationKey.hashCode()
         val pending = PendingIntent.getActivity(
