@@ -1,0 +1,185 @@
+package com.honeytranslate.app.ui
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.honeytranslate.core.PlayResponse
+import com.honeytranslate.core.SongPick
+
+/** What the in-app player is doing for one song. */
+sealed interface PlayState {
+    data object Idle : PlayState
+    data object Finding : PlayState
+    data class Playing(val videoId: String) : PlayState
+    data class Unavailable(val message: String) : PlayState
+}
+
+/**
+ * Plays songs inside the app with YouTube's embedded player. One song plays at a
+ * time: starting a song stops the other one.
+ *
+ * YouTube's rules shape this: the player is always visible while it plays, nothing
+ * is drawn over it, it never plays in the background, and the app doesn't change
+ * how the player looks or works. Spotify / YouTube buttons stay as the fallback.
+ */
+@Stable
+class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
+    private val states = mutableStateMapOf<String, PlayState>()
+    var nowPlaying by mutableStateOf<String?>(null)
+        private set
+
+    fun state(song: SongPick): PlayState = states[key(song)] ?: PlayState.Idle
+
+    suspend fun play(song: SongPick) {
+        val k = key(song)
+        nowPlaying?.takeIf { it != k }?.let { states[it] = PlayState.Idle }
+        nowPlaying = k
+        states[k] = PlayState.Finding
+        val next = try {
+            val r = lookup(song)
+            r.safeVideoId?.let { PlayState.Playing(it) } ?: PlayState.Unavailable(
+                if (r.reason == "not_found") "Couldn't find this song to play here. Try Spotify or YouTube."
+                else "Playing here isn't available right now. Try Spotify or YouTube."
+            )
+        } catch (e: Exception) {
+            PlayState.Unavailable(e.message ?: "Couldn't play it here. Try Spotify or YouTube.")
+        }
+        // The listener may have started another song meanwhile.
+        if (nowPlaying == k) states[k] = next
+    }
+
+    fun stop(song: SongPick) {
+        val k = key(song)
+        states[k] = PlayState.Idle
+        if (nowPlaying == k) nowPlaying = null
+    }
+
+    private fun key(song: SongPick) = song.recordingId ?: "${song.title}\u0000${song.artist}"
+}
+
+val LocalSongPlayback = staticCompositionLocalOf<SongPlayback?> { null }
+
+private fun playerPage(videoId: String, origin: String): String = """
+<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style>
+</head><body>
+<div id="p"></div>
+<script>
+var player;
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('p', {
+    width: '100%', height: '100%',
+    host: 'https://www.youtube-nocookie.com',
+    videoId: '$videoId',
+    playerVars: { playsinline: 1, rel: 0, fs: 0, origin: '$origin' },
+    events: { onReady: function (e) { e.target.playVideo(); } }
+  });
+}
+function pausePlayer() { if (player && player.pauseVideo) player.pauseVideo(); }
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body></html>
+""".trimIndent()
+
+/**
+ * The embedded YouTube player for one song, 16:9 at full card width. It pauses
+ * when the app leaves the screen or the player scrolls out of view, and is torn
+ * down when the song is stopped or the screen closes.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun InlineYouTubePlayer(videoId: String, songTitle: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    // YouTube needs to know which app embeds the player: an https origin named
+    // after the app id is sent as the Referer (see YouTube's Required Minimum Functionality).
+    val origin = "https://${context.packageName}"
+    val webView = remember(videoId) {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            // The listener tapped Play, so let the player start without a second tap.
+            settings.mediaPlaybackRequiresUserGesture = false
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            webViewClient = object : WebViewClient() {
+                // Links inside the player (YouTube logo, title) open in the YouTube app or browser.
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (!request.isForMainFrame) return false
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.url.toString())))
+                    }
+                    return true
+                }
+            }
+            loadDataWithBaseURL("$origin/", playerPage(videoId, origin), "text/html", "utf-8", null)
+        }
+    }
+
+    fun pause() {
+        webView.evaluateJavascript("pausePlayer()", null)
+    }
+
+    // No background playback: pause when the app goes to the background.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, webView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> { pause(); webView.onPause() }
+                Lifecycle.Event.ON_RESUME -> webView.onResume()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.destroy()
+        }
+    }
+
+    var wasVisible by remember(videoId) { mutableStateOf(true) }
+    AndroidView(
+        factory = { webView },
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .background(Color.Black)
+            .semantics { contentDescription = "YouTube player: $songTitle" }
+            .onGloballyPositioned { coords ->
+                // Pause once the player has scrolled fully off screen.
+                val visible = coords.boundsInWindow().height > 0f
+                if (wasVisible && !visible) pause()
+                wasVisible = visible
+            },
+    )
+}

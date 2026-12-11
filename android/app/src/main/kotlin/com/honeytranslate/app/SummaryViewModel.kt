@@ -7,6 +7,8 @@ import com.honeytranslate.core.ChatTextParser
 import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
+import com.honeytranslate.core.PlayResponse
+import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryReport
 import com.honeytranslate.core.SummaryRequest
 import kotlinx.coroutines.Job
@@ -179,6 +181,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(report = status) }
         }
     }
+
+    /** Finds a video for the in-app player. Sends the song's title and artist only. */
+    suspend fun findVideo(song: SongPick): PlayResponse = settings.api().findVideo(song.title, song.artist)
 
     fun resetReport() = _state.update { it.copy(report = ReportStatus.Idle) }
 

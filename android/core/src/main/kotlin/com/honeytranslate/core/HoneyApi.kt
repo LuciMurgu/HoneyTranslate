@@ -54,6 +54,12 @@ class HoneyApi(
         authed("/v1/report", json.encodeToString(SummaryReport.serializer(), report)) { }
     }
 
+    /** Finds a video of the song for the in-app player (title and artist are sent). */
+    suspend fun findVideo(title: String, artist: String): PlayResponse =
+        authed("/v1/play", json.encodeToString(PlayRequest.serializer(), PlayRequest(title.take(200), artist.take(200)))) { body ->
+            json.decodeFromString(PlayResponse.serializer(), body)
+        }
+
     /** Gets a fresh anonymous install token from the server. */
     suspend fun register(): String =
         post("/v1/register", "{}", bearer = null) { json.decodeFromString(RegisterResponse.serializer(), it).token }

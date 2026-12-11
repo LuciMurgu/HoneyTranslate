@@ -41,6 +41,24 @@ gcloud run deploy honey-translate \
 still requires the app key and a per-install token. `--max-instances 1` keeps the in-memory
 rate limits exact. If you outgrow one instance, move the limits to Redis (Memorystore).
 
+### Optional: play songs inside the app
+
+The ▶ Play button needs a YouTube Data API key. Without it the app keeps working and shows only
+the Spotify / YouTube buttons.
+
+```bash
+gcloud services enable youtube.googleapis.com
+# Create the key in the console: APIs & Services > Credentials > Create credentials > API key.
+# Restrict it to "YouTube Data API v3". Then store it and add it to the deploy:
+printf '%s' "AIza..." | gcloud secrets create youtube-api-key --data-file=-
+gcloud secrets add-iam-policy-binding youtube-api-key --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
+# and append to --set-secrets above: ,HONEY_YOUTUBE_API_KEY=youtube-api-key:latest
+```
+
+Free quota is 10,000 units a day and one lookup costs 100, so the server stops at 90 lookups a
+day (`HONEY_YOUTUBE_DAILY_SEARCHES`) and caches results. Before a public launch, request more
+through YouTube's free API Compliance Audit form.
+
 The command prints the service URL, for example `https://honey-translate-xxxx.europe-west1.run.app`.
 
 ## Point the app at it

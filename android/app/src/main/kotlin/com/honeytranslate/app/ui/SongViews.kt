@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.honeytranslate.core.SongPick
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Vibes sit on the same valence/arousal plane as the message wave. */
@@ -68,10 +72,14 @@ private fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.upperc
  * One song: label, title, the line that "translates" it, its vibe, and two quiet
  * actions. Tapping "Peek the waves" opens the detailed view.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SongCard(label: String, song: SongPick, note: String? = null) {
     var peek by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    val playback = LocalSongPlayback.current
+    val scope = rememberCoroutineScope()
+    val playState = playback?.state(song) ?: PlayState.Idle
     DeepCard {
         SectionLabel(label)
         Row(verticalAlignment = Alignment.Top) {
@@ -96,18 +104,44 @@ fun SongCard(label: String, song: SongPick, note: String? = null) {
         if (song.vibeMix.isNotEmpty()) {
             VibeBar(song, Modifier.padding(top = 14.dp))
         }
-        Row(
-            Modifier.padding(top = 10.dp),
+        // Wraps onto a second line on narrow phones instead of squeezing the buttons.
+        FlowRow(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (playback != null) {
+                when (playState) {
+                    is PlayState.Playing -> TextButton(onClick = { playback.stop(song) }) { Text("■ Stop") }
+                    PlayState.Finding -> TextButton(onClick = {}, enabled = false) { Text("Finding…") }
+                    else -> TextButton(onClick = { scope.launch { playback.play(song) } }) { Text("▶ Play") }
+                }
+            }
             if (song.arc.size >= 2 || song.vibeMix.isNotEmpty()) {
                 TextButton(onClick = { peek = true }) { Text("Peek the waves") }
             }
-            Spacer(Modifier.weight(1f))
             // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
             TextButton(onClick = { runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
             TextButton(onClick = { runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube") }
+        }
+        when (playState) {
+            is PlayState.Playing -> {
+                // Nothing may be drawn over YouTube's player, so its label sits underneath.
+                InlineYouTubePlayer(playState.videoId, song.title, Modifier.padding(top = 4.dp))
+                Text(
+                    "Playing from YouTube · song found by AI, may not be the exact recording",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            is PlayState.Unavailable -> Text(
+                playState.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> Unit
         }
         if (note != null && note.isNotBlank()) {
             Text(

@@ -16,12 +16,14 @@ from pathlib import Path
 from typing import Literal
 
 import anthropic
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
 from honey_core.auth import InstallTokens, InvalidToken
 from honey_core.music import MusicBrainzCatalog
+from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
 from honey_core.summarizer import SummarizerError
 
@@ -76,6 +78,7 @@ class Limits:
         self.global_day = SlidingWindowLimiter(_env_int("HONEY_GLOBAL_DAILY_LIMIT", 2000), 86_400)
         self.register_per_ip = SlidingWindowLimiter(_env_int("HONEY_REGISTER_PER_IP_HOUR", 10), 3600)
         self.reports_per_day = SlidingWindowLimiter(_env_int("HONEY_REPORTS_PER_DAY", 20), 86_400)
+        self.plays_per_day = SlidingWindowLimiter(_env_int("HONEY_PLAYS_PER_DAY", 40), 86_400)
 
 
 @lru_cache
@@ -206,3 +209,58 @@ def report(body: SummaryReport, install_id: str = Depends(require_install)) -> N
         return
     with _report_lock, Path(path).open("a", encoding="utf-8") as f:
         f.write(line + "\n")
+
+
+# --- in-app playback --------------------------------------------------------
+
+
+@lru_cache
+def get_video_finder() -> VideoFinder | None:
+    """None when HONEY_YOUTUBE_API_KEY is unset: the app then shows only the
+    Spotify / YouTube buttons."""
+    key = os.environ.get("HONEY_YOUTUBE_API_KEY", "").strip()
+    if not key:
+        return None
+    return YouTubeFinder(
+        key,
+        daily_searches=_env_int("HONEY_YOUTUBE_DAILY_SEARCHES", 90),
+        region=os.environ.get("HONEY_YOUTUBE_REGION") or None,
+    )
+
+
+class PlayRequest(BaseModel):
+    """Which song to play. Song title and artist only, never message text."""
+
+    title: str = Field(min_length=1, max_length=200)
+    artist: str = Field(min_length=1, max_length=200)
+
+
+class PlayResponse(BaseModel):
+    provider: Literal["youtube"] = "youtube"
+    video_id: str | None = Field(
+        default=None, description="Embeddable YouTube video id, or null when none was found"
+    )
+    reason: Literal["found", "not_found", "unavailable"] = "found"
+
+
+@app.post("/v1/play", response_model=PlayResponse)
+def play(
+    body: PlayRequest,
+    install_id: str = Depends(require_install),
+    finder: VideoFinder | None = Depends(get_video_finder),
+) -> PlayResponse:
+    """Finds a video of the song for the app's embedded player."""
+    if finder is None:
+        return PlayResponse(reason="unavailable")
+    if wait := get_limits().plays_per_day.hit(install_id):
+        raise _too_many(wait, "That's a lot of songs today. Open them in Spotify or YouTube instead.")
+    try:
+        match = finder.find(body.title, body.artist)
+    except QuotaExhausted:
+        return PlayResponse(reason="unavailable")
+    except httpx.HTTPError:
+        log.warning("video lookup failed", exc_info=True)
+        return PlayResponse(reason="unavailable")
+    if match is None:
+        return PlayResponse(reason="not_found")
+    return PlayResponse(video_id=match.video_id)

@@ -95,6 +95,26 @@ data class SummaryResult(
     val music: MusicPicks? = null,
 )
 
+/** Which song to play in the app. Title and artist only, never message text. */
+@Serializable
+data class PlayRequest(val title: String, val artist: String)
+
+/** Where to play a song inside the app (today: YouTube's embedded player). */
+@Serializable
+data class PlayResponse(
+    val provider: String = "youtube",
+    @SerialName("video_id") val videoId: String? = null,
+    /** found | not_found | unavailable */
+    val reason: String = "found",
+) {
+    /** The id, only if it has the shape of a real YouTube id (it goes into the player page). */
+    val safeVideoId: String? get() = videoId?.takeIf { VIDEO_ID.matches(it) }
+
+    companion object {
+        private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    }
+}
+
 /** A user's report that a summary was wrong or harmful. Mirrors backend SummaryReport. */
 @Serializable
 data class SummaryReport(
