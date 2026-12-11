@@ -84,4 +84,11 @@ class TasteLearnerTest {
         val json = HoneyApi.json.encodeToString(TasteHints.serializer(), TasteHints(afterGoal = "calm", mirrorFloor = -0.5f))
         assertEquals("""{"after_goal":"calm","mirror_floor":-0.5}""", json)
     }
+
+    @Test fun `profile survives a save and a broken save gives a fresh profile`() {
+        val p = TasteLearner.record(TasteLearner.withAnswers(TasteProfile(), "1970s", listOf("ABBA"), "lift"), MESSAGE, song(), SongSignal.Up)
+        assertEquals(p, TasteProfile.fromJson(p.toJson()))
+        assertEquals(TasteProfile(), TasteProfile.fromJson("{not json"))
+        assertEquals(TasteProfile(), TasteProfile.fromJson(null))
+    }
 }

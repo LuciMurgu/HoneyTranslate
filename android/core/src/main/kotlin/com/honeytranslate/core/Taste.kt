@@ -55,6 +55,14 @@ data class TasteProfile(
     val votes: Map<String, Int> = emptyMap(),
 ) {
     val hasAnswers: Boolean get() = era != null || artists.isNotEmpty() || afterGoal != null
+
+    fun toJson(): String = HoneyApi.json.encodeToString(serializer(), this)
+
+    companion object {
+        /** A saved profile, or a fresh one if it's missing or unreadable. */
+        fun fromJson(text: String?): TasteProfile =
+            text?.let { runCatching { HoneyApi.json.decodeFromString(serializer(), it) }.getOrNull() } ?: TasteProfile()
+    }
 }
 
 enum class SongSignal(val weight: Float) {

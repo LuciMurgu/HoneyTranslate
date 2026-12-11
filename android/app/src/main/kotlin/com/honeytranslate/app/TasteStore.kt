@@ -1,7 +1,6 @@
 package com.honeytranslate.app
 
 import android.content.Context
-import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SongSignal
 import com.honeytranslate.core.TasteHints
@@ -21,15 +20,13 @@ class TasteStore private constructor(context: Context) {
     private val _profile = MutableStateFlow(load())
     val profile: StateFlow<TasteProfile> = _profile.asStateFlow()
 
-    private fun load(): TasteProfile = prefs.getString(KEY, null)?.let {
-        runCatching { HoneyApi.json.decodeFromString(TasteProfile.serializer(), it) }.getOrNull()
-    } ?: TasteProfile()
+    private fun load(): TasteProfile = TasteProfile.fromJson(prefs.getString(KEY, null))
 
     @Synchronized
     fun update(change: (TasteProfile) -> TasteProfile) {
         val next = change(_profile.value)
         if (next == _profile.value) return
-        prefs.edit().putString(KEY, HoneyApi.json.encodeToString(TasteProfile.serializer(), next)).apply()
+        prefs.edit().putString(KEY, next.toJson()).apply()
         _profile.value = next
     }
 
