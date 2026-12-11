@@ -34,15 +34,19 @@ data class SummaryResult(
     @SerialName("emotional_state") val emotionalState: EmotionalState,
     @SerialName("mentions_safety_concern") val mentionsSafetyConcern: Boolean = false,
     val language: String = "en",
-    val disclaimer: String,
+    val disclaimer: String = "",
     @SerialName("is_ai_generated") val isAiGenerated: Boolean = true,
     @SerialName("advice_filtered") val adviceFiltered: Boolean = false,
     @SerialName("safety_note") val safetyNote: String? = null,
     val model: String = "",
 )
 
-/** JSON helpers so the app module doesn't need kotlinx.serialization itself. */
-fun SummaryResult.toJson(): String = HoneyApi.json.encodeToString(SummaryResult.serializer(), this)
+/**
+ * Shown when the server's disclaimer is missing or blank. The app always shows a
+ * disclaimer next to a summary, whatever the server sends.
+ */
+const val FALLBACK_DISCLAIMER =
+    "This is an AI-generated summary. It may be inaccurate or miss context, " +
+        "and it is not advice. Read the original messages for the full picture."
 
-fun summaryResultFromJson(json: String): SummaryResult? =
-    runCatching { HoneyApi.json.decodeFromString(SummaryResult.serializer(), json) }.getOrNull()
+val SummaryResult.shownDisclaimer: String get() = disclaimer.ifBlank { FALLBACK_DISCLAIMER }

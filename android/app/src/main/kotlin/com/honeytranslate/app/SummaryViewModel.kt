@@ -8,7 +8,7 @@ import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.SummaryRequest
 import com.honeytranslate.core.SummaryResult
-import com.honeytranslate.core.summaryResultFromJson
+import com.honeytranslate.app.auto.SummaryNotifier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,14 +88,16 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A result opened from a "summary ready" notification. */
-    fun showResult(json: String) {
-        val result = summaryResultFromJson(json) ?: return
+    fun showStoredResult(token: String) {
         job?.cancel()
-        _state.update { it.copy(input = "", status = SummaryStatus.Done(result)) }
+        val status = SummaryNotifier.results.get(token)?.let { SummaryStatus.Done(it) }
+            ?: SummaryStatus.Failed("This summary is no longer available. Summaries are kept in memory only.")
+        _state.update { it.copy(input = "", status = status) }
     }
 
     fun setAutoEnabled(enabled: Boolean) {
         settings.autoEnabled = enabled
+        if (!enabled) SummaryNotifier.results.clear()
         _state.update { it.copy(autoEnabled = enabled) }
     }
 
