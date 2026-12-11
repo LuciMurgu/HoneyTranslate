@@ -36,4 +36,23 @@ class ModelsTest {
         assertEquals("The app key doesn't match the server. Check Settings.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
     }
+
+    @Test
+    fun disclaimerIsAlwaysShown() {
+        val body = """
+        {"summary":"s","intensity":3,"intensity_reason":"r",
+         "emotional_state":{"primary":"calm","description":"d"},"disclaimer":"  "}
+        """.trimIndent()
+        val r = HoneyApi.json.decodeFromString(SummaryResult.serializer(), body)
+        assertEquals(FALLBACK_DISCLAIMER, r.shownDisclaimer)
+    }
+
+    @Test
+    fun badServerAddressIsAFriendlyError() {
+        val req = SummaryRequest(listOf(ChatMessage("them", "hi")))
+        for (bad in listOf("not a url", "ftp://example.com", "")) {
+            val e = runCatching { kotlinx.coroutines.runBlocking { HoneyApi(bad).summarize(req) } }.exceptionOrNull()
+            assertTrue("$bad -> $e", e is HoneyApiException)
+        }
+    }
 }

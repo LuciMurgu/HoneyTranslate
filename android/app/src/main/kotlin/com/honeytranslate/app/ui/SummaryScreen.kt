@@ -35,12 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.honeytranslate.app.SummaryStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.SummaryResult
+import com.honeytranslate.core.shownDisclaimer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,8 +108,9 @@ private fun ConsentCard(onAccept: () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Before you start", fontWeight = FontWeight.Bold)
             Text(
-                "Messages you share are sent to an AI service to be summarized. " +
-                    "They are not stored by Honey Translate. Summaries are AI-generated, " +
+                "Messages you share are sent to the Honey Translate server and to Anthropic's " +
+                    "Claude AI to be summarized. Honey Translate doesn't store them; Anthropic " +
+                    "processes them under its API data policy. Summaries are AI-generated, " +
                     "may be wrong, and are never advice."
             )
             Button(onClick = onAccept) { Text("I understand") }
@@ -145,7 +148,7 @@ private fun ResultCard(r: SummaryResult) {
             }
 
             Text(
-                r.disclaimer,
+                r.shownDisclaimer,
                 style = MaterialTheme.typography.bodySmall,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -165,7 +168,10 @@ private fun SettingsDialog(state: UiState, viewModel: SummaryViewModel) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(url, { url = it }, label = { Text("Server address") }, singleLine = true)
-                OutlinedTextField(key, { key = it }, label = { Text("App key (optional)") }, singleLine = true)
+                OutlinedTextField(
+                    key, { key = it }, label = { Text("App key") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
                 OutlinedTextField(name, { name = it }, label = { Text("Your name in chats") }, singleLine = true)
             }
         },
