@@ -173,8 +173,8 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 if (music.messageSong != null || music.afterSong != null) {
                     HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                     CompositionLocalProvider(LocalSongPlayback provides playback) {
-                        music.messageSong?.let { LearningSongRow("The song in this message", it, MESSAGE, state, viewModel) }
-                        music.afterSong?.let { LearningSongRow("To sit with afterwards", it, AFTER, state, viewModel) }
+                        music.messageSong?.let { LearningSongRow("The song in this message", it, MESSAGE, entry.id, state, viewModel) }
+                        music.afterSong?.let { LearningSongRow("To sit with afterwards", it, AFTER, entry.id, state, viewModel) }
                     }
                     if (music.note.isNotBlank()) {
                         Text(
@@ -188,6 +188,8 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                     if (!state.taste.onboardingSeen && state.taste.enabled) TasteInvite(viewModel)
                 }
             }
+            // Optional "How did this land?" question; it stays out of the way once answered.
+            CheckInCard(entry, state, viewModel)
             Details(r, entry.senderName)
             if (state.report == ReportStatus.Sent) {
                 Text(
@@ -213,13 +215,13 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
 
 /** A song row wired to the on-device taste learner (thumbs and plays). */
 @Composable
-private fun LearningSongRow(label: String, song: SongPick, slot: String, state: UiState, viewModel: SummaryViewModel) {
+private fun LearningSongRow(label: String, song: SongPick, slot: String, entryId: String, state: UiState, viewModel: SummaryViewModel) {
     SongRow(
         label,
         song,
         vote = state.taste.votes[TasteLearner.songKey(slot, song)],
         onVote = if (state.taste.enabled) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
-        onPlay = { viewModel.songSignal(slot, song, SongSignal.Played) },
+        onPlay = { viewModel.songPlayed(entryId, slot, song) },
     )
 }
 

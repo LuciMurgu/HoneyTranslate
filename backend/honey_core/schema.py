@@ -22,10 +22,28 @@ class Message(BaseModel):
 Era = Literal["1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"]
 AfterGoal = Literal["calm", "lift", "feel"]
 Vibe = Literal["love", "heat", "ache", "balance"]
+# Message intensity bands: low 0-3, mid 4-6, high 7-10.
+Band = Literal["low", "mid", "high"]
 
 # Artist names are user-typed: letters, digits, spaces and common punctuation only,
 # so nothing that looks like markup or a prompt can ride along.
 _ARTIST = r"^[\w][\w .,'&!?+/\-$]{0,59}$"
+
+
+class ReaderState(BaseModel):
+    """How the listener usually feels after reading a message of one intensity band.
+
+    Averaged on the phone from the optional one-tap check-in ("How did this land?").
+    Never includes pulse or any other health data: that stays on the phone.
+    """
+
+    valence: float = Field(description="-1 (hurt, low) to 1 (fine, warm)")
+    arousal: float = Field(description="-1 (flat, drained) to 1 (wound up, overwhelmed)")
+
+    @field_validator("valence", "arousal")
+    @classmethod
+    def _clamp(cls, v: float) -> float:
+        return max(-1.0, min(1.0, float(v)))
 
 
 class Taste(BaseModel):
@@ -52,6 +70,10 @@ class Taste(BaseModel):
     )
     mirror_floor: float | None = Field(
         default=None, description="Darkest valence the listener accepts for the message song, -1..0"
+    )
+    reader_states: dict[Band, ReaderState] = Field(
+        default_factory=dict,
+        description="How the listener usually feels after reading low / mid / high intensity messages",
     )
 
     @field_validator("artists", "avoid_artists")
@@ -80,6 +102,7 @@ class Taste(BaseModel):
         return not (
             self.era or self.artists or self.avoid_artists or self.after_goal
             or self.message_vibes or self.after_vibes or self.mirror_floor is not None
+            or self.reader_states
         )
 
 

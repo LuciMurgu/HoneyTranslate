@@ -4,6 +4,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13+: needed to show the "summary ready" notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Optional pulse from a watch, through Health Connect. Read only, asked for only
+         after the user turns "Pulse" on in Settings. Never sent off the phone. -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+
+    <!-- To check whether Health Connect is installed (Android 13 and older). -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -35,6 +44,27 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Explains how pulse data is used. Health Connect opens it from its permission
+             screen (Android 13 and older) and from its app settings (Android 14+). -->
+        <activity
+            android:name=".pulse.PulsePrivacyActivity"
+            android:exported="true"
+            android:theme="@style/Theme.HoneyTranslate">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".pulse.PulsePrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Optional automatic summaries. Only active after the user grants
              notification access in Android settings and turns the feature on. -->

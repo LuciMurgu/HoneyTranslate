@@ -14,6 +14,12 @@ data class HistoryEntry(
     val messageCount: Int = 0,
     val automatic: Boolean = false,
     val result: SummaryResult,
+    /** The reader's optional one-tap check-in, a [Reaction] key. */
+    val checkIn: String? = null,
+    /** When a suggested song was first opened, for the "while listening" pulse. */
+    val playedAt: Long? = null,
+    /** Optional pulse from a watch via Health Connect. Never leaves the phone. */
+    val pulse: PulseSnapshot? = null,
 )
 
 /**
@@ -46,6 +52,22 @@ class SummaryHistory(
         val entry = HistoryEntry(UUID.randomUUID().toString(), clock(), senderName, messageCount, automatic, result)
         save(fresh(listOf(entry) + entries).take(maxEntries))
         return entry
+    }
+
+    /** Changes one entry in place (no-op if it expired or was deleted). Returns the new entry. */
+    @Synchronized
+    fun update(id: String, change: (HistoryEntry) -> HistoryEntry): HistoryEntry? {
+        val list = all()
+        val old = list.firstOrNull { it.id == id } ?: return null
+        val new = change(old).copy(id = old.id, createdAt = old.createdAt)
+        if (new != old) save(list.map { if (it.id == id) new else it })
+        return new
+    }
+
+    /** Removes every pulse reading (when the user turns pulse off). */
+    @Synchronized
+    fun clearPulse() {
+        if (entries.any { it.pulse != null }) save(entries.map { it.copy(pulse = null) })
     }
 
     @Synchronized

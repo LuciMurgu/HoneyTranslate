@@ -1,6 +1,9 @@
 package com.honeytranslate.app
 
 import android.content.Context
+import com.honeytranslate.core.CheckIns
+import com.honeytranslate.core.HoneyApi
+import com.honeytranslate.core.Reaction
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SongSignal
 import com.honeytranslate.core.TasteHints
@@ -37,10 +40,15 @@ class TasteStore private constructor(context: Context) {
 
     fun record(slot: String, song: SongPick, signal: SongSignal) = update { TasteLearner.record(it, slot, song, signal) }
 
+    /** The reader's check-in for one summary changed from [old] to [new] (null = none). */
+    fun checkIn(intensity: Int, old: Reaction?, new: Reaction?) = update { CheckIns.record(it, intensity, old, new) }
+
+    fun setAskCheckIn(ask: Boolean) = update { it.copy(askCheckIn = ask) }
+
     fun setEnabled(enabled: Boolean) = update { it.copy(enabled = enabled) }
 
     /** Forgets everything learned and every answer; onboarding is not shown again. */
-    fun reset() = update { TasteProfile(onboardingSeen = true, enabled = it.enabled) }
+    fun reset() = update { TasteProfile(onboardingSeen = true, enabled = it.enabled, askCheckIn = it.askCheckIn) }
 
     /** What goes with the next summary request (null = nothing). */
     fun hints(): TasteHints? = TasteLearner.hints(_profile.value)

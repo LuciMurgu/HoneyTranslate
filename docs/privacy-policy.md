@@ -12,6 +12,10 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 - Summaries stay **on your phone** for 7 days, then they're deleted. You can delete them sooner.
 - Your music taste (for song picks) stays **on your phone**. A small part of it travels with
   each summary request so the songs fit you, and our server doesn't keep it.
+- The "How did this land?" check-in is optional. Your answers stay **on your phone**; only an average
+  per message intensity travels with summary requests to pick the song for afterwards.
+- Pulse from a watch (through Health Connect) is optional and off by default. Readings stay **on your
+  phone** and are **never sent** to us, the AI, or anyone else.
 - We don't have accounts, we don't sell data, and we don't show ads. (YouTube's player, if you
   tap Play on a song, may show YouTube's own ads.)
 - Summaries are AI-generated, may be wrong, and are never advice.
@@ -23,6 +27,8 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 | Message text and the sender's display name | When you share or paste messages, or when automatic summaries are on and a long message burst arrives in a chat app you picked | To create the summary | Not stored. It's processed in memory and discarded once the summary is returned. |
 | AI summaries | After each summary | So you can reread recent summaries | On your phone only, deleted after 7 days or when you delete them in Settings. |
 | Your music taste: the answers you give (what music should do after a hard message, a music era, up to 5 artists) and what the app learns from your thumbs up/down and from which songs you open | Answers: only if you fill them in (you can skip). Learning: when you rate or open a song | To pick songs that fit you | On your phone only, until you tap "Forget my taste" in Settings or uninstall. With each summary request the app sends a short version: the answers, up to 5 liked and 10 avoided artist names, and a few numbers per music mood. The server uses it in memory to choose songs and doesn't store or log it. Turn "Songs that fit you" off in Settings and nothing about your taste is sent. |
+| Check-in answers ("How did this land?": I'm okay, Tense, Heavy or Overwhelmed) | Only if you tap one under a summary. You can turn the question off in Settings (Your music). | To pick an afterwards song that starts close to how you feel and leads somewhere calmer | On your phone, with the summary (deleted after 7 days) and as running averages per message intensity (low, medium, high) in your music taste. With summary requests the app sends only those averages, two numbers per intensity, and only once you've answered at least twice. The server uses them in memory and doesn't store or log them. They're not sent to the AI. "Forget my taste" or turning "Songs that fit you" off stops this. |
+| Heart rate and heart rate variability, read from Health Connect | Only if you turn on Pulse in Settings and allow access in Health Connect. Read only while the app is open: from 10 minutes before to 20 minutes after a message arrived, for 10 minutes after you open a suggested song, and your 3-day average heart rate for comparison | To show you how your pulse moved around a message and while you listened | **On your phone only**, stored with the summary it belongs to and deleted with it after 7 days. Never sent to our server, Anthropic or anyone else. Never used for advertising, credit, insurance or employment decisions, and never sold. Turning Pulse off deletes every reading and returns the app's access to Health Connect. |
 | An anonymous install token | The first time the app contacts the server | To apply fair-use limits and block abuse. It's a random ID, not linked to you, your phone number or your Google account. | On your phone, and checked by the server on each request. The server doesn't keep a list of tokens. |
 | Summary reports | Only if you tap "Report this summary" | To find and fix bad or harmful summaries | The summary you saw, its intensity and emotion, and your optional note. No messages and no install token. Kept up to 12 months. |
 | Technical request data (IP address, time, status code) | On each request | Security and keeping the service running | In our hosting provider's logs, up to 30 days. Message content is never logged. |
@@ -31,6 +37,14 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 Android's notification access. The app then reads notifications from the chat apps you tick,
 skips group chats, and only sends long message bursts for summarizing. Short messages are
 dropped from memory without being sent.
+
+**Health Connect data.** The use of information received from Health Connect adheres to the Health
+Connect Permissions policy, including the Limited Use requirements. The app asks only to *read* heart
+rate and heart rate variability, never to write health data, never reads in the background, and only
+uses the data to show it back to you. Pulse is a description of how activated your body was, not a
+reading of your emotions and not a medical measurement. You can see and remove the app's access at any
+time in Health Connect (Android settings > Security and privacy > Privacy > Health Connect, or the
+Health Connect app on Android 13 and older).
 
 ## Who else processes data
 
@@ -59,7 +73,10 @@ We don't sell or share your data with anyone else, or use it for advertising.
   those apps instead.
 - Don't share messages you don't want summarized. Turn off automatic summaries any time in
   Settings, or remove notification access in Android settings.
-- Turn off or forget your music taste in Settings (Your music).
+- Turn off or forget your music taste in Settings (Your music), including check-in averages. Turn
+  off the check-in question there, or tap "Don't ask" under a summary.
+- Turn Pulse off in Settings, or remove access in Health Connect. Either way the app stops reading,
+  and turning it off in the app also deletes every stored reading.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
   on the server. If you have a request, email [CONTACT EMAIL].
@@ -67,6 +84,9 @@ We don't sell or share your data with anyone else, or use it for advertising.
 ## Security
 
 All traffic between the app and our server uses HTTPS. Message text is never written to disk or logs.
+Summaries, check-ins and pulse readings are kept in the app's private storage, which Android encrypts
+on the device and which other apps can't read. App backups are turned off, so none of it is copied to
+cloud backups.
 
 ## Children
 

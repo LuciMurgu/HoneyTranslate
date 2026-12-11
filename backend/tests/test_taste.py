@@ -112,3 +112,24 @@ def test_without_taste_the_floor_still_applies():
 def test_prompt_block_without_taste_only_carries_the_floor():
     text = render_conversation([Message(text="hi")], None, None)
     assert "<listener_taste>\nLowest valence for message_song: -0.60\n</listener_taste>" in text
+
+
+def test_check_in_states_pull_the_afterwards_song_toward_the_listener():
+    from honey_core.schema import ReaderState
+    from honey_core.taste import intensity_band, reader_target
+
+    assert [intensity_band(i) for i in (0, 3, 4, 6, 7, 10)] == ["low", "low", "mid", "mid", "high", "high"]
+    shaken = Taste(reader_states={"high": ReaderState(valence=-0.8, arousal=0.9)})
+    assert reader_target(shaken, 8) == ((-0.8 + 0.2) / 2, (0.9 - 0.5) / 2)
+    assert reader_target(shaken, 2) is None  # nothing known for low-intensity messages
+    assert not shaken.is_empty
+    assert ReaderState(valence=5, arousal=-5).model_dump() == {"valence": 1.0, "arousal": -1.0}
+
+    # For a wound-up listener, a song that starts near them beats an instantly sleepy one.
+    near = cand("Near", "A", valence=-0.3, arousal=0.2)
+    sleepy = cand("Sleepy", "B", valence=0.6, arousal=-0.9)
+    ranked = TasteRanker().rank("after_song", [sleepy, near], ctx(shaken))
+    assert ranked[0].idea.title == "Near"
+    # Without check-in data Claude's order stands.
+    ranked = TasteRanker().rank("after_song", [sleepy, near], ctx(Taste(era="2000s")))
+    assert ranked[0].idea.title == "Sleepy"
