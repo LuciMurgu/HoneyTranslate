@@ -62,6 +62,11 @@ import com.honeytranslate.app.ReportStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
+import com.honeytranslate.core.SongPick
+import com.honeytranslate.core.SongSignal
+import com.honeytranslate.core.TasteLearner
+import com.honeytranslate.core.TasteLearner.AFTER
+import com.honeytranslate.core.TasteLearner.MESSAGE
 import com.honeytranslate.core.SummaryResult
 import com.honeytranslate.core.shownDisclaimer
 
@@ -132,9 +137,9 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 Text(r.summary, style = SummaryTextStyle)
             }
             // The song that "translates" the message sits right under its summary.
-            r.music?.messageSong?.let { SongCard("The song in this message", it) }
+            r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, state, viewModel) }
             KeyPointsCard(r, entry.senderName)
-            r.music?.afterSong?.let { SongCard("To sit with afterwards", it, note = r.music?.note) }
+            r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, state, viewModel, note = r.music?.note) }
             if (r.music != null && r.music?.afterSong == null && r.music?.messageSong != null) {
                 Text(
                     r.music?.note.orEmpty(),
@@ -174,6 +179,27 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
         )
     }
     LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
+}
+
+/** A song card wired to the on-device taste learner (thumbs and plays). */
+@Composable
+private fun LearningSongCard(
+    label: String,
+    song: SongPick,
+    slot: String,
+    state: UiState,
+    viewModel: SummaryViewModel,
+    note: String? = null,
+) {
+    val learning = state.taste.enabled
+    SongCard(
+        label,
+        song,
+        note = note,
+        vote = state.taste.votes[TasteLearner.songKey(slot, song)],
+        onVote = if (learning) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
+        onPlay = { viewModel.songSignal(slot, song, SongSignal.Played) },
+    )
 }
 
 private fun titleFor(entry: HistoryEntry): String {

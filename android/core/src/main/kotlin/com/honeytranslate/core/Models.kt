@@ -17,6 +17,8 @@ data class SummaryRequest(
     @SerialName("sender_name") val senderName: String? = null,
     @SerialName("output_language") val outputLanguage: String? = null,
     @SerialName("include_music") val includeMusic: Boolean = true,
+    /** The listener's music taste from this phone; null sends nothing. */
+    val taste: TasteHints? = null,
 )
 
 @Serializable

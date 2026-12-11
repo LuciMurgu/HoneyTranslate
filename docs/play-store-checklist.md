@@ -47,13 +47,19 @@ Users can request deletion: **Yes** (email in the privacy policy; on-device data
 |---|---|---|---|---|---|
 | Messages > Other in-app messages | Yes | No* | **Yes** | Required | App functionality |
 | Personal info > Name (the sender's display name in the messages) | Yes | No* | **Yes** | Required | App functionality |
-| App activity > Other user-generated content (summary reports) | Yes | No | No | Optional | App functionality (quality) |
+| App activity > Other user-generated content (summary reports; music taste sent with requests) | Yes | No | No** | Optional | App functionality, Personalization |
 | Device or other IDs (anonymous install token) | Yes | No | No | Required | Fraud prevention, security and compliance |
 
 \* Sending data to a service provider that processes it on your behalf (Anthropic, Google Cloud) is
 not "sharing" under Play's definitions, as long as those providers only process it for you.
 
-Summaries saved on the phone don't count as "collected", because they never leave the device.
+\*\* Music taste (era, up to 15 artist names, after-message preference, a few learned numbers) is
+sent with each summary request and processed only in memory, so on its own it would be ephemeral.
+Summary reports share this Play data type and are stored, so the type as a whole is answered
+"not ephemeral".
+
+Summaries saved on the phone don't count as "collected", because they never leave the device. The
+full music-taste profile (all thumbs and learned beliefs) also stays on the phone.
 
 ## 4. Notification access (automatic summaries)
 

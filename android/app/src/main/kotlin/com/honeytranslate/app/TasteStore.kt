@@ -1,0 +1,57 @@
+package com.honeytranslate.app
+
+import android.content.Context
+import com.honeytranslate.core.SongPick
+import com.honeytranslate.core.SongSignal
+import com.honeytranslate.core.TasteHints
+import com.honeytranslate.core.TasteLearner
+import com.honeytranslate.core.TasteProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The listener's music taste, kept only on this phone (app-private storage; the app
+ * turns Android backups off). Shared by the screens and the notification
+ * listener, which runs in the same process.
+ */
+class TasteStore private constructor(context: Context) {
+    private val prefs = context.getSharedPreferences("honey_taste", Context.MODE_PRIVATE)
+    private val _profile = MutableStateFlow(load())
+    val profile: StateFlow<TasteProfile> = _profile.asStateFlow()
+
+    private fun load(): TasteProfile = TasteProfile.fromJson(prefs.getString(KEY, null))
+
+    @Synchronized
+    fun update(change: (TasteProfile) -> TasteProfile) {
+        val next = change(_profile.value)
+        if (next == _profile.value) return
+        prefs.edit().putString(KEY, next.toJson()).apply()
+        _profile.value = next
+    }
+
+    fun saveAnswers(era: String?, artists: List<String>, afterGoal: String?) =
+        update { TasteLearner.withAnswers(it, era, artists, afterGoal) }
+
+    fun skipOnboarding() = update { it.copy(onboardingSeen = true) }
+
+    fun record(slot: String, song: SongPick, signal: SongSignal) = update { TasteLearner.record(it, slot, song, signal) }
+
+    fun setEnabled(enabled: Boolean) = update { it.copy(enabled = enabled) }
+
+    /** Forgets everything learned and every answer; onboarding is not shown again. */
+    fun reset() = update { TasteProfile(onboardingSeen = true, enabled = it.enabled) }
+
+    /** What goes with the next summary request (null = nothing). */
+    fun hints(): TasteHints? = TasteLearner.hints(_profile.value)
+
+    companion object {
+        private const val KEY = "profile"
+        @Volatile private var instance: TasteStore? = null
+
+        fun get(context: Context): TasteStore =
+            instance ?: synchronized(this) {
+                instance ?: TasteStore(context.applicationContext).also { instance = it }
+            }
+    }
+}

@@ -68,6 +68,7 @@ class FakeCatalog:
     SONGS: ClassVar[dict] = {
         ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a", "a"),
         ("holocene", "bon iver"): CatalogMatch("Holocene", "Bon Iver", "2011", "https://musicbrainz.org/recording/b"),
+        ("here comes the sun", "beatles"): CatalogMatch("Here Comes the Sun", "The Beatles", "1969", "https://musicbrainz.org/recording/c", "c"),
     }
 
     def __init__(self, fail=False):

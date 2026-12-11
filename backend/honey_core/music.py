@@ -20,13 +20,13 @@ import unicodedata
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Callable, Literal, Protocol
 from urllib.parse import quote, quote_plus
 
 import httpx
 
 from .guardrails import strip_advice
-from .schema import MusicIdeas, MusicPicks, SongIdea, SongPick
+from .schema import MusicIdeas, MusicPicks, SongIdea, SongPick, Taste
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +69,8 @@ class MatchContext:
     primary_emotion: str
     secondary_emotions: tuple[str, ...]
     language: str
+    # The listener's on-device taste, if they shared it with this request.
+    taste: Taste | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +276,9 @@ def _to_pick(c: Candidate) -> SongPick:
     )
 
 
+IdeaFilter = Callable[[Slot, SongIdea], bool]
+
+
 def _verify(
     catalog: MusicCatalog,
     ideas: list[SongIdea],
@@ -283,7 +288,7 @@ def _verify(
 ) -> list[Candidate]:
     """Check ideas against the catalog, in Claude's order. Unverifiable ideas are dropped."""
     found: list[Candidate] = []
-    for idea in ideas[:3]:
+    for idea in ideas:
         if time.monotonic() > deadline:
             log.info("music lookup deadline reached")
             break
@@ -311,7 +316,10 @@ def _choose(
     deadline: float,
     ranker: SongRanker | None,
     context: MatchContext | None,
+    keep: IdeaFilter | None,
 ) -> SongPick | None:
+    # Filter before looking anything up: it saves MusicBrainz calls.
+    ideas = [i for i in ideas[:3] if keep is None or keep(slot, i)]
     # Without a ranker Claude's order decides, so stop at the first real song
     # (MusicBrainz allows 1 request/s). A ranker needs every candidate to compare.
     found = _verify(catalog, ideas, exclude, deadline, stop_at_first=ranker is None)
@@ -330,17 +338,21 @@ def pick_songs(
     budget_s: float = 10.0,
     ranker: SongRanker | None = None,
     context: MatchContext | None = None,
+    keep: IdeaFilter | None = None,
 ) -> MusicPicks | None:
-    """Verify Claude's ideas and keep one real song per slot. None if nothing verified."""
+    """Verify Claude's ideas and keep one real song per slot. None if nothing verified.
+
+    `keep(slot, idea)` can drop ideas before they are looked up (see taste.allowed).
+    """
     deadline = time.monotonic() + budget_s
     # Avoid recommending the top message_song idea again as the after-song.
     taken = {(normalize(i.title), normalize(i.artist)) for i in ideas.message_song[:1]}
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = pool.submit(
-            _choose, "message_song", catalog, ideas.message_song, set(), deadline, ranker, context
+            _choose, "message_song", catalog, ideas.message_song, set(), deadline, ranker, context, keep
         )
         second = pool.submit(
-            _choose, "after_song", catalog, ideas.after_song, taken, deadline, ranker, context
+            _choose, "after_song", catalog, ideas.after_song, taken, deadline, ranker, context, keep
         )
         message_song, after_song = first.result(), second.result()
     if message_song and after_song and titles_match(message_song.title, after_song.title):

@@ -17,7 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -67,9 +72,19 @@ private fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.upperc
 /**
  * One song: label, title, the line that "translates" it, its vibe, and two quiet
  * actions. Tapping "Peek the waves" opens the detailed view.
+ *
+ * With [onVote], a quiet "Right for you?" row teaches the on-device taste learner
+ * ([vote] is the current thumbs: 1, -1 or null). [onPlay] is told when a play link opens.
  */
 @Composable
-fun SongCard(label: String, song: SongPick, note: String? = null) {
+fun SongCard(
+    label: String,
+    song: SongPick,
+    note: String? = null,
+    vote: Int? = null,
+    onVote: ((up: Boolean) -> Unit)? = null,
+    onPlay: (() -> Unit)? = null,
+) {
     var peek by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     DeepCard {
@@ -106,9 +121,10 @@ fun SongCard(label: String, song: SongPick, note: String? = null) {
             }
             Spacer(Modifier.weight(1f))
             // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
-            TextButton(onClick = { runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
-            TextButton(onClick = { runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube") }
+            TextButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
+            TextButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube") }
         }
+        if (onVote != null) SongVote(vote, onVote)
         if (note != null && note.isNotBlank()) {
             Text(
                 note,
@@ -118,6 +134,40 @@ fun SongCard(label: String, song: SongPick, note: String? = null) {
         }
     }
     if (peek) SongWavesSheet(song, onDismiss = { peek = false })
+}
+
+/** Thumbs for the taste learner. Tapping the chosen thumb again takes it back. */
+@Composable
+private fun SongVote(vote: Int?, onVote: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            when (vote) {
+                1 -> "Noted. More like this."
+                -1 -> "Noted. Less like this."
+                else -> "Right for you?"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+        )
+        IconToggleButton(checked = vote == 1, onCheckedChange = { onVote(true) }) {
+            Icon(
+                Icons.Filled.ThumbUp,
+                contentDescription = "Fits me",
+                tint = if (vote == 1) Deep.Honey else Deep.TextDim,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        IconToggleButton(checked = vote == -1, onCheckedChange = { onVote(false) }) {
+            // The core icon set has no thumbs down; it is the thumbs up turned over.
+            Icon(
+                Icons.Filled.ThumbUp,
+                contentDescription = "Not for me",
+                tint = if (vote == -1) Deep.Rose else Deep.TextDim,
+                modifier = Modifier.size(20.dp).rotate(180f),
+            )
+        }
+    }
 }
 
 /** A thin bar split by vibe share, with the shares underneath. */
