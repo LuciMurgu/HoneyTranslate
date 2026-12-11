@@ -231,6 +231,11 @@ def activity_stack() -> str:
     return "\n".join("    " + l[:160] for l in keep)
 
 
+def visible_task() -> str:
+    m = re.search(r"\* Task\{\w+ #(\d+)[^\n]*visible=true", sh("dumpsys activity activities"))
+    return m.group(1) if m else ""
+
+
 def app_pid() -> str:
     return sh(f"pidof {PKG}").strip()
 
@@ -558,20 +563,28 @@ def main() -> int:
         p = find(dump(), "Pause the song")
         if p:
             tap_node(p)
+
+    @step("Make a song with words (sung)")
+    def sung_song(rec):
         if live:
-            return  # each live song costs money: one is enough
-        again = wait_for("Make another", timeout=3)
-        if again:
-            tap_node(again)
-            c = wait_for("Create", timeout=8, exact=True)
-            if c:
-                tap_node(c)
-                if wait_for("Sing it with words?", timeout=4):
-                    tap("Sing it", exact=True)
-                sung = wait_for("Show the words", "Hide the words", "Pause the song", "Play the song", timeout=60)
-                rec["shots"].append(shot("song-with-words"))
-                assert sung, "song with words not made"
-                note(rec, "also made a song with words")
+            note(rec, "skipped on the live server (each sung song costs money)")
+            return
+        ensure_home()
+        nodes = dump()
+        row = find(nodes, "Sample conversation", exact=True)
+        if row and not find(nodes, "Report", exact=True):
+            tap_node(row)
+        c = wait_for("Create", timeout=8, exact=True)
+        assert c, "no Create button"
+        tap_node(c)
+        if wait_for("Sing it with words?", timeout=4):
+            tap("Sing it", exact=True)
+        sung = wait_for("Show the words", "Hide the words", timeout=90)
+        rec["shots"].append(shot("song-with-words"))
+        assert sung, "song with words not made"
+        if "Show" in sung.label:
+            tap_node(sung)
+            rec["shots"].append(shot("song-words-shown"))
 
     @step("Report a summary")
     def report(rec):
@@ -721,19 +734,20 @@ def main() -> int:
         instances = hist.count(f"{PKG}/.MainActivity")
         if instances > 1:
             note(rec, f"{instances} copies of the main screen are open (from shares/notifications)")
+        start_task = visible_task()
         presses = 0
-        while foreground_pkg() == PKG and presses < 5:
+        while foreground_pkg() == PKG and visible_task() == start_task and presses < 4:
             before = texts()
             back()
             presses += 1
             after = texts()
             print(f"  Back #{presses}: {before[:3]} -> {after[:3]}", flush=True)
-            if "Calm me" in before and "Calm me" not in after and foreground_pkg() == PKG:
-                note(rec, f"Back #{presses} closed the open message (by design)")
-        fg = foreground_pkg()
+            if "Calm me" in before and "Calm me" not in after and visible_task() == start_task:
+                note(rec, f"Back #{presses} closed the open message first (by design)")
         rec["shots"].append(shot("after-back-from-list"))
-        assert fg != PKG, f"Back on the list didn't leave the app after {presses} presses"
-        note(rec, f"left the app after {presses} Back press(es) from the list")
+        assert visible_task() != start_task, f"Back on the list didn't leave the app after {presses} presses"
+        where = "the chat app's copy of Honey Translate (from an earlier share)" if foreground_pkg() == PKG else foreground_pkg()
+        note(rec, f"left the app after {presses} Back press(es); now showing {where}")
         sh(f"am start -n {ACTIVITY}")
         assert wait_for("Messages", timeout=8, exact=True), "app didn't come back to the list"
 
@@ -751,7 +765,7 @@ def main() -> int:
         assert wait_for("Alex", timeout=5), "history lost after relaunch"
 
     for fn in (install, first_run, connect, empty_list, sample, listener, open_in_place, make_song,
-               report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
+               sung_song, report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
                settings, back_behaviour, rotate):
         try:
             fn()
