@@ -260,3 +260,13 @@ def test_words_without_story_falls_back_to_instrumental(monkeypatch, singer):
     h = auth(monkeypatch)
     r = client.post("/v1/song", json={**SONG, "words": True}, headers=h).json()
     assert r["words"] is False and r["lyrics"] is None and inst.prompts and not sing.prompts
+
+
+def test_download_switches(monkeypatch, singer):
+    h = auth(monkeypatch)
+    o = client.post("/v1/song/options", headers=h).json()
+    assert o["sell_instrumental"] is True and o["sell_sung"] is False
+    monkeypatch.setenv("HONEY_SELL_SUNG", "1")
+    monkeypatch.setenv("HONEY_SELL_INSTRUMENTAL", "0")
+    o = client.post("/v1/song/options", headers=h).json()
+    assert o["sell_instrumental"] is False and o["sell_sung"] is True

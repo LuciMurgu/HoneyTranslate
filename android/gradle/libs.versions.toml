@@ -14,6 +14,8 @@ healthConnect = "1.1.0"
 playServicesAuth = "22.0.0"
 # Frozen at 1.7.8 upstream; the core icon set only.
 materialIcons = "1.7.8"
+# "Keep this song" downloads (one-time consumable product). Play needs 8+ for updates.
+playBilling = "9.2.1"
 
 [libraries]
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -31,6 +33,7 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 health-connect = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+play-billing = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

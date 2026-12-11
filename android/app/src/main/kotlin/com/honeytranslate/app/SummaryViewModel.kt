@@ -14,7 +14,16 @@ import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.PlayResponse
+import com.honeytranslate.app.sale.PlaySongPurchases
+import com.honeytranslate.app.sale.SongExport
+import com.honeytranslate.app.sale.TestSongPurchases
+import com.honeytranslate.core.Bought
+import com.honeytranslate.core.BuyResult
 import com.honeytranslate.core.SongMaking
+import com.honeytranslate.core.SongPurchases
+import com.honeytranslate.core.SongSale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.honeytranslate.core.SongOptions
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryReport
@@ -77,6 +86,7 @@ data class UiState(
     val pulse: PulseState = PulseState(),
     /** "Hear this message as music". */
     val songMaker: SongMakerState = SongMakerState(),
+    val sale: SaleState = SaleState(),
     /** "Connect YouTube" progress: reading likes right now, or the last problem. */
     val youtubeBusy: Boolean = false,
     val youtubeError: String? = null,
@@ -95,6 +105,20 @@ data class SongMakerState(
     val wordsConsent: Boolean? = null,
     /** A song waiting for the one-time "sing it with words?" pop-up. */
     val askWords: PendingSong? = null,
+)
+
+/** "Keep this song" downloads. */
+data class SaleState(
+    /** Localized price, or null when downloads can't be sold (hidden then). */
+    val price: String? = null,
+    /** Test builds: no charge. */
+    val test: Boolean = false,
+    /** Entry whose purchase sheet is open. */
+    val confirm: String? = null,
+    /** Entry being bought or saved right now. */
+    val busy: String? = null,
+    val message: String? = null,
+    val messageFor: String? = null,
 )
 
 data class PendingSong(val entryId: String, val vibe: String?, val style: String)
@@ -160,6 +184,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume(notificationAccess: Boolean) {
         history.refresh()
+        if (_state.value.sale.price != null) viewModelScope.launch { finishUnfinished() }
         _state.update { it.copy(notificationAccess = notificationAccess) }
         refreshPulseAccess()
     }
@@ -410,6 +435,71 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun songFile(entry: HistoryEntry) = history.songFile(entry)
+
+    // --- "Keep this song" (download for a price) ----------------------------------
+
+    private val purchases: SongPurchases by lazy {
+        if (BuildConfig.PLAY_BILLING) PlaySongPurchases(getApplication()) else TestSongPurchases()
+    }
+    private var priceJob: Job? = null
+
+    /** Asks Play for the local price once; no price = no download button. */
+    fun loadSale() {
+        if (_state.value.sale.price != null || priceJob?.isActive == true) return
+        priceJob = viewModelScope.launch {
+            val price = runCatching { purchases.price() }.getOrNull() ?: return@launch
+            _state.update { it.copy(sale = it.sale.copy(price = price, test = purchases.isTest)) }
+            finishUnfinished()
+        }
+    }
+
+    fun askKeep(entry: HistoryEntry) = _state.update { it.copy(sale = it.sale.copy(confirm = entry.id, message = null, messageFor = null)) }
+
+    fun closeKeep() = _state.update { it.copy(sale = it.sale.copy(confirm = null)) }
+
+    /** Buys one download through Play, then saves the song to the Music folder. */
+    fun buyKeep(activity: Any, entry: HistoryEntry) {
+        if (_state.value.sale.busy != null) return
+        _state.update { it.copy(sale = it.sale.copy(busy = entry.id, confirm = null, message = null, messageFor = null)) }
+        viewModelScope.launch {
+            val message = when (val r = purchases.buy(activity, entry.id)) {
+                is BuyResult.Paid -> deliver(r.bought)
+                BuyResult.Pending -> "Waiting for your payment to clear. The song is saved as soon as it does."
+                BuyResult.Cancelled -> null
+                is BuyResult.Failed -> r.message
+            }
+            _state.update { it.copy(sale = it.sale.copy(busy = null, message = message, messageFor = message?.let { entry.id })) }
+        }
+    }
+
+    /**
+     * Saves the bought song and only then marks the purchase delivered. If saving fails,
+     * the purchase stays open: the app retries next time, and Play refunds purchases
+     * that are never delivered (acknowledged) within 3 days.
+     */
+    private suspend fun deliver(bought: Bought): String? {
+        val entry = history.get(bought.songId)
+        val made = entry?.madeSong
+        val file = entry?.let { history.songFile(it) }
+        if (entry == null || made == null || file == null) {
+            return "This song is no longer on the phone, so it couldn't be saved. You won't be charged."
+        }
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(made.createdAt))
+        val uri = withContext(Dispatchers.IO) {
+            SongExport.save(getApplication(), file, SongSale.fileName(made, date), made.describe + " (AI-generated)")
+        } ?: return "Couldn't save the song. It will try again next time you open the app."
+        history.update(entry.id) { e -> e.copy(madeSong = e.madeSong?.copy(savedUri = uri.toString())) }
+        purchases.finish(bought)
+        return null
+    }
+
+    /** Paid purchases that weren't saved yet (app closed, or a delayed payment cleared). */
+    private suspend fun finishUnfinished() {
+        runCatching { purchases.unfinished() }.getOrDefault(emptyList()).forEach { deliver(it) }
+    }
+
+    fun shareSong(entry: HistoryEntry): android.content.Intent? =
+        entry.madeSong?.savedUri?.let { SongExport.shareIntent(android.net.Uri.parse(it)) }
 
     /** "Hear it as music" from Home: one tap makes the song with the usual vibe and style. */
     fun makeSongNow(entry: HistoryEntry) {

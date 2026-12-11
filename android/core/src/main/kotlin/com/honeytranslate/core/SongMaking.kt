@@ -44,6 +44,9 @@ data class SongOptions(
     val available: Boolean = false,
     @SerialName("instrumental_available") val instrumentalAvailable: Boolean = true,
     @SerialName("lyrics_available") val lyricsAvailable: Boolean = false,
+    /** Whether made songs may be sold as downloads (server switch, per kind). */
+    @SerialName("sell_instrumental") val sellInstrumental: Boolean = false,
+    @SerialName("sell_sung") val sellSung: Boolean = false,
     val vibes: List<String> = emptyList(),
     val styles: List<String> = emptyList(),
     val label: String = "",
@@ -78,6 +81,8 @@ data class MadeSong(
     val createdAt: Long,
     /** The sung words, if it's a song with words (shown with the AI label). */
     val lyrics: String? = null,
+    /** Where the bought copy was saved (content Uri), once it was bought and saved. */
+    val savedUri: String? = null,
 )
 
 object SongMaking {

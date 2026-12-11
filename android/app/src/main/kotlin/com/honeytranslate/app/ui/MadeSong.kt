@@ -57,6 +57,8 @@ import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.SongMaking
+import com.honeytranslate.core.SongSale
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -91,6 +93,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         val made = entry.madeSong
         if (made != null && file != null && !making) {
             MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
+            KeepSong(entry, state, viewModel)
             TextButton(onClick = { choosing = true }, enabled = state.songMaker.making == null) {
                 Text("Make another", color = Deep.TextDim)
             }
@@ -353,4 +356,86 @@ private fun PauseGlyph(modifier: Modifier = Modifier) {
         drawRoundRect(color, Offset(size.width * 0.25f, top), Size(barW, barH), r)
         drawRoundRect(color, Offset(size.width * 0.55f, top), Size(barW, barH), r)
     }
+}
+
+/**
+ * "Keep this song": listening in the app is free; keeping the file costs one Play
+ * purchase. One quiet line under the player, a short sheet that says what you get,
+ * then Google Play's own purchase sheet. After that: "Saved to Music · Share".
+ */
+@Composable
+private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    LaunchedEffect(Unit) { viewModel.loadSale() }
+    val made = entry.madeSong ?: return
+    val sale = state.sale
+    val context = LocalContext.current
+    val saved = made.savedUri
+    if (saved != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Saved to your Music folder",
+                style = MaterialTheme.typography.bodySmall,
+                color = Deep.Calm,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = {
+                viewModel.shareSong(entry)?.let { runCatching { context.startActivity(it) } }
+            }) { Text("Share") }
+        }
+        return
+    }
+    val price = sale.price ?: return
+    if (!SongSale.canSell(made, state.songMaker.options)) return
+    val busy = sale.busy == entry.id
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(enabled = sale.busy == null, onClick = { viewModel.askKeep(entry) }) {
+            Text(if (busy) "Saving…" else "Keep this song · $price" + if (sale.test) " (test, no charge)" else "")
+        }
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+    }
+    sale.message?.takeIf { sale.messageFor == entry.id }?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (sale.confirm == entry.id) {
+        AlertDialog(
+            onDismissRequest = viewModel::closeKeep,
+            title = { Text("Keep this song") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Saves it to your phone's Music folder as an MP3, yours to keep and share after " +
+                            "the summary is gone. Listening here stays free.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (!made.lyrics.isNullOrBlank()) {
+                        Text(
+                            "Its words retell the message and may include a short phrase from it, so " +
+                                "anyone you share it with will hear them.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Text(
+                        "It's AI-made, and the file says so.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { context.findActivity()?.let { viewModel.buyKeep(it, entry) } }) {
+                    Text(if (sale.test) "Keep it (test)" else "Buy · $price")
+                }
+            },
+            dismissButton = { TextButton(onClick = viewModel::closeKeep) { Text("Not now") } },
+        )
+    }
+}
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is android.app.Activity) return c
+        c = c.baseContext
+    }
+    return null
 }

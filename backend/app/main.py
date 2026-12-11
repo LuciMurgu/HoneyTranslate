@@ -360,6 +360,11 @@ class SongOptions(BaseModel):
     available: bool
     instrumental_available: bool = False
     lyrics_available: bool = False
+    # Downloads ("Keep this song", sold through Google Play in the app). Instrumentals
+    # (Stability assigns output rights to us) are on by default; songs with words
+    # (Lyria) stay off until Google's terms for reselling Gemini API output are confirmed.
+    sell_instrumental: bool = False
+    sell_sung: bool = False
     vibes: list[str] = list(VIBES)
     styles: list[str] = list(STYLES)
     label: str = SONG_LABEL
@@ -394,6 +399,8 @@ def song_options(
         available=True,
         instrumental_available=composer.provider is not None,
         lyrics_available=composer.singer is not None,
+        sell_instrumental=composer.provider is not None and os.environ.get("HONEY_SELL_INSTRUMENTAL", "1") == "1",
+        sell_sung=composer.singer is not None and os.environ.get("HONEY_SELL_SUNG", "0") == "1",
     )
 
 
