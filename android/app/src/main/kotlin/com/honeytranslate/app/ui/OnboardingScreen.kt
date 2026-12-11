@@ -2,6 +2,7 @@ package com.honeytranslate.app.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -87,6 +88,8 @@ private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000
 @Composable
 fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
     var step by rememberSaveable { mutableStateOf(0) }
+    // Back steps back through the first run (connect -> name) instead of closing the app.
+    BackHandler(enabled = step > 0) { step = if (step == 3) 2 else 0 }
     Column(
         Modifier
             .fillMaxSize()

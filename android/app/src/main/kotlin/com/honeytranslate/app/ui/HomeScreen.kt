@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -87,6 +88,15 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
     // Back closes the open message before it ever leaves the app.
     BackHandler(enabled = state.expanded != null) { state.expanded?.let(viewModel::toggleExpanded) }
+    // A message opened from a notification may be far down the list: scroll to it first,
+    // then the row itself brings its open part into view.
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.expanded) {
+        val i = state.history.indexOfFirst { it.id == state.expanded }
+        if (i >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.key == state.expanded }) {
+            listState.scrollToItem(i + 1) // +1 for the hint/invite item at the top
+        }
+    }
     val connected = state.autoEnabled && state.notificationAccess
 
     Scaffold(
@@ -118,6 +128,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             return@Scaffold
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 20.dp,
