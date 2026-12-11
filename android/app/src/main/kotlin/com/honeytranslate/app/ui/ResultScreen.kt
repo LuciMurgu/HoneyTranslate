@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -252,7 +253,7 @@ private fun TasteInvite(viewModel: SummaryViewModel) {
 }
 
 /** One humble line: what they may be feeling, never what they "are". */
-private fun feelingLine(r: SummaryResult): String {
+internal fun feelingLine(r: SummaryResult): String {
     val feelings = (listOf(r.emotionalState.primary) + r.emotionalState.secondary)
         .map { it.trim().lowercase() }
         .filter { it.isNotBlank() }
@@ -266,7 +267,7 @@ private fun feelingLine(r: SummaryResult): String {
 }
 
 @Composable
-private fun SafetyCard(note: String) {
+internal fun SafetyCard(note: String) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -300,9 +301,9 @@ private fun MessageWave(r: SummaryResult) {
 }
 
 /** Key points, feelings and the reason for the score, folded away until asked for. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun Details(r: SummaryResult, senderName: String?) {
+internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier
@@ -321,41 +322,56 @@ private fun Details(r: SummaryResult, senderName: String?) {
             tint = Deep.Honey,
         )
     }
-    AnimatedVisibility(open) {
-        DeepCard {
-            if (r.keyPoints.isNotEmpty()) {
-                SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
-                r.keyPoints.forEach { point ->
-                    Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Spacer(
-                            Modifier
-                                .padding(top = 9.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Deep.Honey)
-                        )
-                        Text(point, style = MaterialTheme.typography.bodyLarge)
-                    }
+    if (inSheet) {
+        if (open) {
+            ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Deep.Night) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
+                    DetailsCard(r, senderName)
                 }
-                Spacer(Modifier.height(14.dp))
-            }
-            SectionLabel("How they may be feeling")
-            val emotions = (listOf(r.emotionalState.primary) + r.emotionalState.secondary).filter { it.isNotBlank() }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                emotions.forEachIndexed { i, e -> Chip(e, EmotionColors[i % EmotionColors.size]) }
-            }
-            Text(
-                r.emotionalState.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            if (r.intensityReason.isNotBlank()) {
-                SectionLabel("Why a ${r.intensity.coerceIn(0, 10)}", Modifier.padding(top = 14.dp))
-                Text(r.intensityReason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    } else {
+        AnimatedVisibility(open) { DetailsCard(r, senderName) }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailsCard(r: SummaryResult, senderName: String?) {
+    DeepCard {
+        if (r.keyPoints.isNotEmpty()) {
+            SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
+            r.keyPoints.forEach { point ->
+                Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Spacer(
+                        Modifier
+                            .padding(top = 9.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Deep.Honey)
+                    )
+                    Text(point, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        SectionLabel("How they may be feeling")
+        val emotions = (listOf(r.emotionalState.primary) + r.emotionalState.secondary).filter { it.isNotBlank() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            emotions.forEachIndexed { i, e -> Chip(e, EmotionColors[i % EmotionColors.size]) }
+        }
+        Text(
+            r.emotionalState.description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        if (r.intensityReason.isNotBlank()) {
+            SectionLabel("Why a ${r.intensity.coerceIn(0, 10)}", Modifier.padding(top = 14.dp))
+            Text(r.intensityReason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
 }
 
 private val reportReasons = listOf(
@@ -366,7 +382,7 @@ private val reportReasons = listOf(
 )
 
 @Composable
-private fun ReportDialog(status: ReportStatus, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(status: ReportStatus, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
     var reason by remember { mutableStateOf("inaccurate") }
     var note by remember { mutableStateOf("") }
     AlertDialog(

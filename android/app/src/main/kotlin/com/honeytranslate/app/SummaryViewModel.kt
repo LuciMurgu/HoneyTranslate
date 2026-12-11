@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.honeytranslate.app.auto.People
 import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatTextParser
@@ -73,11 +74,19 @@ data class UiState(
     val askConsent: Boolean = false,
     val onboardingDone: Boolean = false,
     val improveInviteDone: Boolean = false,
+    /** The message opened in place in the list, if any. */
+    val expanded: String? = null,
+    /** Extras on (see Settings.extras). */
+    val extras: Boolean = false,
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
     val autoEnabled: Boolean = false,
     val autoPackages: Set<String> = emptySet(),
+    /** Whose messages are read (names or numbers), or everyone in one-to-one chats. */
+    val people: Set<String> = emptySet(),
+    val everyone: Boolean = false,
+    val recentSenders: List<String> = emptyList(),
     val notificationAccess: Boolean = false,
     val history: List<HistoryEntry> = emptyList(),
     val report: ReportStatus = ReportStatus.Idle,
@@ -141,6 +150,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             stack = listOf(if (settings.onboardingDone) Screen.Home else Screen.Onboarding),
             onboardingDone = settings.onboardingDone,
             improveInviteDone = settings.improveInviteDone,
+            extras = settings.extras,
             taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
@@ -148,6 +158,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             myName = settings.myName,
             autoEnabled = settings.autoEnabled,
             autoPackages = settings.autoPackages,
+            people = settings.people,
+            everyone = settings.everyone,
+            recentSenders = settings.recentSenders,
             pulse = PulseState(enabled = settings.pulseEnabled, availability = HealthPulse.availability(app)),
             songMaker = SongMakerState(wordsConsent = settings.songWords),
         )
@@ -185,7 +198,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun onResume(notificationAccess: Boolean) {
         history.refresh()
         if (_state.value.sale.price != null) viewModelScope.launch { finishUnfinished() }
-        _state.update { it.copy(notificationAccess = notificationAccess) }
+        _state.update { it.copy(notificationAccess = notificationAccess, recentSenders = settings.recentSenders) }
         refreshPulseAccess()
     }
 
@@ -287,7 +300,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 val entry = history.add(result, label ?: parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
-                    it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
+                    it.copy(loading = false, input = "", stack = listOf(Screen.Home), expanded = entry.id)
                 }
             } catch (e: HoneyApiException) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Something went wrong.") }
@@ -301,12 +314,42 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun openEntry(id: String) {
         job?.cancel()
         history.refresh()
-        _state.update { it.copy(loading = false, stack = home() + Screen.Result(id), report = ReportStatus.Idle) }
+        _state.update { it.copy(loading = false, stack = home(), expanded = id, report = ReportStatus.Idle) }
+    }
+
+    /** Opens a message in place in the list, or closes it if it is already open. */
+    fun toggleExpanded(id: String) =
+        _state.update { it.copy(expanded = if (it.expanded == id) null else id, report = ReportStatus.Idle) }
+
+    /** What the songs do right now: calm, feel or lift. Remembered as the default. */
+    fun setNeed(goal: String) = tasteStore.setNeed(goal)
+
+    fun setExtras(on: Boolean) {
+        settings.extras = on
+        _state.update { it.copy(extras = on) }
+    }
+
+    fun addPerson(raw: String) {
+        val name = raw.trim().take(60)
+        if (name.isBlank() || People.matches(name, settings.people)) return
+        settings.people = settings.people + name
+        settings.recentSenders = settings.recentSenders.filterNot { People.matches(it, setOf(name)) }
+        _state.update { it.copy(people = settings.people, recentSenders = settings.recentSenders) }
+    }
+
+    fun removePerson(name: String) {
+        settings.people = settings.people - name
+        _state.update { it.copy(people = settings.people) }
+    }
+
+    fun setEveryone(on: Boolean) {
+        settings.everyone = on
+        _state.update { it.copy(everyone = on) }
     }
 
     fun deleteEntry(id: String) {
         history.delete(id)
-        _state.update { it.copy(stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
+        _state.update { it.copy(expanded = it.expanded.takeIf { e -> e != id }, stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
     }
 
     fun clearHistory() = history.clear()

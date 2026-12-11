@@ -73,7 +73,7 @@ import java.io.File
  * Hidden when the server has no music provider, or when a safety concern was flagged.
  */
 @Composable
-fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel, simple: Boolean = !state.extras) {
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
     val options = state.songMaker.options
     if (options?.available != true || !SongMaking.allowed(entry.result)) return
@@ -94,7 +94,10 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         if (made != null && file != null && !making) {
             MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
             KeepSong(entry, state, viewModel)
-            TextButton(onClick = { choosing = true }, enabled = state.songMaker.making == null) {
+            TextButton(
+                onClick = { if (simple) viewModel.makeSong(entry, vibe, style, words) else choosing = true },
+                enabled = state.songMaker.making == null,
+            ) {
                 Text("Make another", color = Deep.TextDim)
             }
         } else {
@@ -111,13 +114,19 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Hear this message as music", style = MaterialTheme.typography.titleMedium)
+                    Text("Make a song", style = MaterialTheme.typography.titleMedium)
                     if (making) {
                         Text(
                             if (sings) "Writing the words and making your song…" else "Making your song…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    } else if (simple) {
+                        Text(
+                            "From this message",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         Text(

@@ -102,6 +102,14 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                 } else {
                     Text("Notification access is on.", style = MaterialTheme.typography.bodySmall)
                 }
+                Text("Whose messages", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    "Only these people's long messages are read. Anyone else's are ignored as they arrive.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                PeoplePicker(state, viewModel)
                 Text("Apps to watch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 KnownApps.all.forEach { app ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

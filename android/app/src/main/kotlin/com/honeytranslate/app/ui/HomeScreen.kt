@@ -3,7 +3,13 @@ package com.honeytranslate.app.ui
 import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,15 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,13 +40,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -62,10 +67,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.honeytranslate.app.Screen
 import com.honeytranslate.app.SummaryViewModel
+import com.honeytranslate.app.ReportStatus
 import com.honeytranslate.app.UiState
+import com.honeytranslate.app.auto.OpenChat
 import com.honeytranslate.core.HistoryEntry
-import com.honeytranslate.core.SongMaking
 import com.honeytranslate.core.SummaryResult
+import com.honeytranslate.core.TasteLearner
+import com.honeytranslate.core.shownDisclaimer
 
 /**
  * Home is only the list of synced messages: each one's vibe, wave and a short gist.
@@ -77,10 +85,18 @@ import com.honeytranslate.core.SummaryResult
 fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    var listenTo by remember { mutableStateOf<String?>(null) }
-    var makeFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
-    val canMake = state.songMaker.options?.available == true
+    // Back closes the open message before it ever leaves the app.
+    BackHandler(enabled = state.expanded != null) { state.expanded?.let(viewModel::toggleExpanded) }
+    // A message opened from a notification may be far down the list: scroll to it first,
+    // then the row itself brings its open part into view.
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.expanded) {
+        val i = state.history.indexOfFirst { it.id == state.expanded }
+        if (i >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.key == state.expanded }) {
+            listState.scrollToItem(i + 1) // +1 for the hint/invite item at the top
+        }
+    }
     val connected = state.autoEnabled && state.notificationAccess
 
     Scaffold(
@@ -112,6 +128,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             return@Scaffold
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 20.dp,
@@ -126,13 +143,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
             }
             items(state.history, key = { it.id }) { entry ->
-                MessageRow(
-                    entry,
-                    canMake = canMake,
-                    onOpen = { viewModel.navigate(Screen.Result(entry.id)) },
-                    onListen = { listenTo = entry.id },
-                    onMake = { makeFor = entry.id },
-                )
+                MessageRow(entry, open = state.expanded == entry.id, state, viewModel)
                 HorizontalDivider(color = Deep.Line)
             }
             item {
@@ -146,33 +157,6 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
         }
     }
 
-    state.history.firstOrNull { it.id == listenTo }?.let { entry ->
-        RowSheet(onDismiss = { listenTo = null }) {
-            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
-            SheetHeader("Songs that say it", entry)
-            CompositionLocalProvider(LocalSongPlayback provides playback) {
-                KnownSongs(entry, state, viewModel)
-            }
-            entry.result.music?.note?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-            }
-            OpenMessage { listenTo = null; viewModel.navigate(Screen.Result(entry.id)) }
-        }
-    }
-    state.history.firstOrNull { it.id == makeFor }?.let { entry ->
-        RowSheet(onDismiss = { makeFor = null }) {
-            SheetHeader("A song made from this message", entry)
-            LaunchedEffect(entry.id) { viewModel.makeSongNow(entry) }
-            MadeSongRow(entry, state, viewModel)
-            Text(
-                "A song the AI makes from this summary. It's an interpretation, not advice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            OpenMessage { makeFor = null; viewModel.navigate(Screen.Result(entry.id)) }
-        }
-    }
 }
 
 /** The vibe a message carries: its mirror song's vibe, or a reading of its main feeling. */
@@ -193,35 +177,38 @@ private fun gist(summary: String): String {
     return if (end != null && end in 40..200) summary.substring(0, end) else summary
 }
 
+/**
+ * One message. Closed: who, when, the gist, and one mark for the feeling (a small wave:
+ * its colour is the vibe, its height the intensity). Tapped: it opens in place.
+ */
 @Composable
-private fun MessageRow(
-    entry: HistoryEntry,
-    canMake: Boolean,
-    onOpen: () -> Unit,
-    onListen: () -> Unit,
-    onMake: () -> Unit,
-) {
+private fun MessageRow(entry: HistoryEntry, open: Boolean, state: UiState, viewModel: SummaryViewModel) {
     val r = entry.result
     val vibe = messageVibe(r)
     val color = vibeColor(vibe)
-    val hasSongs = r.music?.hasKnownSongs == true
-    val made = canMake && SongMaking.allowed(r)
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(open) { if (open) bring.bringIntoView() }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bring)
+            .padding(vertical = 10.dp)
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(onClickLabel = "Read the summary", onClick = onOpen)
-                .padding(vertical = 4.dp),
+                .clickable(onClickLabel = if (open) "Close" else "Open") { viewModel.toggleExpanded(entry.id) }
+                .padding(vertical = 6.dp),
             verticalAlignment = Alignment.Top,
         ) {
             WaveView(
                 WaveSpec.fromIntensity(r.intensity),
                 colors = listOf(color),
                 modifier = Modifier.padding(top = 4.dp).size(width = 52.dp, height = 30.dp),
-                glow = false,
-                animate = false,
-                description = "${vibeWord(vibe)}, intensity ${r.intensity} of 10",
+                animate = open,
+                description = "${vibeWord(vibe)}, intensity ${r.intensity.coerceIn(0, 10)} of 10",
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -240,51 +227,108 @@ private fun MessageRow(
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                    Spacer(Modifier.size(8.dp).clip(CircleShape).background(color))
+                if (!open) {
                     Text(
-                        "${vibeWord(vibe)} · ${r.intensity.coerceIn(0, 10)}/10",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = color,
-                        modifier = Modifier.padding(start = 6.dp),
+                        gist(r.summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+            }
+        }
+        if (open) OpenMessage(entry, state, viewModel)
+    }
+}
+
+/**
+ * The open message: the summary and its AI note, one quiet choice of what the songs do
+ * (Calm me · Feel it · Lift me, remembered), the songs, Make a song, then Report and Delete.
+ * Extras (key points, check-in) appear only when switched on in "Make it yours".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    val r = entry.result
+    val context = LocalContext.current
+    var reporting by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        r.safetyNote?.let { SafetyCard(it) }
+        Text(feelingLine(r), style = MaterialTheme.typography.titleSmall)
+        Text(
+            r.summary,
+            style = SummaryTextStyle,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            r.shownDisclaimer,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+
+        r.music?.let { music ->
+            val need = state.taste.afterGoal ?: "calm"
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
+                NEEDS.forEachIndexed { i, (key, label) ->
+                    SegmentedButton(
+                        selected = need == key,
+                        onClick = { viewModel.setNeed(key) },
+                        shape = SegmentedButtonDefaults.itemShape(i, NEEDS.size),
+                        icon = {},
+                    ) { Text(label) }
+                }
+            }
+            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
+            val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
+            CompositionLocalProvider(LocalSongPlayback provides playback) {
+                music.songsFor(need).forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+            }
+            if (music.note.isNotBlank()) {
                 Text(
-                    gist(r.summary),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    music.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
-        if (hasSongs || made) {
-            Row(
-                Modifier.padding(start = 66.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (hasSongs) {
-                    AssistChip(
-                        onClick = onListen,
-                        label = { Text("Listen") },
-                        leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = Deep.Honey),
-                    )
-                }
-                if (made) {
-                    AssistChip(
-                        onClick = onMake,
-                        label = { Text(if (entry.madeSong != null) "Its song" else "Make a song") },
-                    )
-                }
+        MadeSongRow(entry, state, viewModel)
+        if (state.extras) {
+            CheckInCard(entry, state, viewModel)
+            Details(r, entry.senderName, inSheet = true)
+        }
+        if (entry.automatic) {
+            // The only step away from this page: the original lives in the chat app,
+            // because Honey Translate never keeps message text.
+            TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }, modifier = Modifier.padding(top = 6.dp)) {
+                Text("Read the original in ${OpenChat.label(entry.sourceApp)}")
             }
         }
+        Row {
+            TextButton(onClick = { reporting = true }) { Text("Report", color = Deep.TextDim) }
+            TextButton(onClick = { viewModel.deleteEntry(entry.id) }) { Text("Delete", color = Deep.TextDim) }
+        }
     }
+    if (reporting) {
+        ReportDialog(
+            status = state.report,
+            onSend = { reason, note -> viewModel.report(entry, reason, note) },
+            onDismiss = { reporting = false },
+        )
+    }
+    LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
 }
+
+/** One vocabulary for what the songs do, used everywhere. */
+internal val NEEDS = listOf("calm" to "Calm me", "feel" to "Feel it", "lift" to "Lift me")
 
 @Composable
 private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: SummaryViewModel) {
+    val context = LocalContext.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,10 +353,9 @@ private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: Summary
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )
-        if (connected) {
-            TextButton(onClick = { viewModel.trySample() }) { Text("See an example") }
-        } else {
-            Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
+        if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
+        Row(horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste a message") }
             TextButton(onClick = { viewModel.trySample() }) { Text("See an example") }
         }
     }
@@ -338,35 +381,8 @@ private fun ConnectHint(onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RowSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Deep.Night,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
-            content()
-        }
-    }
-}
 
-@Composable
-private fun SheetHeader(title: String, entry: HistoryEntry) {
-    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    Text(
-        "${entry.senderName ?: "Pasted messages"} · ${vibeWord(messageVibe(entry.result))}",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-    )
-}
 
-@Composable
-private fun OpenMessage(onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.padding(top = 4.dp)) { Text("Read the message summary") }
-}
 
 /** Text on the clipboard, if any. Android only lets the app read it while it is in front. */
 private fun readClipboard(context: Context): String? {

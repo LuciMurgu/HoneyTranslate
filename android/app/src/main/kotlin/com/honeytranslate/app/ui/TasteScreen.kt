@@ -31,6 +31,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -81,6 +84,7 @@ fun TasteScreen(
     saved: TasteProfile,
     onDone: (era: String?, artists: List<String>, afterGoal: String?) -> Unit,
     onSkip: () -> Unit,
+    onBack: () -> Unit = onSkip,
 ) {
     var step by remember { mutableIntStateOf(0) }
     var goal by remember { mutableStateOf(saved.afterGoal) }
@@ -96,7 +100,12 @@ fun TasteScreen(
             .imePadding()
             .padding(horizontal = 24.dp),
     ) {
+        // Back steps back through the questions first, then leaves (same as Skip).
+        BackHandler(enabled = step > 0) { step-- }
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (step > 0) step-- else onBack() }, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Deep.TextDim)
+            }
             StepDots(step, 3)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onSkip) { Text("Skip", color = Deep.TextDim) }

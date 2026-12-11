@@ -36,6 +36,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_IMPROVE, false)
         set(v) = prefs.edit().putBoolean(KEY_IMPROVE, v).apply()
 
+    /** "More about each message and song": thumbs, key points, song options, check-in. */
+    var extras: Boolean
+        get() = prefs.getBoolean("extras_on", false)
+        set(v) = prefs.edit().putBoolean("extras_on", v).apply()
+
     /** Automatic summaries of incoming messages (needs notification access). */
     var autoEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO, false)
@@ -45,6 +50,33 @@ class Settings(context: Context) {
     var autoPackages: Set<String>
         get() = prefs.getStringSet(KEY_AUTO_PACKAGES, null)?.toSet() ?: KnownApps.defaults
         set(v) = prefs.edit().putStringSet(KEY_AUTO_PACKAGES, v).apply()
+
+    /**
+     * The people whose long messages are read, by name as the phone shows it or by number.
+     * Messages from anyone else are ignored the moment they arrive.
+     */
+    var people: Set<String>
+        get() = prefs.getStringSet("people", null)?.toSet() ?: emptySet()
+        set(v) = prefs.edit().putStringSet("people", v.take(com.honeytranslate.app.auto.People.MAX).toSet()).apply()
+
+    /** Read one-to-one chats from everyone instead of only [people]. Off by default. */
+    var everyone: Boolean
+        get() = prefs.getBoolean("people_everyone", false)
+        set(v) = prefs.edit().putBoolean("people_everyone", v).apply()
+
+    /**
+     * Names (never text) of the last few senders who were ignored, so they can be picked
+     * with one tap. Stays on this phone; cleared when automatic summaries are turned off.
+     */
+    var recentSenders: List<String>
+        get() = prefs.getString("recent_senders", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+        set(v) = prefs.edit().putString("recent_senders", v.take(com.honeytranslate.app.auto.People.MAX_RECENT).joinToString("\n")).apply()
+
+    fun noteRecentSender(name: String) {
+        val clean = name.replace('\n', ' ').trim().take(60)
+        if (clean.isBlank()) return
+        recentSenders = (listOf(clean) + recentSenders.filterNot { it.equals(clean, ignoreCase = true) })
+    }
 
     /** Optional pulse from a watch through Health Connect. Off by default. */
     var pulseEnabled: Boolean

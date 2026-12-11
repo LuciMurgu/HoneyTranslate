@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
 /** Vibes sit on the same valence/arousal plane as the message wave. */
 private val VibeColors = mapOf(
     "love" to Deep.Rose,
-    "heat" to Color(0xFFFF8A4C),
+    "heat" to Deep.Heat,
     "ache" to Deep.Mind,
     "balance" to Deep.Calm,
 )
@@ -92,7 +92,7 @@ internal fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.upper
  * The row's wave is drawn from the song's own warmth and intensity, the first real
  * "song wave" data (see [WaveSpec]).
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SongRow(
     label: String,
@@ -100,6 +100,10 @@ fun SongRow(
     vote: Int? = null,
     onVote: ((up: Boolean) -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
+    /** Vibe bar and "Peek the waves": only with extras on. */
+    extras: Boolean = true,
+    /** Play in a sheet over the list, so an open message never grows past one screen. */
+    playerInSheet: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     var peek by remember { mutableStateOf(false) }
@@ -158,7 +162,26 @@ fun SongRow(
         }
 
         when (playState) {
-            is PlayState.Playing -> {
+            is PlayState.Playing -> if (playerInSheet) {
+                ModalBottomSheet(onDismissRequest = { playback?.stop(song) }, containerColor = Deep.Night) {
+                    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                        Text(song.title, style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "${song.artist} · ${vibeWord(song.vibe)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                        InlineYouTubePlayer(playState.videoId, song.title)
+                        Text(
+                            "Playing from YouTube. Found by AI, so it may not be the exact recording.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+            } else {
                 // Nothing may be drawn over YouTube's player, so its label sits underneath.
                 InlineYouTubePlayer(playState.videoId, song.title, Modifier.padding(top = 4.dp))
                 Text(
@@ -184,7 +207,7 @@ fun SongRow(
                         style = SummaryTextStyle.copy(fontSize = 17.sp, lineHeight = 25.sp, fontStyle = FontStyle.Italic),
                     )
                 }
-                if (song.vibeMix.isNotEmpty()) VibeBar(song, Modifier.padding(top = 12.dp))
+                if (extras && song.vibeMix.isNotEmpty()) VibeBar(song, Modifier.padding(top = 12.dp))
                 FlowRow(
                     Modifier.fillMaxWidth().padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +215,7 @@ fun SongRow(
                     // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
                     OutlinedButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
                     OutlinedButton(onClick = { onPlay?.invoke(); runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube Music") }
-                    if (song.arc.size >= 2 || song.vibeMix.isNotEmpty()) {
+                    if (extras && (song.arc.size >= 2 || song.vibeMix.isNotEmpty())) {
                         TextButton(onClick = { peek = true }) { Text("Peek the waves") }
                     }
                 }

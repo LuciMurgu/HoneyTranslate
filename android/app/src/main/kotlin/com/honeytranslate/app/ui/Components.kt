@@ -46,7 +46,7 @@ fun DeepBackground(content: @Composable BoxScope.() -> Unit) {
 fun DeepCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(20.dp),
-    corner: Dp = 24.dp,
+    corner: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
@@ -54,7 +54,7 @@ fun DeepCard(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Deep.Card.copy(alpha = 0.85f))
+            .background(Deep.Card)
             .border(1.dp, Deep.Line, shape)
             .padding(padding),
         content = content,

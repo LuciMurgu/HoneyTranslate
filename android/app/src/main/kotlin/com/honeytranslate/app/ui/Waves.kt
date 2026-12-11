@@ -57,7 +57,7 @@ fun WaveView(
     spec: WaveSpec,
     colors: List<Color>,
     modifier: Modifier = Modifier,
-    glow: Boolean = true,
+    glow: Boolean = false,
     animate: Boolean = true,
     settle: Boolean = true,
     description: String? = null,

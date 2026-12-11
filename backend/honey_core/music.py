@@ -310,7 +310,7 @@ def _verify(
 
 # How many known songs each manner keeps. MusicBrainz allows ~1 lookup/s, so
 # the total stays small; the deadline cuts it shorter when the catalog is slow.
-KEEP = {"message_song": 3, "gentle_song": 2, "after_song": 1}
+KEEP = {"message_song": 3, "gentle_song": 2, "after_song": 2}
 
 
 def _choose(
@@ -379,9 +379,8 @@ def pick_songs(
         )
         message_songs, gentle_songs, after = first.result(), gentle.result(), second.result()
     gentle_songs = [g for g in gentle_songs if not any(titles_match(g.title, m.title) for m in message_songs)]
-    after_song = after[0] if after else None
-    if after_song and any(titles_match(after_song.title, m.title) for m in message_songs + gentle_songs):
-        after_song = None
+    calm_songs = [a for a in after if not any(titles_match(a.title, m.title) for m in message_songs + gentle_songs)]
+    after_song = calm_songs[0] if calm_songs else None
     if not (message_songs or gentle_songs or after_song):
         return None
     return MusicPicks(
@@ -389,5 +388,6 @@ def pick_songs(
         after_song=after_song,
         message_songs=message_songs,
         gentle_songs=gentle_songs,
+        calm_songs=calm_songs,
         note=MUSIC_NOTE_RO if language == "ro" else MUSIC_NOTE,
     )
