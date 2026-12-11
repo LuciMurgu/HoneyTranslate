@@ -12,6 +12,7 @@ Only the song title and artist are sent to MusicBrainz, never message text.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import threading
 import time
@@ -19,7 +20,7 @@ import unicodedata
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import quote, quote_plus
 
 import httpx
@@ -45,11 +46,46 @@ class CatalogMatch:
     artist: str
     year: str | None
     source_url: str
+    # MusicBrainz recording id: the key a future song-feature table will use.
+    recording_id: str | None = None
 
 
 class MusicCatalog(Protocol):
     def find(self, title: str, artist: str) -> CatalogMatch | None:
         """Return the catalog's canonical song if title+artist really exist, else None."""
+
+
+Slot = Literal["message_song", "after_song"]
+
+
+@dataclass(frozen=True)
+class MatchContext:
+    """What a ranker may know about the message. Numbers only, never message text.
+
+    A future wave-based ranker adds the message's valence/arousal trajectory here.
+    """
+
+    intensity: int
+    primary_emotion: str
+    secondary_emotions: tuple[str, ...]
+    language: str
+
+
+@dataclass(frozen=True)
+class Candidate:
+    idea: SongIdea
+    match: CatalogMatch
+
+
+class SongRanker(Protocol):
+    """Orders verified candidates for one slot, best first.
+
+    Plug-in point for wave-based matching: compare the message's emotional wave
+    with each song's wave (looked up by `candidate.match.recording_id`) and sort.
+    Return an empty list to show nothing for that slot.
+    """
+
+    def rank(self, slot: Slot, candidates: list[Candidate], context: MatchContext) -> list[Candidate]: ...
 
 
 # --- matching -------------------------------------------------------------
@@ -147,6 +183,7 @@ class MusicBrainzCatalog:
                 artist=credit,
                 year=year,
                 source_url=f"https://musicbrainz.org/recording/{rec['id']}",
+                recording_id=rec["id"],
             )
             # Many recordings of one song exist (live, remaster...). Prefer the one
             # with the earliest release date, which is usually the original.
@@ -178,13 +215,78 @@ def play_links(title: str, artist: str) -> tuple[str, str]:
     )
 
 
-def _verify_first(
-    catalog: MusicCatalog, ideas: list[SongIdea], exclude: set[tuple[str, str]], deadline: float
-) -> SongPick | None:
+# --- vibes ----------------------------------------------------------------
+
+# Each vibe is a point on the valence/arousal plane used by the wave design:
+# valence -1 dark .. 1 warm, arousal -1 still .. 1 intense.
+VIBE_ANCHORS: dict[str, tuple[float, float]] = {
+    "love": (0.7, 0.1),  # warm, tender
+    "heat": (-0.2, 0.8),  # intense: anger, passion, urgency
+    "ache": (-0.6, -0.3),  # hurt, longing, sadness
+    "balance": (0.2, -0.6),  # steady, quiet, settled
+}
+_VIBE_SHARPNESS = 3.0
+
+
+def vibe_profile(valence: float, arousal: float) -> tuple[str, dict[str, float]]:
+    """Peak vibe and the share of each vibe, from where the song sits on the plane."""
+    weights = {
+        name: math.exp(-_VIBE_SHARPNESS * ((valence - v) ** 2 + (arousal - a) ** 2))
+        for name, (v, a) in VIBE_ANCHORS.items()
+    }
+    total = sum(weights.values())
+    mix = {name: round(w / total, 2) for name, w in weights.items()}
+    peak = max(weights, key=weights.__getitem__)
+    return peak, mix
+
+
+_QUOTES = re.compile(r"[\"“”„«»]")
+
+
+def clean_translation(text: str, limit: int = 140) -> str:
+    """One plain line: no quote marks (so no quoted lyrics), no advice, bounded length."""
+    text, _ = strip_advice(_QUOTES.sub("", text).strip())
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[: limit - 1].rsplit(" ", 1)[0] + "…"
+    return text
+
+
+def _to_pick(c: Candidate) -> SongPick:
+    why, _ = strip_advice(c.idea.why)
+    spotify, youtube = play_links(c.match.title, c.match.artist)
+    vibe, mix = vibe_profile(c.idea.valence, c.idea.arousal)
+    return SongPick(
+        translation=clean_translation(c.idea.translation),
+        vibe=vibe,
+        vibe_mix=mix,
+        valence=c.idea.valence,
+        arousal=c.idea.arousal,
+        arc=c.idea.arc[:8] if len(c.idea.arc) >= 2 else [],
+        title=c.match.title,
+        artist=c.match.artist,
+        year=c.match.year,
+        why=why,
+        spotify_url=spotify,
+        youtube_music_url=youtube,
+        source_url=c.match.source_url,
+        recording_id=c.match.recording_id,
+    )
+
+
+def _verify(
+    catalog: MusicCatalog,
+    ideas: list[SongIdea],
+    exclude: set[tuple[str, str]],
+    deadline: float,
+    stop_at_first: bool,
+) -> list[Candidate]:
+    """Check ideas against the catalog, in Claude's order. Unverifiable ideas are dropped."""
+    found: list[Candidate] = []
     for idea in ideas[:3]:
         if time.monotonic() > deadline:
             log.info("music lookup deadline reached")
-            return None
+            break
         key = (normalize(idea.title), normalize(idea.artist))
         if key in exclude:
             continue
@@ -192,33 +294,54 @@ def _verify_first(
             match = catalog.find(idea.title, idea.artist)
         except Exception:  # network, rate limit, bad JSON: music is optional
             log.warning("music catalog lookup failed", exc_info=True)
-            return None
+            break
         if match is None:
             continue
-        why, _ = strip_advice(idea.why)
-        spotify, youtube = play_links(match.title, match.artist)
-        return SongPick(
-            title=match.title,
-            artist=match.artist,
-            year=match.year,
-            why=why,
-            spotify_url=spotify,
-            youtube_music_url=youtube,
-            source_url=match.source_url,
-        )
-    return None
+        found.append(Candidate(idea, match))
+        if stop_at_first:
+            break
+    return found
+
+
+def _choose(
+    slot: Slot,
+    catalog: MusicCatalog,
+    ideas: list[SongIdea],
+    exclude: set[tuple[str, str]],
+    deadline: float,
+    ranker: SongRanker | None,
+    context: MatchContext | None,
+) -> SongPick | None:
+    # Without a ranker Claude's order decides, so stop at the first real song
+    # (MusicBrainz allows 1 request/s). A ranker needs every candidate to compare.
+    found = _verify(catalog, ideas, exclude, deadline, stop_at_first=ranker is None)
+    if ranker is not None and context is not None and found:
+        try:
+            found = ranker.rank(slot, found, context)
+        except Exception:
+            log.warning("song ranker failed; keeping model order", exc_info=True)
+    return _to_pick(found[0]) if found else None
 
 
 def pick_songs(
-    catalog: MusicCatalog, ideas: MusicIdeas, language: str = "en", budget_s: float = 10.0
+    catalog: MusicCatalog,
+    ideas: MusicIdeas,
+    language: str = "en",
+    budget_s: float = 10.0,
+    ranker: SongRanker | None = None,
+    context: MatchContext | None = None,
 ) -> MusicPicks | None:
     """Verify Claude's ideas and keep one real song per slot. None if nothing verified."""
     deadline = time.monotonic() + budget_s
+    # Avoid recommending the top message_song idea again as the after-song.
+    taken = {(normalize(i.title), normalize(i.artist)) for i in ideas.message_song[:1]}
     with ThreadPoolExecutor(max_workers=2) as pool:
-        first = pool.submit(_verify_first, catalog, ideas.message_song, set(), deadline)
-        # Avoid recommending the top message_song idea again as the after-song.
-        taken = {(normalize(i.title), normalize(i.artist)) for i in ideas.message_song[:1]}
-        second = pool.submit(_verify_first, catalog, ideas.after_song, taken, deadline)
+        first = pool.submit(
+            _choose, "message_song", catalog, ideas.message_song, set(), deadline, ranker, context
+        )
+        second = pool.submit(
+            _choose, "after_song", catalog, ideas.after_song, taken, deadline, ranker, context
+        )
         message_song, after_song = first.result(), second.result()
     if message_song and after_song and titles_match(message_song.title, after_song.title):
         after_song = None
