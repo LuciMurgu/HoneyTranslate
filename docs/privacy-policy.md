@@ -12,7 +12,8 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 - Summaries stay **on your phone** for 7 days, then they're deleted. You can delete them sooner.
 - Your music taste (for song picks) stays **on your phone**. A small part of it travels with
   each summary request so the songs fit you, and our server doesn't keep it.
-- We don't have accounts, we don't sell data, and we don't show ads.
+- We don't have accounts, we don't sell data, and we don't show ads. (YouTube's player, if you
+  tap Play on a song, may show YouTube's own ads.)
 - Summaries are AI-generated, may be wrong, and are never advice.
 
 ## What we process and why
@@ -40,11 +41,22 @@ dropped from memory without being sent.
 - **Google Cloud** hosts our server (Cloud Run), which is where the request logs above are kept.
 - **MusicBrainz**: to check that a suggested song exists, our server sends only the song title and
   artist. Never your messages.
+- **YouTube (Google)**: when you tap **Play** on a suggested song, our server asks the YouTube
+  Data API for a video of that song, sending only the song title and artist. The song then plays
+  in YouTube's embedded player inside the app (privacy-enhanced mode). While it loads and plays,
+  YouTube receives the things any YouTube player receives, such as your IP address, device and
+  browser details and how you use the player, and it may show ads. This is governed by Google's
+  Privacy Policy (https://policies.google.com/privacy), and by playing songs you agree to YouTube's
+  Terms of Service (https://www.youtube.com/t/terms). The app uses YouTube API Services. Nothing
+  reaches YouTube unless you tap Play, and your messages and summaries never do. You can manage
+  data Google holds about you at https://myaccount.google.com/permissions.
 
 We don't sell or share your data with anyone else, or use it for advertising.
 
 ## Your choices
 
+- Don't tap Play if you'd rather not use YouTube's player; the Spotify and YouTube buttons open
+  those apps instead.
 - Don't share messages you don't want summarized. Turn off automatic summaries any time in
   Settings, or remove notification access in Android settings.
 - Turn off or forget your music taste in Settings (Your music).

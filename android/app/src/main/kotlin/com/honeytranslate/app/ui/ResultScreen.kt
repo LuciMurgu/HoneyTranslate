@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +77,8 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
     val entry = state.history.firstOrNull { it.id == entryId }
     var menu by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
+    // One player per result screen; it stops when the screen closes.
+    val playback = remember(entryId) { SongPlayback(viewModel::findVideo) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -137,9 +140,11 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 Text(r.summary, style = SummaryTextStyle)
             }
             // The song that "translates" the message sits right under its summary.
-            r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, state, viewModel) }
-            KeyPointsCard(r, entry.senderName)
-            r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, state, viewModel, note = r.music?.note) }
+            CompositionLocalProvider(LocalSongPlayback provides playback) {
+                r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, state, viewModel) }
+                KeyPointsCard(r, entry.senderName)
+                r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, state, viewModel, note = r.music?.note) }
+            }
             if (r.music != null && r.music?.afterSong == null && r.music?.messageSong != null) {
                 Text(
                     r.music?.note.orEmpty(),

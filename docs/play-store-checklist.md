@@ -49,6 +49,8 @@ Users can request deletion: **Yes** (email in the privacy policy; on-device data
 | Personal info > Name (the sender's display name in the messages) | Yes | No* | **Yes** | Required | App functionality |
 | App activity > Other user-generated content (summary reports; music taste sent with requests) | Yes | No | No** | Optional | App functionality, Personalization |
 | Device or other IDs (anonymous install token) | Yes | No | No | Required | Fraud prevention, security and compliance |
+| App activity > App interactions (YouTube embedded player, only after tapping Play) | Yes | No** | No | Optional | App functionality, Analytics, Advertising or marketing |
+| Device or other IDs (YouTube embedded player, only after tapping Play) | Yes | No** | No | Optional | App functionality, Analytics, Advertising or marketing |
 
 \* Sending data to a service provider that processes it on your behalf (Anthropic, Google Cloud) is
 not "sharing" under Play's definitions, as long as those providers only process it for you.
@@ -60,6 +62,23 @@ Summary reports share this Play data type and are stored, so the type as a whole
 
 Summaries saved on the phone don't count as "collected", because they never leave the device. The
 full music-taste profile (all thumbs and learned beliefs) also stays on the phone.
+
+\*\* In-app playback uses YouTube's embedded player (IFrame API in a WebView). Play counts data
+collected by third-party code inside your app, so the two YouTube rows above are the cautious answer:
+the player sees the IP address, device details and playback interactions, and may serve YouTube ads.
+It's optional (only after the user taps Play) and not "shared" because the user starts it. The
+song title and artist the server sends to the YouTube Data API are not user data. Message text and
+summaries never go to YouTube.
+
+YouTube API Services rules that the app already follows (keep them when changing the player):
+- Player at least 200x200 px, fully visible while playing, nothing drawn over it, not restyled.
+- No background play: it pauses when the app leaves the screen or the player scrolls off screen.
+- Starts only after the user taps Play; one player at a time.
+- The app's About section links YouTube's Terms of Service and Google's Privacy Policy, and the
+  privacy policy says the app uses YouTube API Services.
+- Never charge for playback or block YouTube's ads.
+- Quota: each lookup costs 100 of 10,000 free daily units (about 90 lookups/day after the cache).
+  For more, apply through YouTube's API Compliance Audit (free) before launch.
 
 ## 4. Notification access (automatic summaries)
 
