@@ -54,23 +54,23 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
-        if: steps.cfg.outputs.ready == 'true'
       - uses: actions/setup-java@v4
-        if: steps.cfg.outputs.ready == 'true'
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.cfg.outputs.ready == 'true'
       - name: Build the APK for the online server
-        if: steps.cfg.outputs.ready == 'true'
         working-directory: android
         run: |
-          ./gradlew --no-daemon :app:assembleDebug \
-            "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY"
+          # Without the secrets the APK still builds; then enter the server in the app's Settings.
+          if [ -n "$HONEY_SERVER_URL" ] && [ -n "$HONEY_APP_KEY" ]; then
+            ./gradlew --no-daemon :app:assembleDebug \
+              "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY"
+          else
+            ./gradlew --no-daemon :app:assembleDebug
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/HoneyTranslate-test.apk"
       - name: Replace the draft release
-        if: steps.cfg.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,7 +78,7 @@ jobs:
           gh release create phone-test "$RUNNER_TEMP/HoneyTranslate-test.apk" \
             --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Phone test build ($(date -u +%Y-%m-%d\ %H:%M) UTC)" \
-            --notes "Test build from ${GITHUB_SHA::7}. Private draft: do not publish, the APK contains the app key."
+            --notes "Test build from ${GITHUB_SHA::7}, server baked in: ${{ steps.cfg.outputs.ready }}. Private draft: do not publish."
 
   live-eval:
     # This branch is the test-server pointer, so every push here also checks the live server.
