@@ -67,7 +67,8 @@ class HoneyApi(
 
     /** Makes a short instrumental from the summary's numbers and the reader's choices. */
     suspend fun makeSong(request: SongRequest): SongResponse =
-        authed("/v1/song", json.encodeToString(SongRequest.serializer(), request)) { body ->
+        // A song with words takes a while (lyrics, then singing): wait up to 5 minutes.
+        authed("/v1/song", json.encodeToString(SongRequest.serializer(), request), readTimeoutMs = 300_000) { body ->
             json.decodeFromString(SongResponse.serializer(), body)
         }
 
@@ -93,20 +94,26 @@ class HoneyApi(
     suspend fun register(): String =
         post("/v1/register", "{}", bearer = null) { json.decodeFromString(RegisterResponse.serializer(), it).token }
 
-    private suspend fun <T> authed(path: String, payload: String, parse: (String) -> T): T {
-        val store = tokenStore ?: return post(path, payload, bearer = null, parse = parse)
+    private suspend fun <T> authed(path: String, payload: String, readTimeoutMs: Int = timeoutMs, parse: (String) -> T): T {
+        val store = tokenStore ?: return post(path, payload, bearer = null, readTimeoutMs = readTimeoutMs, parse = parse)
         val token = store.load() ?: register().also(store::save)
         return try {
-            post(path, payload, token, parse)
+            post(path, payload, token, readTimeoutMs, parse)
         } catch (e: HoneyApiException) {
             if (!e.tokenRejected) throw e
             store.save(null)
             val fresh = register().also(store::save)
-            post(path, payload, fresh, parse)
+            post(path, payload, fresh, readTimeoutMs, parse)
         }
     }
 
-    private suspend fun <T> post(path: String, payload: String, bearer: String?, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> post(
+        path: String,
+        payload: String,
+        bearer: String?,
+        readTimeoutMs: Int = timeoutMs,
+        parse: (String) -> T,
+    ): T = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             // Inside the try: a malformed server address must become a friendly error,
@@ -115,7 +122,7 @@ class HoneyApi(
             val c = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 30_000
-                readTimeout = timeoutMs
+                readTimeout = readTimeoutMs
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")

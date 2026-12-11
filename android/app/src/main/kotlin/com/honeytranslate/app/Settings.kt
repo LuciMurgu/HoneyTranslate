@@ -52,6 +52,15 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean(KEY_PULSE, v).apply()
 
     /**
+     * Songs with words: null = not asked yet, true = the reader said OK to the pop-up
+     * (the summary goes to the AI for lyrics, the lyrics to the music service),
+     * false = "No words", so songs stay instrumental.
+     */
+    var songWords: Boolean?
+        get() = if (prefs.contains(KEY_SONG_WORDS)) prefs.getBoolean(KEY_SONG_WORDS, false) else null
+        set(v) = prefs.edit().apply { if (v == null) remove(KEY_SONG_WORDS) else putBoolean(KEY_SONG_WORDS, v) }.apply()
+
+    /**
      * The anonymous install token from the server, remembered per server address so
      * switching servers gets a fresh one. Never leaves the device except to that server.
      */
@@ -77,6 +86,7 @@ class Settings(context: Context) {
         private const val KEY_IMPROVE = "improve_invite_done"
         private const val KEY_AUTO = "auto_enabled"
         private const val KEY_PULSE = "pulse_enabled"
+        private const val KEY_SONG_WORDS = "song_words"
         private const val KEY_AUTO_PACKAGES = "auto_packages"
         // The Android emulator reaches the computer's localhost at 10.0.2.2.
         // Release builds bake in the deployed server (honey.serverUrl in gradle.properties).

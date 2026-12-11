@@ -91,7 +91,13 @@ data class SongMakerState(
     val making: String? = null,
     val error: String? = null,
     val errorFor: String? = null,
+    /** Songs with words: null = not asked, true = OK, false = no words. */
+    val wordsConsent: Boolean? = null,
+    /** A song waiting for the one-time "sing it with words?" pop-up. */
+    val askWords: PendingSong? = null,
 )
+
+data class PendingSong(val entryId: String, val vibe: String?, val style: String)
 
 data class PulseState(
     val enabled: Boolean = false,
@@ -119,6 +125,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             autoEnabled = settings.autoEnabled,
             autoPackages = settings.autoPackages,
             pulse = PulseState(enabled = settings.pulseEnabled, availability = HealthPulse.availability(app)),
+            songMaker = SongMakerState(wordsConsent = settings.songWords),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -348,15 +355,49 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Tap-to-create only: each track costs money, so nothing is ever made automatically. */
-    fun makeSong(entry: HistoryEntry, vibe: String?, style: String) {
+    /**
+     * Tap-to-create only: each track costs money, so nothing is ever made automatically.
+     * [words]: an explicit pick from the Change sheet; null = the usual (words when the
+     * server can sing and the reader said OK). The first song with words asks first.
+     */
+    fun makeSong(entry: HistoryEntry, vibe: String?, style: String, words: Boolean? = null) {
         val s = _state.value
         if (s.songMaker.making != null || !SongMaking.allowed(entry.result)) return
+        val options = s.songMaker.options
+        if (SongMaking.needsWordsConsent(options, settings.songWords, words)) {
+            _state.update { it.copy(songMaker = it.songMaker.copy(askWords = PendingSong(entry.id, vibe, style))) }
+            return
+        }
+        start(entry, vibe, style, SongMaking.wantsWords(options, settings.songWords, words))
+    }
+
+    /** The answer to "Sing it with words?": OK makes it with words, No words makes an instrumental. */
+    fun answerWords(ok: Boolean) {
+        val pending = _state.value.songMaker.askWords ?: return
+        settings.songWords = ok
+        _state.update { it.copy(songMaker = it.songMaker.copy(askWords = null, wordsConsent = ok)) }
+        val entry = history.get(pending.entryId) ?: return
+        val options = _state.value.songMaker.options
+        if (!ok && options?.instrumentalAvailable == false) return
+        start(entry, pending.vibe, pending.style, ok)
+    }
+
+    fun dismissWords() = _state.update { it.copy(songMaker = it.songMaker.copy(askWords = null)) }
+
+    /** Settings: turn songs with words on or off again. */
+    fun setSongWords(on: Boolean) {
+        settings.songWords = on
+        _state.update { it.copy(songMaker = it.songMaker.copy(wordsConsent = on)) }
+    }
+
+    private fun start(entry: HistoryEntry, vibe: String?, style: String, words: Boolean) {
         tasteStore.setSongStyle(style)
+        val names = listOfNotNull(entry.senderName, _state.value.myName)
         _state.update { it.copy(songMaker = it.songMaker.copy(making = entry.id, error = null, errorFor = null)) }
         viewModelScope.launch {
             val error = try {
-                val song = settings.api().makeSong(SongMaking.request(entry.result, tasteStore.profile.value, vibe, style))
+                val request = SongMaking.request(entry.result, tasteStore.profile.value, vibe, style, words, names)
+                val song = settings.api().makeSong(request)
                 history.saveSong(entry.id, song)
                 null
             } catch (e: HoneyApiException) {

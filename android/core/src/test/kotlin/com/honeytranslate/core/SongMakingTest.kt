@@ -57,4 +57,37 @@ class SongMakingTest {
         assertTrue(SongMaking.allowed(result()))
         assertFalse(SongMaking.allowed(result(safety = true)))
     }
+
+    private val both = SongOptions(available = true, instrumentalAvailable = true, lyricsAvailable = true)
+    private val instrumentalOnly = SongOptions(available = true, instrumentalAvailable = true, lyricsAvailable = false)
+    private val wordsOnly = SongOptions(available = true, instrumentalAvailable = false, lyricsAvailable = true)
+
+    @Test fun `words are the default once the reader said OK`() {
+        assertTrue(SongMaking.needsWordsConsent(both, null))
+        assertTrue(SongMaking.wantsWords(both, true))
+        assertFalse(SongMaking.needsWordsConsent(both, true))
+        assertFalse(SongMaking.wantsWords(both, false))
+        assertFalse(SongMaking.needsWordsConsent(both, false))
+        // An explicit pick in Change wins, and asks first if needed.
+        assertTrue(SongMaking.needsWordsConsent(both, false, choice = true))
+        assertFalse(SongMaking.wantsWords(both, true, choice = false))
+    }
+
+    @Test fun `no singer means instrumental, no singer-only server means words`() {
+        assertFalse(SongMaking.wantsWords(instrumentalOnly, true))
+        assertFalse(SongMaking.needsWordsConsent(instrumentalOnly, null))
+        assertTrue(SongMaking.wantsWords(wordsOnly, false))
+    }
+
+    @Test fun `story goes only with words, without the reader's own placeholder name`() {
+        val plain = SongMaking.request(result(), TasteProfile(), null, "piano")
+        assertNull(plain.story)
+        val sung = SongMaking.request(
+            result().copy(songPhrases = listOf("I'm just tired")), TasteProfile(), null, "piano",
+            words = true, names = listOf("Ana", "Me", " "),
+        )
+        assertTrue(sung.words)
+        assertEquals(listOf("Ana"), sung.story!!.names)
+        assertEquals(listOf("I'm just tired"), sung.story!!.phrases)
+    }
 }

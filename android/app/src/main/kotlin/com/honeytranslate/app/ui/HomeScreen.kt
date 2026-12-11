@@ -165,7 +165,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             LaunchedEffect(entry.id) { viewModel.makeSongNow(entry) }
             MadeSongRow(entry, state, viewModel)
             Text(
-                "An instrumental the AI makes from the message's wave. It never hears the message itself.",
+                "A song the AI makes from this summary. It's an interpretation, not advice.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
