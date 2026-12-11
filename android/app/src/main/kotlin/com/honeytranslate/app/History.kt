@@ -26,8 +26,8 @@ class History private constructor(context: Context) {
     private val _entries = MutableStateFlow(store.all())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
 
-    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean): HistoryEntry =
-        store.add(result, senderName, messageCount, automatic).also { refresh() }
+    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean, createdAt: Long? = null): HistoryEntry =
+        store.add(result, senderName, messageCount, automatic, createdAt).also { refresh() }
 
     fun get(id: String): HistoryEntry? = store.get(id)
 

@@ -51,6 +51,12 @@ class HoneyApi(
         }
 
     /** Sends a user's report about a summary (the summary only, never the messages). */
+    /** Screenshots are read and summarized in one call; it takes longer than text. */
+    suspend fun summarizeScreenshots(request: ScreenshotRequest): ScreenshotSummary =
+        authed("/v1/summarize/screenshots", json.encodeToString(ScreenshotRequest.serializer(), request), readTimeoutMs = 180_000) { body ->
+            json.decodeFromString(ScreenshotSummary.serializer(), body)
+        }
+
     suspend fun report(report: SummaryReport) {
         authed("/v1/report", json.encodeToString(SummaryReport.serializer(), report)) { }
     }

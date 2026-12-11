@@ -26,7 +26,8 @@ from honey_core.auth import InstallTokens, InvalidToken
 from honey_core.music import MusicBrainzCatalog
 from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
-from honey_core.schema import AfterGoal, Era, ReaderState, Vibe
+from honey_core.schema import MAX_TOTAL_CHARS, AfterGoal, Era, ReaderState, Taste, Vibe
+from honey_core.screenshots import MAX_IMAGES, ScreenshotError, ScreenshotImage, transcribe
 from honey_core.lyrics import LyricsError, LyricsWriter
 from honey_core.song_maker import (
     SONG_LABEL,
@@ -207,6 +208,63 @@ def summarize(
         _refund_summary(install_id)
         if isinstance(exc, SummarizerError):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, anthropic.RateLimitError):
+            raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
+        if isinstance(exc, anthropic.APIStatusError):
+            raise HTTPException(status_code=502, detail="AI service error") from exc
+        if isinstance(exc, anthropic.APIConnectionError):
+            raise HTTPException(status_code=503, detail="AI service unreachable") from exc
+        raise
+
+
+class ScreenshotRequest(BaseModel):
+    """Screenshots of one chat, from any messenger. Used in memory for this request only."""
+
+    images: list[ScreenshotImage] = Field(min_length=1, max_length=MAX_IMAGES)
+    output_language: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+    include_music: bool = True
+    taste: Taste | None = None
+    song_words: bool = False
+
+
+class ScreenshotSummary(BaseModel):
+    """The summary, and who and how many messages it was read from. Never the text."""
+
+    sender_name: str | None
+    message_count: int
+    result: SummaryResult
+
+
+@app.post("/v1/summarize/screenshots", response_model=ScreenshotSummary)
+def summarize_screenshots(
+    request: ScreenshotRequest,
+    install_id: str = Depends(limit_summaries),
+    summarizer: Summarizer | None = Depends(get_summarizer),
+) -> ScreenshotSummary:
+    if summarizer is None:
+        _refund_summary(install_id)
+        raise HTTPException(status_code=503, detail="Server is not configured (ANTHROPIC_API_KEY)")
+    try:
+        name, messages = transcribe(summarizer.client, summarizer.model, request.images)
+        # Keep the newest messages within the usual size cap.
+        while len(messages) > 1 and sum(len(m.text) for m in messages) > MAX_TOTAL_CHARS:
+            messages = messages[1:]
+        summary_request = SummaryRequest(
+            messages=messages,
+            sender_name=name,
+            output_language=request.output_language,
+            include_music=request.include_music,
+            taste=request.taste,
+            song_words=request.song_words,
+        )
+        result = summarizer.summarize(summary_request)
+        return ScreenshotSummary(sender_name=name, message_count=len(messages), result=result)
+    except Exception as exc:
+        _refund_summary(install_id)
+        if isinstance(exc, (ScreenshotError, SummarizerError)):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, ValueError):  # e.g. what was read didn't make a valid conversation
+            raise HTTPException(status_code=422, detail="These screenshots couldn't be read as a chat.") from exc
         if isinstance(exc, anthropic.RateLimitError):
             raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
         if isinstance(exc, anthropic.APIStatusError):

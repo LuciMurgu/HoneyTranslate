@@ -90,7 +90,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
 }
 
 @Composable
-private fun Reading() {
+internal fun Reading(title: String = "Reading the messages…") {
     Column(
         Modifier.fillMaxWidth().padding(top = 80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +103,7 @@ private fun Reading() {
             settle = false,
             description = "Reading the messages",
         )
-        Text("Reading the messages…", style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(
             "Take a breath. This usually takes a few seconds.",
             style = MaterialTheme.typography.bodyMedium,
