@@ -2,6 +2,8 @@ import httpx
 
 from honey_core import Message, Summarizer, SummaryRequest
 from honey_core.music import (
+    Candidate,
+    MatchContext,
     MusicBrainzCatalog,
     artists_match,
     normalize,
@@ -101,6 +103,7 @@ def test_musicbrainz_picks_original_recording_and_caches():
     catalog = MusicBrainzCatalog(client=http, min_interval=0)
     match = catalog.find("Someone Like You", "Adele")
     assert match.source_url.endswith("/recording/orig") and match.year == "2011"
+    assert match.recording_id == "orig"
     assert catalog.find("someone like you", "ADELE") == match
     assert len(calls) == 1
 
@@ -113,3 +116,50 @@ def test_musicbrainz_rejects_wrong_artist():
 
     http = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler))
     assert MusicBrainzCatalog(client=http, min_interval=0).find("Yesterday", "The Beatles") is None
+
+
+class CalmestLast:
+    """A stand-in ranker: reverses Claude's order and records what it saw."""
+
+    def __init__(self):
+        self.seen = []
+
+    def rank(self, slot, candidates, context):
+        self.seen.append((slot, [c.match.title for c in candidates], context))
+        return list(reversed(candidates))
+
+
+def test_ranker_sees_all_verified_candidates_and_decides_order():
+    ideas = MusicIdeas(
+        message_song=[
+            SongIdea(title="Someone Like You", artist="Adele", why="Longing."),
+            SongIdea(title="Fake", artist="Nobody", why="x"),
+            SongIdea(title="Holocene", artist="Bon Iver", why="Wide."),
+        ],
+        after_song=[],
+    )
+    ranker = CalmestLast()
+    ctx = MatchContext(intensity=7, primary_emotion="hurt", secondary_emotions=(), language="en")
+    picks = pick_songs(FakeCatalog(), ideas, ranker=ranker, context=ctx)
+    assert picks.message_song.title == "Holocene"
+    assert ranker.seen[0][1] == ["Someone Like You", "Holocene"]
+    assert ranker.seen[0][2].intensity == 7
+
+
+def test_broken_ranker_falls_back_to_model_order():
+    class Broken:
+        def rank(self, slot, candidates, context):
+            raise RuntimeError("model not loaded")
+
+    ctx = MatchContext(intensity=3, primary_emotion="calm", secondary_emotions=(), language="en")
+    picks = pick_songs(FakeCatalog(), make_output().music_ideas, ranker=Broken(), context=ctx)
+    assert picks.message_song.title == "Someone Like You"
+
+
+def test_summarizer_passes_context_to_ranker():
+    ranker = CalmestLast()
+    Summarizer(client=FakeClient(), music_catalog=FakeCatalog(), song_ranker=ranker).summarize(REQ)
+    slots = {slot for slot, _, _ in ranker.seen}
+    assert slots == {"message_song", "after_song"}
+    assert all(isinstance(ctx, MatchContext) and ctx.primary_emotion == "hurt" for _, _, ctx in ranker.seen)
+    assert Candidate  # exported for ranker authors

@@ -89,6 +89,7 @@ class SongPick(BaseModel):
     spotify_url: str = Field(description="Spotify search link for this exact song")
     youtube_music_url: str = Field(description="YouTube Music search link for this exact song")
     source_url: str = Field(description="Catalog page that verified the song")
+    recording_id: str | None = Field(default=None, description="MusicBrainz recording id")
 
 
 class MusicPicks(BaseModel):

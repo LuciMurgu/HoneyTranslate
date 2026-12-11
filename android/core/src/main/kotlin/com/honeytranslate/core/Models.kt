@@ -36,6 +36,7 @@ data class SongPick(
     @SerialName("spotify_url") val spotifyUrl: String,
     @SerialName("youtube_music_url") val youtubeMusicUrl: String,
     @SerialName("source_url") val sourceUrl: String = "",
+    @SerialName("recording_id") val recordingId: String? = null,
 )
 
 @Serializable
