@@ -65,6 +65,7 @@ Users can request deletion: **Yes** (email in the privacy policy; on-device data
 | Data type (Play's names) | Collected | Shared | Ephemeral | Required or optional | Purposes |
 |---|---|---|---|---|---|
 | Messages > Other in-app messages | Yes | No* | **Yes** | Required | App functionality |
+| Photos and videos > Photos (chat screenshots the user shares) | Yes | No* | **Yes** | Optional | App functionality |
 | Personal info > Name (the sender's display name in the messages) | Yes | No* | **Yes** | Required | App functionality |
 | App activity > Other user-generated content (summary reports; music taste sent with requests) | Yes | No | No** | Optional | App functionality, Personalization |
 | App activity > Other actions (up to 10 artist names learned from YouTube likes or music apps, sent with requests) | Yes | No | **Yes** | Optional | Personalization |

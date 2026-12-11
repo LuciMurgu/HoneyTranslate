@@ -77,7 +77,8 @@ Answers that match the app (details in `play-store-checklist.md`):
 - **Advertising ID**: No.
 - **Data safety**: answer from the table in `play-store-checklist.md`, section 3. Short form:
   data encrypted in transit Yes; deletion possible Yes; collected: Messages (ephemeral,
-  required, App functionality), Name of the sender (ephemeral), Other user-generated content
+  required, App functionality), Name of the sender (ephemeral), Photos (shared chat
+  screenshots: ephemeral, optional, App functionality), Other user-generated content
   (optional, App functionality and Personalization), Device or other IDs (install token,
   Fraud prevention and security). Nothing is shared or sold.
 

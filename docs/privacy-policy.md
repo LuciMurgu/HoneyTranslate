@@ -9,6 +9,9 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 
 - Messages you share with the app are sent to our server and to Anthropic's Claude AI to be
   summarized. **We don't store your messages.**
+- You can also share an exported WhatsApp chat (read on your phone) or **screenshots** of a
+  chat. Screenshots are sent to our server and to Anthropic's Claude AI once, to read the
+  messages in them and summarize them. **We don't store the screenshots.**
 - Summaries stay **on your phone** for 7 days, then they're deleted. You can delete them sooner.
 - Your music taste (for song picks) stays **on your phone**. A small part of it travels with
   each summary request so the songs fit you, and our server doesn't keep it.
@@ -35,6 +38,8 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 | Data | When | Why | Kept |
 |---|---|---|---|
 | Message text and the sender's display name | When you share or paste messages, or when automatic summaries are on and a long message burst arrives in a chat app you picked | To create the summary | Not stored. It's processed in memory and discarded once the summary is returned. |
+| Screenshots of a chat you share to the app | Only when you share them | To read the messages in them and create the summary | Not stored. Sent once to our server and Anthropic, processed in memory and discarded. |
+| An exported WhatsApp chat (.txt or .zip) you share to the app | Only when you share it | To pick out the recent long messages to summarize | Read on your phone. Only the selected message text is sent, as above. |
 | AI summaries | After each summary | So you can reread recent summaries | On your phone only, deleted after 7 days or when you delete them in Settings. |
 | Your music taste: the answers you give (what music should do after a hard message, a music era, up to 5 artists) and what the app learns from your thumbs up/down and from which songs you open | Answers: only if you fill them in (you can skip). Learning: when you rate or open a song | To pick songs that fit you | On your phone only, until you tap "Forget my taste" in Settings or uninstall. With each summary request the app sends a short version: the answers, up to 5 liked and 10 avoided artist names, and a few numbers per music mood. The server uses it in memory to choose songs and doesn't store or log it. Turn "Songs that fit you" off in Settings and nothing about your taste is sent. |
 | Artists from your YouTube likes and playlists | Only if you tap **Connect YouTube** in Settings (Learn from your listening), agree, and allow read-only access on Google's screen. Read again only when you tap Refresh. | To pick songs that fit you | The app reads your liked videos (up to 200) and the first 50 videos of up to 10 of your own playlists, directly from YouTube to your phone, keeps only music videos, and saves **only the artists' names** with a count, on your phone. Video titles, watch history, comments, subscriptions and account details are not read or not kept. Up to 10 of the most frequent artist names (together with "What you play" below) go with summary requests, to our server and to Anthropic, which use them in memory and don't store them. Our server never receives your Google account or access token. **Disconnect** deletes the names and revokes the app's access at Google; "Forget my taste" deletes the names. |
