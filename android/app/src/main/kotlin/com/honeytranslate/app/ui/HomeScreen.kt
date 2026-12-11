@@ -138,7 +138,9 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                // Opaque: the list scrolls under the bar, and an open message's text
+                // must never show through behind the title or the status bar.
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Deep.Night, scrolledContainerColor = Deep.Night),
             )
         },
     ) { padding ->

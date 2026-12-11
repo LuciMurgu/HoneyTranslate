@@ -576,9 +576,16 @@ def main() -> int:
             return
         ensure_home()
         nodes = dump()
-        row = find(nodes, "Sample conversation", exact=True)
-        if row and not find(nodes, "Report", exact=True):
-            tap_node(row)
+        # Open the sample (this also closes Alex's message, which already has a made song).
+        row = None
+        for _ in range(4):
+            row = find(dump(), "Sample conversation", exact=True)
+            if row:
+                break
+            swipe_up()
+        assert row, "sample conversation row not found"
+        tap_node(row)
+        time.sleep(1.5)
         # Voice is a chip right under Make a song: switch this one to words.
         w = None
         for _ in range(4):
