@@ -705,7 +705,7 @@ def main() -> int:
         for _ in range(4):
             swipe_down()
         tap("Make it yours", exact=True, scroll=3)
-        assert wait_for("Want it to fit you better?", "Show me", "Artists you love", timeout=5), "Make it yours didn't open"
+        assert wait_for("Ask how a message landed", "Artists you love", timeout=5), "Make it yours didn't open"
         rec["shots"].append(shot("make-it-yours"))
         back()
 
