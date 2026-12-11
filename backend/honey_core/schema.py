@@ -59,6 +59,11 @@ class Taste(BaseModel):
     avoid_artists: list[str] = Field(
         default_factory=list, max_length=50, description="Artists they keep turning down (first 10 used)"
     )
+    listens_to: list[str] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Artists they often listen to, from optional YouTube likes or music apps (first 10 used)",
+    )
     after_goal: AfterGoal | None = Field(
         default=None, description="What music should do after a hard message: calm, lift or feel"
     )
@@ -76,7 +81,7 @@ class Taste(BaseModel):
         description="How the listener usually feels after reading low / mid / high intensity messages",
     )
 
-    @field_validator("artists", "avoid_artists")
+    @field_validator("artists", "avoid_artists", "listens_to")
     @classmethod
     def _clean_artists(cls, names: list[str], info) -> list[str]:
         keep = 5 if info.field_name == "artists" else 10
@@ -100,7 +105,7 @@ class Taste(BaseModel):
     @property
     def is_empty(self) -> bool:
         return not (
-            self.era or self.artists or self.avoid_artists or self.after_goal
+            self.era or self.artists or self.avoid_artists or self.listens_to or self.after_goal
             or self.message_vibes or self.after_vibes or self.mirror_floor is not None
             or self.reader_states
         )

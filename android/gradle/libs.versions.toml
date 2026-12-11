@@ -10,6 +10,8 @@ serialization = "1.13.0"
 junit = "4.13.2"
 # Optional pulse from a watch (latest stable; 1.1.0+ needs compileSdk 36+).
 healthConnect = "1.1.0"
+# Optional "Connect YouTube" (AuthorizationClient; the old Sign-In API is gone in 22).
+playServicesAuth = "22.0.0"
 # Frozen at 1.7.8 upstream; the core icon set only.
 materialIcons = "1.7.8"
 
@@ -28,6 +30,7 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 health-connect = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

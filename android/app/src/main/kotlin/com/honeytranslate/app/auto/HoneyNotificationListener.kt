@@ -1,6 +1,7 @@
 package com.honeytranslate.app.auto
 
 import android.app.Notification
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -8,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import com.honeytranslate.app.History
 import com.honeytranslate.app.Settings
 import com.honeytranslate.app.TasteStore
+import com.honeytranslate.app.listen.NowPlayingWatcher
 import com.honeytranslate.core.BurstCollector
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
@@ -18,7 +20,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Reads incoming chat notifications from the apps the user picked, after the user
@@ -27,6 +32,9 @@ import kotlinx.coroutines.launch
  * as a notification.
  *
  * Message text is held in memory only, and dropped once summarized or skipped.
+ *
+ * Separately, and only if the user turns on "Learn from what I play", it watches which
+ * song a music app is playing ([NowPlayingWatcher]). The two features are independent.
  */
 class HoneyNotificationListener : NotificationListenerService() {
 
@@ -34,6 +42,8 @@ class HoneyNotificationListener : NotificationListenerService() {
     private val collector = BurstCollector()
     private val pending = HashMap<String, Job>()
     private lateinit var settings: Settings
+    private var nowPlaying: NowPlayingWatcher? = null
+    private var nowPlayingJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -121,12 +131,39 @@ class HoneyNotificationListener : NotificationListenerService() {
         )
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        nowPlayingJob?.cancel()
+        nowPlayingJob = scope.launch {
+            TasteStore.get(this@HoneyNotificationListener).profile
+                .map { it.enabled && it.listening.nowPlaying }
+                .distinctUntilChanged()
+                .collect { on -> withContext(Dispatchers.Main) { setNowPlaying(on) } }
+        }
+    }
+
+    private fun setNowPlaying(on: Boolean) {
+        if (on) {
+            val w = nowPlaying ?: NowPlayingWatcher(this, ComponentName(this, HoneyNotificationListener::class.java))
+            nowPlaying = w
+            w.start()
+        } else {
+            nowPlaying?.stop()
+            nowPlaying = null
+        }
+    }
+
     override fun onListenerDisconnected() {
+        nowPlayingJob?.cancel()
+        nowPlaying?.stop()
+        nowPlaying = null
         dropEverything()
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
+        nowPlaying?.stop()
+        nowPlaying = null
         scope.cancel()
         collector.clearAll()
         super.onDestroy()

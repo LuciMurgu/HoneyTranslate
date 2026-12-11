@@ -133,3 +133,21 @@ def test_check_in_states_pull_the_afterwards_song_toward_the_listener():
     # Without check-in data Claude's order stands.
     ranked = TasteRanker().rank("after_song", [sleepy, near], ctx(Taste(era="2000s")))
     assert ranked[0].idea.title == "Sleepy"
+
+
+def test_artists_they_listen_to_count_less_than_loved_ones():
+    a = cand("Song A", "Artist A", year="2015")
+    b = cand("Song B", "Artist B", year="2016")
+    c = cand("Song C", "Artist C", year="2016")
+    assert TasteRanker().rank("message_song", [a, b], ctx(Taste(listens_to=["Artist B"])))[0] is b
+    both = Taste(artists=["Artist C"], listens_to=["Artist B"])
+    assert TasteRanker().rank("message_song", [a, b, c], ctx(both))[0] is c
+    t = Taste(listens_to=[f"Band {i}" for i in range(14)] + ["<script>"])
+    assert len(t.listens_to) == 10 and not t.is_empty
+
+
+def test_listened_artists_reach_claude_as_data():
+    from honey_core.prompt import render_taste
+
+    block = render_taste(Taste(listens_to=["Massive Attack", "Sade"]), -0.6)
+    assert "Artists they often listen to: Massive Attack; Sade" in block

@@ -23,6 +23,8 @@ data class TasteHints(
     @SerialName("mirror_floor") val mirrorFloor: Float? = null,
     /** From the optional check-in: how the listener usually feels per intensity band. Never pulse. */
     @SerialName("reader_states") val readerStates: Map<String, ReaderState> = emptyMap(),
+    /** Artists they often listen to (optional YouTube likes / music apps). A weaker signal than [artists]. */
+    @SerialName("listens_to") val listensTo: List<String> = emptyList(),
 )
 
 /** A Beta(alpha, beta) belief that the listener likes songs of one vibe. Starts at Beta(1, 1). */
@@ -59,6 +61,8 @@ data class TasteProfile(
     val askCheckIn: Boolean = true,
     /** Check-in answers per intensity band ("low", "mid", "high"). */
     val reactions: Map<String, ReactionStats> = emptyMap(),
+    /** Optional: artists learned from YouTube likes and from music apps. See [Listening]. */
+    val listening: ListeningSources = ListeningSources(),
 ) {
     val hasAnswers: Boolean get() = era != null || artists.isNotEmpty() || afterGoal != null
 
@@ -185,7 +189,7 @@ object TasteLearner {
      * Vibe weights are Thompson samples (2 x a draw from each Beta belief), so the
      * picker keeps trying vibes the listener hasn't judged much yet.
      */
-    fun hints(p: TasteProfile, random: Random = Random.Default): TasteHints? {
+    fun hints(p: TasteProfile, random: Random = Random.Default, now: Long = System.currentTimeMillis()): TasteHints? {
         if (!p.enabled) return null
         val liked = p.artistScores.filter { it.value >= 2f }.entries.sortedByDescending { it.value }.map { displayName(p, it.key) }
         val artists = (p.artists + liked).distinctBy { normalize(it) }.take(MAX_ARTISTS)
@@ -206,6 +210,7 @@ object TasteLearner {
             afterVibes = weights(AFTER),
             mirrorFloor = p.mirrorFloor,
             readerStates = CheckIns.readerStates(p),
+            listensTo = Listening.top(p, now).filter { n -> artists.none { normalize(it) == normalize(n) } },
         )
         return h.takeUnless { it == TasteHints() }
     }

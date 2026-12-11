@@ -40,7 +40,7 @@ wellness feature that matches best (in the 2026 Console list, the stress managem
 wellbeing option). Don't pick anything medical. Still avoid "therapy", "diagnose" or "mental health"
 in the listing: the app describes pulse, it doesn't interpret or treat anything.
 
-**Health Connect data types** (same App content page, per data type; see section 6).
+**Health Connect data types** (same App content page, per data type; see section 5).
 
 ## 3. Data safety form
 
@@ -52,6 +52,7 @@ Users can request deletion: **Yes** (email in the privacy policy; on-device data
 | Messages > Other in-app messages | Yes | No* | **Yes** | Required | App functionality |
 | Personal info > Name (the sender's display name in the messages) | Yes | No* | **Yes** | Required | App functionality |
 | App activity > Other user-generated content (summary reports; music taste sent with requests) | Yes | No | No** | Optional | App functionality, Personalization |
+| App activity > Other actions (up to 10 artist names learned from YouTube likes or music apps, sent with requests) | Yes | No | **Yes** | Optional | Personalization |
 | Device or other IDs (anonymous install token) | Yes | No | No | Required | Fraud prevention, security and compliance |
 | App activity > App interactions (YouTube embedded player, only after tapping Play) | Yes | No** | No | Optional | App functionality, Analytics, Advertising or marketing |
 | Device or other IDs (YouTube embedded player, only after tapping Play) | Yes | No** | No | Optional | App functionality, Analytics, Advertising or marketing |
@@ -84,6 +85,13 @@ YouTube API Services rules that the app already follows (keep them when changing
 - Quota: each lookup costs 100 of 10,000 free daily units (about 90 lookups/day after the cache).
   For more, apply through YouTube's API Compliance Audit (free) before launch.
 
+**Learn from your listening** (Connect YouTube, What you play). The full artist lists stay on the
+phone, which Play doesn't count as collected. Only up to 10 artist names travel with a summary
+request and are used in memory, so the "Other actions" row is ephemeral. If a reviewer prefers it,
+listing them under "Other user-generated content" with music taste is also accurate. YouTube data
+(liked videos, playlists) goes from YouTube straight to the phone and is not sent to our server
+beyond those names; the access token never leaves the phone.
+
 **Check-in averages** (two numbers per message-intensity band, sent with taste, in memory only) go
 under the same "Other user-generated content" row as music taste. If a reviewer reads them as mood
 data, the cautious alternative is adding "Health and fitness > Health info" as collected,
@@ -103,6 +111,14 @@ Notification listener access isn't on Play's restricted-permission declaration l
 - Use limited to the disclosed purpose: one-to-one chats in apps the user ticked, long bursts only.
 - Reviewers can ask for a **video** of the disclosure and the permission flow. Record one on an
   emulator: Settings > Automatic summaries > grant access > a long message arrives > summary notification.
+
+**"What you play" uses the same access** (`MediaSessionManager.getActiveSessions` only works for an
+app with a granted notification listener). It has its own switch and its own disclosure in Settings >
+Learn from your listening, which says that only the artist of songs in known music apps is used, that
+Android may ask for notification access, and that messages are read only if Automatic summaries is
+also on. Mention both uses in the Play listing's description and in the reviewer notes. Record a
+second short video: Settings > What you play > explanation > Agree > notification access > a song
+plays > the Settings line shows "1 artist so far".
 
 If the review pushes back, ship the share-sheet version first, which needs no sensitive
 permission, and add automatic summaries in an update.
@@ -136,7 +152,22 @@ Requirements checked against Google's docs in December 2026:
 without Pulse: remove the two `android.permission.health.*` lines from `AndroidManifest.xml` (turning Pulse on then
 only reports that access wasn't given) and add them back in an update.
 
-## 6. Store listing
+## 6. Connect YouTube (Google OAuth verification)
+
+`youtube.readonly` is a **sensitive** scope. Until Google verifies the app's OAuth consent screen,
+at most 100 Google accounts in total can connect, and each sees an "unverified app" warning (or,
+while the consent screen is in Testing, only listed test users can connect). Developers have also
+reported in late 2026 that new YouTube grants can be blocked while verification is pending. Setup
+and verification steps are in `youtube-connect.md`. Before verification:
+
+- [ ] Release builds hide the option unless built with `honey.youtubeConnect=true`.
+- [ ] Privacy policy (on a domain you own and verify in Search Console) has the Google API
+      Services User Data Policy / Limited Use statement. It does.
+- [ ] Record the verification video: Settings > Connect YouTube > explanation > Google's consent
+      screen (showing the scope and the OAuth client ID in the URL) > the Settings line with the
+      number of songs and artists found.
+
+## 7. Store listing
 
 - Short description (80 chars), for example: "Calm, AI-made summaries of long, emotional messages. No advice."
 - Full description: say clearly that it's an AI summary, not advice or therapy, and how data is handled.
