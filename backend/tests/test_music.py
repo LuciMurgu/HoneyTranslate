@@ -1,0 +1,165 @@
+import httpx
+
+from honey_core import Message, Summarizer, SummaryRequest
+from honey_core.music import (
+    Candidate,
+    MatchContext,
+    MusicBrainzCatalog,
+    artists_match,
+    normalize,
+    pick_songs,
+    titles_match,
+)
+from honey_core.schema import MusicIdeas, SongIdea
+from tests.fakes import FakeCatalog, FakeClient, make_output
+
+REQ = SummaryRequest(messages=[Message(text="You cancelled AGAIN!! Do I even matter?")])
+
+
+def test_normalize_handles_remasters_accents_and_feat():
+    assert normalize("Don’t Stop Me Now (Remastered 2011)") == "dont stop me now"
+    assert normalize("Beyoncé feat. Jay-Z") == "beyonce"
+    assert titles_match("Someone like you", "Someone Like You - Live") is False
+    assert artists_match("Simon & Garfunkel", "Simon and Garfunkel")
+    assert artists_match("The Beatles", "Beatles")
+    assert not artists_match("Adele", "Coldplay")
+
+
+def test_invented_songs_are_skipped_and_real_ones_kept():
+    catalog = FakeCatalog()
+    result = Summarizer(client=FakeClient(), music_catalog=catalog).summarize(REQ)
+    m = result.music
+    assert m is not None and "not advice" in m.note
+    assert (m.message_song.title, m.message_song.artist) == ("Someone Like You", "Adele")
+    assert m.after_song.title == "Holocene"
+    assert m.message_song.spotify_url == "https://open.spotify.com/search/Someone%20Like%20You%20Adele"
+    assert m.message_song.youtube_music_url.endswith("q=Someone+Like+You+Adele")
+    assert ("Invented Song", "Nobody") in catalog.lookups
+
+
+def test_no_music_without_catalog_or_when_turned_off():
+    assert Summarizer(client=FakeClient()).summarize(REQ).music is None
+    off = REQ.model_copy(update={"include_music": False})
+    catalog = FakeCatalog()
+    assert Summarizer(client=FakeClient(), music_catalog=catalog).summarize(off).music is None
+    assert catalog.lookups == []
+
+
+def test_no_music_next_to_safety_concern():
+    client = FakeClient(output=make_output(mentions_safety_concern=True))
+    catalog = FakeCatalog()
+    assert Summarizer(client=client, music_catalog=catalog).summarize(REQ).music is None
+    assert catalog.lookups == []
+
+
+def test_catalog_failure_never_breaks_the_summary():
+    result = Summarizer(client=FakeClient(), music_catalog=FakeCatalog(fail=True)).summarize(REQ)
+    assert result.summary and result.music is None
+
+
+def test_advice_in_why_is_removed():
+    ideas = MusicIdeas(
+        message_song=[SongIdea(title="Holocene", artist="Bon Iver", why="Quiet and wide. You should play it loud.")],
+        after_song=[],
+    )
+    picks = pick_songs(FakeCatalog(), ideas)
+    assert picks.message_song.why == "Quiet and wide."
+    assert picks.after_song is None
+
+
+def test_same_song_not_picked_twice():
+    same = SongIdea(title="Holocene", artist="Bon Iver", why="Calm.")
+    picks = pick_songs(FakeCatalog(), MusicIdeas(message_song=[same], after_song=[same]))
+    assert picks.message_song and picks.after_song is None
+
+
+def test_romanian_note():
+    result = Summarizer(client=FakeClient(output=make_output(language="ro")), music_catalog=FakeCatalog()).summarize(REQ)
+    assert result.music.note.startswith("Melodii")
+
+
+def _mb_response(request: httpx.Request) -> httpx.Response:
+    assert request.headers["User-Agent"].startswith("HoneyTranslate/")
+    assert 'recording:"Someone Like You" AND artist:"Adele"' in request.url.params["query"]
+    return httpx.Response(200, json={"recordings": [
+        {"id": "live", "score": 100, "title": "Someone Like You", "first-release-date": "2011-11-28",
+         "artist-credit": [{"name": "Adele", "joinphrase": ""}]},
+        {"id": "orig", "score": 100, "title": "Someone Like You", "first-release-date": "2011-01-24",
+         "artist-credit": [{"name": "Adele", "joinphrase": ""}]},
+        {"id": "cover", "score": 95, "title": "Someone Like You",
+         "artist-credit": [{"name": "Some Cover Band", "joinphrase": ""}]},
+    ]})
+
+
+def test_musicbrainz_picks_original_recording_and_caches():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return _mb_response(request)
+
+    http = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler),
+                        headers={"User-Agent": "HoneyTranslate/test"})
+    catalog = MusicBrainzCatalog(client=http, min_interval=0)
+    match = catalog.find("Someone Like You", "Adele")
+    assert match.source_url.endswith("/recording/orig") and match.year == "2011"
+    assert match.recording_id == "orig"
+    assert catalog.find("someone like you", "ADELE") == match
+    assert len(calls) == 1
+
+
+def test_musicbrainz_rejects_wrong_artist():
+    def handler(request):
+        return httpx.Response(200, json={"recordings": [
+            {"id": "x", "score": 90, "title": "Yesterday",
+             "artist-credit": [{"name": "Somebody Else", "joinphrase": ""}]}]})
+
+    http = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler))
+    assert MusicBrainzCatalog(client=http, min_interval=0).find("Yesterday", "The Beatles") is None
+
+
+class CalmestLast:
+    """A stand-in ranker: reverses Claude's order and records what it saw."""
+
+    def __init__(self):
+        self.seen = []
+
+    def rank(self, slot, candidates, context):
+        self.seen.append((slot, [c.match.title for c in candidates], context))
+        return list(reversed(candidates))
+
+
+def test_ranker_sees_all_verified_candidates_and_decides_order():
+    ideas = MusicIdeas(
+        message_song=[
+            SongIdea(title="Someone Like You", artist="Adele", why="Longing."),
+            SongIdea(title="Fake", artist="Nobody", why="x"),
+            SongIdea(title="Holocene", artist="Bon Iver", why="Wide."),
+        ],
+        after_song=[],
+    )
+    ranker = CalmestLast()
+    ctx = MatchContext(intensity=7, primary_emotion="hurt", secondary_emotions=(), language="en")
+    picks = pick_songs(FakeCatalog(), ideas, ranker=ranker, context=ctx)
+    assert picks.message_song.title == "Holocene"
+    assert ranker.seen[0][1] == ["Someone Like You", "Holocene"]
+    assert ranker.seen[0][2].intensity == 7
+
+
+def test_broken_ranker_falls_back_to_model_order():
+    class Broken:
+        def rank(self, slot, candidates, context):
+            raise RuntimeError("model not loaded")
+
+    ctx = MatchContext(intensity=3, primary_emotion="calm", secondary_emotions=(), language="en")
+    picks = pick_songs(FakeCatalog(), make_output().music_ideas, ranker=Broken(), context=ctx)
+    assert picks.message_song.title == "Someone Like You"
+
+
+def test_summarizer_passes_context_to_ranker():
+    ranker = CalmestLast()
+    Summarizer(client=FakeClient(), music_catalog=FakeCatalog(), song_ranker=ranker).summarize(REQ)
+    slots = {slot for slot, _, _ in ranker.seen}
+    assert slots == {"message_song", "after_song"}
+    assert all(isinstance(ctx, MatchContext) and ctx.primary_emotion == "hurt" for _, _, ctx in ranker.seen)
+    assert Candidate  # exported for ranker authors
