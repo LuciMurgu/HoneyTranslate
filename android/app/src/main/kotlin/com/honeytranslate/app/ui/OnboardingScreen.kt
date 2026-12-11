@@ -324,7 +324,7 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
     )
     if (connected) {
         Title("You're all set.", "Long messages will wait for you.")
-        Hint("Each one shows up in your list with its vibe and a short gist. Before reading, you can listen to songs that say it, or make one from it.")
+        Hint("Each one waits in your list with a short gist. Tap it to read it, then pick Calm me, Feel it or Lift me for songs that fit.")
     } else {
         Title("That's it.", "Your list is ready.")
         Hint("Connect WhatsApp anytime from the list. Until then, see how a message looks with an example.")

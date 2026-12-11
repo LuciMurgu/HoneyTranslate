@@ -44,8 +44,14 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 
 **Automatic summaries** are off by default. They only work after you turn them on and grant
 Android's notification access. The app then reads notifications from the chat apps you tick,
-skips group chats, and only sends long message bursts for summarizing. Short messages are
-dropped from memory without being sent.
+but only keeps messages from **the people you choose** (by the name your phone shows for them,
+or their number), unless you switch on "Everyone". Messages from anyone else are ignored the
+moment they arrive: nothing is buffered or sent. Only the display names of the last few such
+senders (never their messages) are kept on your phone, so you can add them with one tap; they are
+deleted when you turn automatic summaries off. Group chats are skipped, and only long message
+bursts from chosen people are sent for summarizing. Short messages are dropped from memory
+without being sent. The app never keeps the text of your messages: "Read the original" opens
+the chat app itself.
 
 **Health Connect data.** The use of information received from Health Connect adheres to the Health
 Connect Permissions policy, including the Limited Use requirements. The app asks only to *read* heart
