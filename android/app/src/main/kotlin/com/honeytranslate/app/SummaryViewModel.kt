@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.honeytranslate.app.auto.FailedBursts
+import com.honeytranslate.app.auto.People
 import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatTextParser
@@ -14,7 +16,16 @@ import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.PlayResponse
+import com.honeytranslate.app.sale.PlaySongPurchases
+import com.honeytranslate.app.sale.SongExport
+import com.honeytranslate.app.sale.TestSongPurchases
+import com.honeytranslate.core.Bought
+import com.honeytranslate.core.BuyResult
 import com.honeytranslate.core.SongMaking
+import com.honeytranslate.core.SongPurchases
+import com.honeytranslate.core.SongSale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.honeytranslate.core.SongOptions
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryReport
@@ -64,19 +75,34 @@ data class UiState(
     val askConsent: Boolean = false,
     val onboardingDone: Boolean = false,
     val improveInviteDone: Boolean = false,
+    /** The message opened in place in the list, if any. */
+    val expanded: String? = null,
+    /** Extras on (see Settings.extras). */
+    val extras: Boolean = false,
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
     val autoEnabled: Boolean = false,
     val autoPackages: Set<String> = emptySet(),
+    /** Whose messages are read (names or numbers), or everyone in one-to-one chats. */
+    val people: Set<String> = emptySet(),
+    val everyone: Boolean = false,
+    val recentSenders: List<String> = emptyList(),
     val notificationAccess: Boolean = false,
     val history: List<HistoryEntry> = emptyList(),
+    /** Automatic summaries that couldn't be made; text in memory only, see [FailedBursts]. */
+    val failed: List<FailedBursts.Failed> = emptyList(),
+    /** Deleted a moment ago and hidden, until the Undo snackbar goes away. */
+    val pendingDelete: String? = null,
+    /** A Retry is running for this failed row. */
+    val retrying: String? = null,
     val report: ReportStatus = ReportStatus.Idle,
     val taste: TasteProfile = TasteProfile(),
     /** Optional pulse from a watch (Health Connect). On only with access granted. */
     val pulse: PulseState = PulseState(),
     /** "Hear this message as music". */
     val songMaker: SongMakerState = SongMakerState(),
+    val sale: SaleState = SaleState(),
     /** "Connect YouTube" progress: reading likes right now, or the last problem. */
     val youtubeBusy: Boolean = false,
     val youtubeError: String? = null,
@@ -93,8 +119,25 @@ data class SongMakerState(
     val errorFor: String? = null,
     /** Songs with words: null = not asked, true = OK, false = no words. */
     val wordsConsent: Boolean? = null,
+    /** "Use words from the message" (personal-use opt-in), and its agreement pop-up. */
+    val messageWords: Boolean = false,
+    val askMessageWords: Boolean = false,
     /** A song waiting for the one-time "sing it with words?" pop-up. */
     val askWords: PendingSong? = null,
+)
+
+/** "Keep this song" downloads. */
+data class SaleState(
+    /** Localized price, or null when downloads can't be sold (hidden then). */
+    val price: String? = null,
+    /** Test builds: no charge. */
+    val test: Boolean = false,
+    /** Entry whose purchase sheet is open. */
+    val confirm: String? = null,
+    /** Entry being bought or saved right now. */
+    val busy: String? = null,
+    val message: String? = null,
+    val messageFor: String? = null,
 )
 
 data class PendingSong(val entryId: String, val vibe: String?, val style: String)
@@ -117,6 +160,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             stack = listOf(if (settings.onboardingDone) Screen.Home else Screen.Onboarding),
             onboardingDone = settings.onboardingDone,
             improveInviteDone = settings.improveInviteDone,
+            extras = settings.extras,
             taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
@@ -124,8 +168,11 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             myName = settings.myName,
             autoEnabled = settings.autoEnabled,
             autoPackages = settings.autoPackages,
+            people = settings.people,
+            everyone = settings.everyone,
+            recentSenders = settings.recentSenders,
             pulse = PulseState(enabled = settings.pulseEnabled, availability = HealthPulse.availability(app)),
-            songMaker = SongMakerState(wordsConsent = settings.songWords),
+            songMaker = SongMakerState(wordsConsent = settings.songWords, messageWords = settings.messageWords),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -134,6 +181,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             history.entries.collect { list -> _state.update { it.copy(history = list) } }
+        }
+        viewModelScope.launch {
+            FailedBursts.items.collect { list -> _state.update { it.copy(failed = list) } }
         }
         viewModelScope.launch {
             tasteStore.profile.collect { p -> _state.update { it.copy(taste = p) } }
@@ -160,7 +210,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume(notificationAccess: Boolean) {
         history.refresh()
-        _state.update { it.copy(notificationAccess = notificationAccess) }
+        if (_state.value.sale.price != null) viewModelScope.launch { finishUnfinished() }
+        _state.update { it.copy(notificationAccess = notificationAccess, recentSenders = settings.recentSenders) }
         refreshPulseAccess()
     }
 
@@ -258,11 +309,11 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val result = settings.api().summarize(
-                    SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints())
+                    SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints(), songWords = settings.messageWords)
                 )
                 val entry = history.add(result, label ?: parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
-                    it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
+                    it.copy(loading = false, input = "", stack = listOf(Screen.Home), expanded = entry.id)
                 }
             } catch (e: HoneyApiException) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Something went wrong.") }
@@ -276,13 +327,77 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun openEntry(id: String) {
         job?.cancel()
         history.refresh()
-        _state.update { it.copy(loading = false, stack = home() + Screen.Result(id), report = ReportStatus.Idle) }
+        _state.update { it.copy(loading = false, stack = home(), expanded = id, report = ReportStatus.Idle) }
     }
 
-    fun deleteEntry(id: String) {
-        history.delete(id)
-        _state.update { it.copy(stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
+    /** Opens a message in place in the list, or closes it if it is already open. */
+    fun toggleExpanded(id: String) =
+        _state.update { it.copy(expanded = if (it.expanded == id) null else id, report = ReportStatus.Idle) }
+
+    /** What the songs do right now: calm, feel or lift. Remembered as the default. */
+    fun setNeed(goal: String) = tasteStore.setNeed(goal)
+
+    fun setExtras(on: Boolean) {
+        settings.extras = on
+        _state.update { it.copy(extras = on) }
     }
+
+    fun addPerson(raw: String) {
+        val name = raw.trim().take(60)
+        if (name.isBlank() || People.matches(name, settings.people)) return
+        settings.people = settings.people + name
+        settings.recentSenders = settings.recentSenders.filterNot { People.matches(it, setOf(name)) }
+        _state.update { it.copy(people = settings.people, recentSenders = settings.recentSenders) }
+    }
+
+    fun removePerson(name: String) {
+        settings.people = settings.people - name
+        _state.update { it.copy(people = settings.people) }
+    }
+
+    fun setEveryone(on: Boolean) {
+        settings.everyone = on
+        _state.update { it.copy(everyone = on) }
+    }
+
+    /** Hides the message at once; it's really deleted when the Undo snackbar goes away. */
+    fun deleteEntry(id: String) {
+        commitDelete()
+        _state.update { it.copy(pendingDelete = id, expanded = it.expanded.takeIf { e -> e != id }, stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
+    }
+
+    fun undoDelete() = _state.update { it.copy(pendingDelete = null) }
+
+    fun commitDelete() {
+        val id = _state.value.pendingDelete ?: return
+        history.delete(id)
+        _state.update { it.copy(pendingDelete = null) }
+    }
+
+    override fun onCleared() {
+        commitDelete()
+        super.onCleared()
+    }
+
+    /** Retry on a row whose automatic summary couldn't be made. */
+    fun retryFailed(id: String) {
+        val f = FailedBursts.get(id) ?: return
+        if (_state.value.retrying != null) return
+        _state.update { it.copy(retrying = id) }
+        viewModelScope.launch {
+            try {
+                val result = settings.api().summarize(SummaryRequest(f.messages, f.senderName, taste = tasteStore.hints()))
+                val added = history.add(result, f.senderName, f.messages.size, automatic = true)
+                history.update(added.id) { it.copy(sourceApp = f.sourceApp, maybeCut = f.maybeCut) }
+                FailedBursts.remove(id)
+                _state.update { it.copy(retrying = null, expanded = added.id) }
+            } catch (e: HoneyApiException) {
+                _state.update { it.copy(retrying = null) }
+            }
+        }
+    }
+
+    fun dismissFailed(id: String) = FailedBursts.remove(id)
 
     fun clearHistory() = history.clear()
 
@@ -384,6 +499,35 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissWords() = _state.update { it.copy(songMaker = it.songMaker.copy(askWords = null)) }
 
+    /** "Use words from the message": turning it on goes through the agreement pop-up. */
+    fun setMessageWords(on: Boolean) {
+        if (on) {
+            _state.update { it.copy(songMaker = it.songMaker.copy(askMessageWords = true)) }
+            return
+        }
+        settings.messageWords = false
+        history.clearSongPhrases()
+        _state.update { it.copy(songMaker = it.songMaker.copy(messageWords = false, askMessageWords = false)) }
+    }
+
+    /** The reader agreed: their choice, personal use, and what is sent where. */
+    fun agreeMessageWords(agree: Boolean) {
+        if (agree) {
+            settings.messageWords = true
+            // Using words means singing them: this agreement covers the words pop-up too.
+            if (settings.songWords != true) settings.songWords = true
+        }
+        _state.update {
+            it.copy(
+                songMaker = it.songMaker.copy(
+                    askMessageWords = false,
+                    messageWords = settings.messageWords,
+                    wordsConsent = settings.songWords,
+                )
+            )
+        }
+    }
+
     /** Settings: turn songs with words on or off again. */
     fun setSongWords(on: Boolean) {
         settings.songWords = on
@@ -396,7 +540,10 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(songMaker = it.songMaker.copy(making = entry.id, error = null, errorFor = null)) }
         viewModelScope.launch {
             val error = try {
-                val request = SongMaking.request(entry.result, tasteStore.profile.value, vibe, style, words, names)
+                val request = SongMaking.request(
+                    entry.result, tasteStore.profile.value, vibe, style, words, names,
+                    messageWords = settings.messageWords,
+                )
                 val song = settings.api().makeSong(request)
                 history.saveSong(entry.id, song)
                 null
@@ -410,6 +557,71 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun songFile(entry: HistoryEntry) = history.songFile(entry)
+
+    // --- "Keep this song" (download for a price) ----------------------------------
+
+    private val purchases: SongPurchases by lazy {
+        if (BuildConfig.PLAY_BILLING) PlaySongPurchases(getApplication()) else TestSongPurchases()
+    }
+    private var priceJob: Job? = null
+
+    /** Asks Play for the local price once; no price = no download button. */
+    fun loadSale() {
+        if (_state.value.sale.price != null || priceJob?.isActive == true) return
+        priceJob = viewModelScope.launch {
+            val price = runCatching { purchases.price() }.getOrNull() ?: return@launch
+            _state.update { it.copy(sale = it.sale.copy(price = price, test = purchases.isTest)) }
+            finishUnfinished()
+        }
+    }
+
+    fun askKeep(entry: HistoryEntry) = _state.update { it.copy(sale = it.sale.copy(confirm = entry.id, message = null, messageFor = null)) }
+
+    fun closeKeep() = _state.update { it.copy(sale = it.sale.copy(confirm = null)) }
+
+    /** Buys one download through Play, then saves the song to the Music folder. */
+    fun buyKeep(activity: Any, entry: HistoryEntry) {
+        if (_state.value.sale.busy != null) return
+        _state.update { it.copy(sale = it.sale.copy(busy = entry.id, confirm = null, message = null, messageFor = null)) }
+        viewModelScope.launch {
+            val message = when (val r = purchases.buy(activity, entry.id)) {
+                is BuyResult.Paid -> deliver(r.bought)
+                BuyResult.Pending -> "Waiting for your payment to clear. The song is saved as soon as it does."
+                BuyResult.Cancelled -> null
+                is BuyResult.Failed -> r.message
+            }
+            _state.update { it.copy(sale = it.sale.copy(busy = null, message = message, messageFor = message?.let { entry.id })) }
+        }
+    }
+
+    /**
+     * Saves the bought song and only then marks the purchase delivered. If saving fails,
+     * the purchase stays open: the app retries next time, and Play refunds purchases
+     * that are never delivered (acknowledged) within 3 days.
+     */
+    private suspend fun deliver(bought: Bought): String? {
+        val entry = history.get(bought.songId)
+        val made = entry?.madeSong
+        val file = entry?.let { history.songFile(it) }
+        if (entry == null || made == null || file == null) {
+            return "This song is no longer on the phone, so it couldn't be saved. You won't be charged."
+        }
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(made.createdAt))
+        val uri = withContext(Dispatchers.IO) {
+            SongExport.save(getApplication(), file, SongSale.fileName(made, date), made.describe + " (AI-generated)")
+        } ?: return "Couldn't save the song. It will try again next time you open the app."
+        history.update(entry.id) { e -> e.copy(madeSong = e.madeSong?.copy(savedUri = uri.toString())) }
+        purchases.finish(bought)
+        return null
+    }
+
+    /** Paid purchases that weren't saved yet (app closed, or a delayed payment cleared). */
+    private suspend fun finishUnfinished() {
+        runCatching { purchases.unfinished() }.getOrDefault(emptyList()).forEach { deliver(it) }
+    }
+
+    fun shareSong(entry: HistoryEntry): android.content.Intent? =
+        entry.madeSong?.savedUri?.let { SongExport.shareIntent(android.net.Uri.parse(it)) }
 
     /** "Hear it as music" from Home: one tap makes the song with the usual vibe and style. */
     fun makeSongNow(entry: HistoryEntry) {

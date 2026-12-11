@@ -40,7 +40,7 @@ import com.honeytranslate.core.Reaction
 @Composable
 fun CheckInCard(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
     // Never on the first summaries: the question appears once the person has settled in.
-    val ask = state.taste.enabled && state.taste.askCheckIn && state.history.size >= 3
+    val ask = state.extras && state.taste.enabled && state.taste.askCheckIn && state.history.size >= 3
     val pulse = state.pulse.enabled
     if (!ask && !pulse) return
 

@@ -34,6 +34,12 @@ class History private constructor(context: Context) {
     fun update(id: String, change: (HistoryEntry) -> HistoryEntry): HistoryEntry? =
         store.update(id, change).also { refresh() }
 
+    /** "Use words from the message" was turned off: forget every kept phrase. */
+    fun clearSongPhrases() {
+        store.clearSongPhrases()
+        refresh()
+    }
+
     fun clearPulse() {
         store.clearPulse()
         refresh()
@@ -56,7 +62,7 @@ class History private constructor(context: Context) {
         songDir.mkdirs()
         val name = "$id.mp3"
         File(songDir, name).writeBytes(Base64.decode(song.audioB64, Base64.DEFAULT))
-        val made = MadeSong(name, song.label, song.describe, song.style, song.vibe, now, lyrics = song.lyrics?.take(2000))
+        val made = MadeSong(name, song.label, song.describe, song.style, song.vibe, now, lyrics = song.lyrics?.take(2000), personalUse = song.personalUse)
         return update(id) { it.copy(madeSong = made) }
     }
 

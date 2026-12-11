@@ -19,6 +19,8 @@ data class SummaryRequest(
     @SerialName("include_music") val includeMusic: Boolean = true,
     /** The listener's music taste from this phone; null sends nothing. */
     val taste: TasteHints? = null,
+    /** "Use words from the message" is on (personal-use opt-in): ask for up to 2 short phrases. */
+    @SerialName("song_words") val songWords: Boolean = false,
 )
 
 @Serializable
@@ -80,12 +82,21 @@ data class MusicPicks(
     val note: String,
     /** "As it is": a few known songs that say what the message says (first = messageSong). */
     @SerialName("message_songs") val messageSongs: List<SongPick> = emptyList(),
-    /** "Gently": the same thing, said more softly. */
+    /** "Lift me": the same feeling, said warmer and gently hopeful. */
     @SerialName("gentle_songs") val gentleSongs: List<SongPick> = emptyList(),
+    /** "Calm me": slow, quiet songs (first = afterSong). */
+    @SerialName("calm_songs") val calmSongs: List<SongPick> = emptyList(),
 ) {
     /** "As it is" songs; older summaries only have the single pick. */
     val asItIs: List<SongPick> get() = messageSongs.ifEmpty { listOfNotNull(messageSong) }
     val hasKnownSongs: Boolean get() = asItIs.isNotEmpty() || gentleSongs.isNotEmpty()
+
+    /** Songs for what the reader needs now: "calm", "feel" (as it is) or "lift". */
+    fun songsFor(need: String): List<SongPick> = when (need) {
+        "feel" -> asItIs
+        "lift" -> gentleSongs
+        else -> calmSongs.ifEmpty { listOfNotNull(afterSong) }
+    }
 }
 
 @Serializable
@@ -103,7 +114,12 @@ data class SummaryResult(
     @SerialName("safety_note") val safetyNote: String? = null,
     val model: String = "",
     val music: MusicPicks? = null,
-    /** Up to 3 short, non-identifying phrases from the sender, for an optional sung song. */
+    /** How the sender writes (rhythm, tone): a description for made songs, never a quote. */
+    @SerialName("sender_voice") val senderVoice: String = "",
+    /**
+     * Only with the reader's "Use words from the message" opt-in: up to 2 short,
+     * de-identified phrases, kept with the summary for its 7 days. Empty otherwise.
+     */
     @SerialName("song_phrases") val songPhrases: List<String> = emptyList(),
 )
 

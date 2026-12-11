@@ -49,7 +49,16 @@ android {
     }
 
     buildTypes {
+        // Song downloads: test builds use a no-charge stand-in so the flow can be tried
+        // without a Play account; release builds charge through Google Play Billing.
+        // -Phoney.playBilling=true makes a debug build use real Play Billing too
+        // (for license testers on an internal-testing install).
+        val playBilling = providers.gradleProperty("honey.playBilling").orElse("false").get().toBoolean()
+        debug {
+            buildConfigField("boolean", "PLAY_BILLING", playBilling.toString())
+        }
         release {
+            buildConfigField("boolean", "PLAY_BILLING", "true")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -80,6 +89,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.health.connect)
     implementation(libs.play.services.auth)
+    implementation(libs.play.billing)
     // TasteStore reads and writes the shared HoneyApi.json directly.
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.androidx.compose.ui.tooling)

@@ -22,6 +22,10 @@ data class HistoryEntry(
     val pulse: PulseSnapshot? = null,
     /** A song made from this summary, if the reader asked for one. Audio stays on the phone. */
     val madeSong: MadeSong? = null,
+    /** The chat app it came from (package name), to open the original conversation there. */
+    val sourceApp: String? = null,
+    /** A message was at Android's notification length limit, so the text may have been cut off. */
+    val maybeCut: Boolean = false,
 )
 
 /**
@@ -64,6 +68,14 @@ class SummaryHistory(
         val new = change(old).copy(id = old.id, createdAt = old.createdAt)
         if (new != old) save(list.map { if (it.id == id) new else it })
         return new
+    }
+
+    /** Removes every kept song phrase (when the reader turns "Use words from the message" off). */
+    @Synchronized
+    fun clearSongPhrases() {
+        if (entries.any { it.result.songPhrases.isNotEmpty() }) {
+            save(entries.map { it.copy(result = it.result.copy(songPhrases = emptyList())) })
+        }
     }
 
     /** Removes every pulse reading (when the user turns pulse off). */

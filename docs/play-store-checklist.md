@@ -108,18 +108,30 @@ AI-generated content: they're labelled in the app ("AI-made instrumental … not
 "Report this summary" flow is on the same screen.
 
 **Songs with words** (same feature; only after the reader taps "Sing it" in a one-time pop-up, and
-switchable off in Settings): the AI summary, its key points and up to three short, de-identified
-phrases from the messages are sent to our server, then to Anthropic to write lyrics; the finished
-lyrics go to Google (Gemini API, Lyria) to be sung. Nothing is stored server-side. Because the
-phrases come from the messages, answer this under the existing **Messages > Other in-app messages**
-row (collected, ephemeral; add "Optional" use under the same row if Play asks per use) and keep the
-"Other user-generated content" row for the summary. Anthropic and Google act as service providers
+switchable off in Settings): written from the AI summary kept on the phone. The summary, its key
+points and a short description of how the sender writes (checked never to copy their words) go to
+our server, then to Anthropic to write lyrics; the finished lyrics go to Google (Gemini API, Lyria)
+to be sung. Nothing is stored server-side. Answer it under "App activity > Other user-generated
+content" (the summary), ephemeral.
+
+**"Use words from the message"** (off by default; opt-in through a just-in-time agreement: the
+reader's choice, personal use only, what is kept and sent): up to two short, de-identified phrases
+from the messages are kept on the phone with the summary (7 days) and sent for lyrics when a song is
+made. Because they come from the messages, answer it under the existing **Messages > Other in-app
+messages** row (collected, ephemeral, optional use). Turning it off deletes the kept phrases. Anthropic and Google act as service providers
 processing on our behalf (Gemini API **paid tier** only: its terms say paid-tier data isn't used to
 improve Google's products; never run this on a free-tier key), so this is still "not shared". The
 consent pop-up names both companies, which also covers Play's prominent-disclosure expectation for
 sending message-derived content to a new party. Songs with words are AI-generated content with a
 label ("The words are an AI retelling … not advice"); Lyria also embeds Google's SynthID watermark.
 Never offered when a safety concern is flagged.
+
+**Song downloads ("Keep this song", $2.99, Play Billing)**: Google Play processes the payment.
+In the test phase nothing about purchases reaches our server, so **Financial info > Purchase
+history** is not collected by the app; once server-side purchase verification is added (see
+docs/song-sales.md), declare it: collected, not shared, required for the purchase, purpose App
+functionality and Fraud prevention. The listing shows "In-app purchases" automatically. The
+downloaded file is AI-generated content and is labelled as such in its name and tags.
 
 **Pulse (Health Connect)** is **not collected**: heart rate and HRV are read and kept on the phone and
 never transmitted. Play's Data safety form only covers data that leaves the device, so don't list

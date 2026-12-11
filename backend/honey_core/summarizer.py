@@ -9,7 +9,7 @@ from typing import Any
 import anthropic
 
 from .guardrails import contains_advice, strip_advice
-from .lyrics import clean_phrases
+from .lyrics import clean_phrases, clean_voice
 from .music import MatchContext, MusicCatalog, SongRanker, pick_songs
 from .taste import TasteRanker, allowed, mirror_floor
 from .prompt import SYSTEM_PROMPT, render_conversation
@@ -71,6 +71,7 @@ class Summarizer:
             request.output_language,
             taste=taste if request.include_music else None,
             mirror_floor=mirror_floor(taste),
+            song_words=request.song_words,
         )
         response = self.client.beta.messages.parse(
             model=self.model,
@@ -103,11 +104,18 @@ class Summarizer:
             raise SummarizerError("The model returned no structured output.")
 
         result = self._finalize(parsed, served_by=response.model)
-        # Phrases for an optional sung song: short, nothing identifying, none at all
-        # when the messages mention danger (no song is offered then anyway).
+        # Songs are written from the summary. The sender's own words are used only when
+        # the reader opted in ("Use words from the message", personal use): then at most
+        # two short phrases, nothing identifying, and none when the messages mention danger.
+        names = [request.sender_name or ""]
         result.song_phrases = (
-            [] if result.mentions_safety_concern else clean_phrases(result.song_phrases, [request.sender_name or ""])
+            clean_phrases(result.song_phrases, names)[:2]
+            if request.song_words and not result.mentions_safety_concern
+            else []
         )
+        # The voice note must describe, never quote: dropped if it copies the messages.
+        their_text = " ".join(m.text for m in request.messages if m.sender == "them")
+        result.sender_voice = clean_voice(result.sender_voice, their_text, names)
         # Music is a bonus: skipped when off, and never shown next to a safety concern.
         if self.music_catalog and request.include_music and not result.mentions_safety_concern:
             lang = result.language.lower()[:2]

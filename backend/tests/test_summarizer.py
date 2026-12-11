@@ -90,3 +90,17 @@ def test_leaves_room_for_thinking():
     client = FakeClient()
     Summarizer(client=client).summarize(_request())
     assert client.calls[0]["max_tokens"] >= 16000
+
+
+def test_song_phrases_only_when_opted_in():
+    from honey_core import Summarizer
+    from honey_core.schema import SummaryRequest
+    from tests.fakes import FakeClient, make_output
+
+    out = make_output(song_phrases=["I'm just tired", "it felt like I was alone", "third one"], sender_voice="short, tired lines")
+    msgs = [{"sender": "them", "text": "I'm just tired of this"}]
+    off = Summarizer(client=FakeClient(output=out)).summarize(SummaryRequest(messages=msgs, include_music=False))
+    assert off.song_phrases == [] and off.sender_voice == "short, tired lines"
+    out2 = make_output(song_phrases=["I'm just tired", "it felt like I was alone", "third one"])
+    on = Summarizer(client=FakeClient(output=out2)).summarize(SummaryRequest(messages=msgs, include_music=False, song_words=True))
+    assert on.song_phrases == ["I'm just tired", "it felt like I was alone"]

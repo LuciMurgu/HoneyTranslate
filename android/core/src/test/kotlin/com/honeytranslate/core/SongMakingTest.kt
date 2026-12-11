@@ -82,12 +82,14 @@ class SongMakingTest {
     @Test fun `story goes only with words, without the reader's own placeholder name`() {
         val plain = SongMaking.request(result(), TasteProfile(), null, "piano")
         assertNull(plain.story)
-        val sung = SongMaking.request(
-            result().copy(songPhrases = listOf("I'm just tired")), TasteProfile(), null, "piano",
-            words = true, names = listOf("Ana", "Me", " "),
-        )
+        val r = result().copy(songPhrases = listOf("I'm just tired"), senderVoice = "short, tired lines")
+        val sung = SongMaking.request(r, TasteProfile(), null, "piano", words = true, names = listOf("Ana", "Me", " "))
         assertTrue(sung.words)
         assertEquals(listOf("Ana"), sung.story!!.names)
-        assertEquals(listOf("I'm just tired"), sung.story!!.phrases)
+        assertEquals("short, tired lines", sung.story!!.voice)
+        // From the summary only, unless the reader opted in to words from the message.
+        assertTrue(sung.story!!.phrases.isEmpty())
+        val withWords = SongMaking.request(r, TasteProfile(), null, "piano", words = true, messageWords = true)
+        assertEquals(listOf("I'm just tired"), withWords.story!!.phrases)
     }
 }
