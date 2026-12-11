@@ -102,7 +102,7 @@ def _artist_hit(names: list[str], credited: str) -> bool:
 def score(candidate: Candidate, slot: Slot, taste: Taste, order: int, intensity: int | None = None) -> float:
     idea, match = candidate.idea, candidate.match
     _, mix = vibe_profile(idea.valence, idea.arousal)
-    weights = taste.message_vibes if slot == "message_song" else taste.after_vibes
+    weights = taste.after_vibes if slot == "after_song" else taste.message_vibes
     s = W_VIBE * sum(weights.get(v, 1.0) * share for v, share in mix.items())
 
     if slot == "after_song" and taste.after_goal:
@@ -136,7 +136,7 @@ def score(candidate: Candidate, slot: Slot, taste: Taste, order: int, intensity:
 def allowed(slot: Slot, idea: SongIdea, taste: Taste | None) -> bool:
     """Checked before the catalog lookup, for every listener (with or without taste):
     too-dark message songs and artists the listener keeps turning down are skipped."""
-    if slot == "message_song" and idea.valence < mirror_floor(taste):
+    if slot != "after_song" and idea.valence < mirror_floor(taste):
         return False
     return not (taste and _artist_hit(taste.avoid_artists, idea.artist))
 

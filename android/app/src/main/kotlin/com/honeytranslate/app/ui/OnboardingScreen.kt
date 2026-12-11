@@ -1,8 +1,6 @@
 package com.honeytranslate.app.ui
 
 import android.Manifest
-import android.content.ClipboardManager
-import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -311,7 +309,6 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
 
 @Composable
 private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewModel) {
-    val context = LocalContext.current
     val connected = state.autoEnabled && state.notificationAccess
     WaveView(
         WaveSpec(amplitude = 0.35f, frequency = 2.4f),
@@ -319,30 +316,17 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
         modifier = Modifier.fillMaxWidth().height(120.dp),
     )
     if (connected) {
-        Title("You're connected.", "Now let's read one.")
-        Hint("The next long message will arrive as a summary. Want to see how it looks right now?")
+        Title("You're all set.", "Long messages will wait for you.")
+        Hint("Each one shows up in your list with its vibe and a short gist. Before reading, you can listen to songs that say it, or make one from it.")
     } else {
-        Title("Let's read", "your first long message.")
-        Hint("Copy a long message in WhatsApp, or share it to Honey Translate. Nothing at hand? Try a sample.")
+        Title("That's it.", "Your list is ready.")
+        Hint("Connect WhatsApp anytime from the list. Until then, see how a message looks with an example.")
     }
-    PrimaryButton("Paste a message") {
-        viewModel.finishOnboarding()
-        viewModel.openPaste(readClipboardText(context))
-    }
+    PrimaryButton("Go to my messages") { viewModel.finishOnboarding() }
     OutlinedButton(
         onClick = viewModel::trySample,
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
-    ) { Text("Try a sample conversation") }
-    TextButton(onClick = viewModel::finishOnboarding, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
-        Text("Later", color = Deep.TextDim)
-    }
-}
-
-private fun readClipboardText(context: Context): String? {
-    val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
-    val clip = cm.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+    ) { Text("See an example") }
 }
 
 @Composable

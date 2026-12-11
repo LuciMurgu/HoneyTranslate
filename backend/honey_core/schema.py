@@ -182,7 +182,11 @@ class SongIdea(BaseModel):
 
 class MusicIdeas(BaseModel):
     message_song: list[SongIdea] = Field(
-        description="2-3 real songs whose theme matches what the sender is trying to say, best first"
+        description="3-4 real songs whose theme matches what the sender is trying to say, best first"
+    )
+    gentle_song: list[SongIdea] = Field(
+        default_factory=list,
+        description="2-3 real songs that say the same thing as the message, but more softly and warmly, best first",
     )
     after_song: list[SongIdea] = Field(
         description="2-3 real calm, contemplative songs for the reader to listen to afterwards, best first"
@@ -244,6 +248,13 @@ class MusicPicks(BaseModel):
     )
     after_song: SongPick | None = Field(
         default=None, description="A contemplative song for after reading"
+    )
+    message_songs: list[SongPick] = Field(
+        default_factory=list,
+        description='"As it is": up to 3 known songs that say what the message says; the first is message_song',
+    )
+    gentle_songs: list[SongPick] = Field(
+        default_factory=list, description='"Gently": up to 2 known songs that say the same thing more softly'
     )
     note: str = Field(description="Fixed label: AI-picked mood music, not advice")
 

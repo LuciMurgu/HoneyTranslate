@@ -67,17 +67,13 @@ import com.honeytranslate.app.ReportStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
-import com.honeytranslate.core.SongPick
-import com.honeytranslate.core.SongSignal
-import com.honeytranslate.core.TasteLearner
 import com.honeytranslate.core.TasteLearner.AFTER
-import com.honeytranslate.core.TasteLearner.MESSAGE
 import com.honeytranslate.core.SummaryResult
 import com.honeytranslate.core.shownDisclaimer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
+fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, focus: String? = null) {
     val entry = state.history.firstOrNull { it.id == entryId }
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -149,7 +145,40 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 return@Column
             }
             val r = entry.result
+            val music: @Composable (autoPlay: Boolean) -> Unit = { autoPlay ->
+                r.music?.let { music ->
+                    if (music.hasKnownSongs || music.afterSong != null) {
+                        CompositionLocalProvider(LocalSongPlayback provides playback) {
+                            if (music.hasKnownSongs) {
+                                SectionLabel("Songs that say it", Modifier.padding(top = 8.dp, bottom = 4.dp))
+                                KnownSongs(entry, state, viewModel, autoPlayFirst = autoPlay)
+                            }
+                            music.afterSong?.let { LearningSongRow("To sit with afterwards", it, AFTER, entry.id, state, viewModel) }
+                        }
+                        if (music.note.isNotBlank()) {
+                            Text(
+                                music.note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
             r.safetyNote?.let { SafetyCard(it) }
+            // Picked on Home "before reading": the chosen music comes first, the words after.
+            when (focus) {
+                "known" -> {
+                    music(true)
+                    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                }
+                "song" -> {
+                    MadeSongRow(entry, state, viewModel)
+                    LaunchedEffect(entry.id) { viewModel.makeSongNow(entry) }
+                    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                }
+            }
             MessageWave(r)
             Text(
                 feelingLine(r),
@@ -169,25 +198,12 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            r.music?.let { music ->
-                if (music.messageSong != null || music.afterSong != null) {
-                    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-                    CompositionLocalProvider(LocalSongPlayback provides playback) {
-                        music.messageSong?.let { LearningSongRow("The song in this message", it, MESSAGE, entry.id, state, viewModel) }
-                        music.afterSong?.let { LearningSongRow("To sit with afterwards", it, AFTER, entry.id, state, viewModel) }
-                    }
-                    if (music.note.isNotBlank()) {
-                        Text(
-                            music.note,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
+            if (focus != "known" && r.music != null) {
+                HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                music(false)
             }
             // "Hear this message as music": tap to create, hidden without a music provider.
-            MadeSongRow(entry, state, viewModel)
+            if (focus != "song") MadeSongRow(entry, state, viewModel)
             // Optional "How did this land?" question; it stays out of the way once answered.
             CheckInCard(entry, state, viewModel)
             Details(r, entry.senderName)
@@ -214,17 +230,6 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
 }
 
 /** A song row wired to the on-device taste learner (thumbs and plays). */
-@Composable
-private fun LearningSongRow(label: String, song: SongPick, slot: String, entryId: String, state: UiState, viewModel: SummaryViewModel) {
-    SongRow(
-        label,
-        song,
-        vote = state.taste.votes[TasteLearner.songKey(slot, song)],
-        onVote = if (state.taste.enabled) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
-        onPlay = { viewModel.songPlayed(entryId, slot, song) },
-    )
-}
-
 @Composable
 private fun TasteInvite(viewModel: SummaryViewModel) {
     Row(

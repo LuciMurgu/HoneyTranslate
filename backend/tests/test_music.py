@@ -200,3 +200,26 @@ def test_one_point_arc_is_dropped_and_values_clamped():
     assert i.arc[0].energy == 1.0 and i.arc[0].warmth == -1.0 and i.valence == 1.0
     picks = pick_songs(FakeCatalog(), MusicIdeas(message_song=[i], after_song=[]))
     assert picks.message_song.arc == []
+
+
+def test_a_few_songs_per_manner_without_repeats():
+    real = FakeCatalog()
+    ideas = MusicIdeas(
+        message_song=[idea("Someone Like You", "Adele"), idea("Invented Song", "Nobody")],
+        gentle_song=[idea("Someone Like You", "Adele"), idea("Holocene", "Bon Iver")],
+        after_song=[idea("Holocene", "Bon Iver")],
+    )
+    picks = pick_songs(real, ideas)
+    assert [s.title for s in picks.message_songs] == ["Someone Like You"]
+    assert picks.message_song.title == "Someone Like You"
+    # The gentle list never repeats a song already in "As it is".
+    assert [s.title for s in picks.gentle_songs] == ["Holocene"]
+    # And the calm afterwards song is not a repeat of either list.
+    assert picks.after_song is None
+
+
+def test_too_dark_gentle_songs_are_skipped():
+    from honey_core.taste import allowed
+
+    assert not allowed("gentle_song", idea("Dark", "X", valence=-0.95), None)
+    assert allowed("after_song", idea("Dark", "X", valence=-0.95), None)

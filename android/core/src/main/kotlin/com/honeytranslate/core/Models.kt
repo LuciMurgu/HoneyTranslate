@@ -78,7 +78,15 @@ data class MusicPicks(
     /** Calm, contemplative song for after reading. */
     @SerialName("after_song") val afterSong: SongPick? = null,
     val note: String,
-)
+    /** "As it is": a few known songs that say what the message says (first = messageSong). */
+    @SerialName("message_songs") val messageSongs: List<SongPick> = emptyList(),
+    /** "Gently": the same thing, said more softly. */
+    @SerialName("gentle_songs") val gentleSongs: List<SongPick> = emptyList(),
+) {
+    /** "As it is" songs; older summaries only have the single pick. */
+    val asItIs: List<SongPick> get() = messageSongs.ifEmpty { listOfNotNull(messageSong) }
+    val hasKnownSongs: Boolean get() = asItIs.isNotEmpty() || gentleSongs.isNotEmpty()
+}
 
 @Serializable
 data class SummaryResult(

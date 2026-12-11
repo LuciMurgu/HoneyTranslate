@@ -40,7 +40,11 @@ sealed interface Screen {
     data object Taste : Screen
     /** Optional extras, offered once the person has settled in. */
     data object Improve : Screen
-    data class Result(val entryId: String) : Screen
+    /**
+     * One summary. [focus] is what the person picked on Home before reading:
+     * "song" = hear it as made music first, "known" = play the known song first.
+     */
+    data class Result(val entryId: String, val focus: String? = null) : Screen
 }
 
 sealed interface ReportStatus {
@@ -270,7 +274,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteEntry(id: String) {
         history.delete(id)
-        _state.update { it.copy(stack = it.stack.filterNot { s -> s == Screen.Result(id) }.ifEmpty { home() }) }
+        _state.update { it.copy(stack = it.stack.filterNot { s -> s is Screen.Result && s.entryId == id }.ifEmpty { home() }) }
     }
 
     fun clearHistory() = history.clear()
@@ -365,6 +369,18 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun songFile(entry: HistoryEntry) = history.songFile(entry)
+
+    /** "Hear it as music" from Home: one tap makes the song with the usual vibe and style. */
+    fun makeSongNow(entry: HistoryEntry) {
+        if (entry.madeSong != null || !SongMaking.allowed(entry.result)) return
+        viewModelScope.launch {
+            val options = _state.value.songMaker.options
+                ?: runCatching { settings.api().songOptions() }.getOrNull()?.also { o ->
+                    _state.update { it.copy(songMaker = it.songMaker.copy(options = o)) }
+                }
+            if (options?.available == true) makeSong(entry, null, SongMaking.defaultStyle(tasteStore.profile.value))
+        }
+    }
 
     // --- check-in ---------------------------------------------------------------
 

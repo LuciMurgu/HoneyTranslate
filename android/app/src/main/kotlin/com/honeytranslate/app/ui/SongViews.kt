@@ -79,7 +79,7 @@ private val VibeWords = mapOf(
 )
 
 internal fun vibeColor(v: String) = VibeColors[v] ?: Deep.TextDim
-private fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.uppercase() }
+internal fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.uppercase() }
 
 /**
  * The one way a song appears anywhere in the app.
@@ -127,11 +127,13 @@ fun SongRow(
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (label.isNotBlank()) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     "${song.artist} · ${vibeWord(song.vibe)}",

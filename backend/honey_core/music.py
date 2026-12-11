@@ -55,7 +55,7 @@ class MusicCatalog(Protocol):
         """Return the catalog's canonical song if title+artist really exist, else None."""
 
 
-Slot = Literal["message_song", "after_song"]
+Slot = Literal["message_song", "gentle_song", "after_song"]
 
 
 @dataclass(frozen=True)
@@ -308,6 +308,11 @@ def _verify(
     return found
 
 
+# How many known songs each manner keeps. MusicBrainz allows ~1 lookup/s, so
+# the total stays small; the deadline cuts it shorter when the catalog is slow.
+KEEP = {"message_song": 3, "gentle_song": 2, "after_song": 1}
+
+
 def _choose(
     slot: Slot,
     catalog: MusicCatalog,
@@ -317,50 +322,72 @@ def _choose(
     ranker: SongRanker | None,
     context: MatchContext | None,
     keep: IdeaFilter | None,
-) -> SongPick | None:
+) -> list[SongPick]:
+    want = KEEP[slot]
     # Filter before looking anything up: it saves MusicBrainz calls.
-    ideas = [i for i in ideas[:3] if keep is None or keep(slot, i)]
-    # Without a ranker Claude's order decides, so stop at the first real song
-    # (MusicBrainz allows 1 request/s). A ranker needs every candidate to compare.
-    found = _verify(catalog, ideas, exclude, deadline, stop_at_first=ranker is None)
+    ideas = [i for i in ideas[: want + 1] if keep is None or keep(slot, i)]
+    # Without a ranker Claude's order decides, so stop once enough real songs are
+    # found. A ranker needs every candidate to compare.
+    found: list[Candidate] = []
+    for idea in ideas:
+        if ranker is None and len(found) >= want:
+            break
+        got = _verify(catalog, [idea], exclude, deadline, stop_at_first=True)
+        if not got and time.monotonic() > deadline:
+            break
+        found += got
     if ranker is not None and context is not None and found:
         try:
             found = ranker.rank(slot, found, context)
         except Exception:
             log.warning("song ranker failed; keeping model order", exc_info=True)
-    return _to_pick(found[0]) if found else None
+    picks: list[SongPick] = []
+    for c in found:
+        if any(titles_match(c.match.title, p.title) for p in picks):
+            continue
+        picks.append(_to_pick(c))
+        if len(picks) >= want:
+            break
+    return picks
 
 
 def pick_songs(
     catalog: MusicCatalog,
     ideas: MusicIdeas,
     language: str = "en",
-    budget_s: float = 10.0,
+    budget_s: float = 12.0,
     ranker: SongRanker | None = None,
     context: MatchContext | None = None,
     keep: IdeaFilter | None = None,
 ) -> MusicPicks | None:
-    """Verify Claude's ideas and keep one real song per slot. None if nothing verified.
+    """Verify Claude's ideas and keep a few real songs per manner. None if nothing verified.
 
     `keep(slot, idea)` can drop ideas before they are looked up (see taste.allowed).
     """
     deadline = time.monotonic() + budget_s
-    # Avoid recommending the top message_song idea again as the after-song.
+    # Avoid recommending the top message_song idea again in another manner.
     taken = {(normalize(i.title), normalize(i.artist)) for i in ideas.message_song[:1]}
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         first = pool.submit(
             _choose, "message_song", catalog, ideas.message_song, set(), deadline, ranker, context, keep
+        )
+        gentle = pool.submit(
+            _choose, "gentle_song", catalog, ideas.gentle_song, taken, deadline, ranker, context, keep
         )
         second = pool.submit(
             _choose, "after_song", catalog, ideas.after_song, taken, deadline, ranker, context, keep
         )
-        message_song, after_song = first.result(), second.result()
-    if message_song and after_song and titles_match(message_song.title, after_song.title):
+        message_songs, gentle_songs, after = first.result(), gentle.result(), second.result()
+    gentle_songs = [g for g in gentle_songs if not any(titles_match(g.title, m.title) for m in message_songs)]
+    after_song = after[0] if after else None
+    if after_song and any(titles_match(after_song.title, m.title) for m in message_songs + gentle_songs):
         after_song = None
-    if not (message_song or after_song):
+    if not (message_songs or gentle_songs or after_song):
         return None
     return MusicPicks(
-        message_song=message_song,
+        message_song=message_songs[0] if message_songs else None,
         after_song=after_song,
+        message_songs=message_songs,
+        gentle_songs=gentle_songs,
         note=MUSIC_NOTE_RO if language == "ro" else MUSIC_NOTE,
     )
