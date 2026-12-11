@@ -1,0 +1,52 @@
+name: Simpler design test APK
+
+# Builds the "simpler, summary first" design (branch claude/project-thread-w9qq9c) as a
+# test APK and puts it in its own private draft release "simpler-test", so it never
+# replaces the regular "phone-test" build. With the HONEY_SERVER_URL / HONEY_APP_KEY
+# secrets it talks to the test server; without them, enter the server in
+# Settings > Developer options.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-w9qq9c]
+    paths: ["android/**", ".github/workflows/simpler-apk.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: simpler-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the test APK
+        working-directory: android
+        run: |
+          ARGS=""
+          if [ -n "$HONEY_SERVER_URL" ] && [ -n "$HONEY_APP_KEY" ]; then
+            ARGS="-Phoney.serverUrl=$HONEY_SERVER_URL -Phoney.appKey=$HONEY_APP_KEY"
+          fi
+          ./gradlew --no-daemon :app:assembleDebug $ARGS
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/HoneyTranslate-simpler-test.apk"
+      - name: Replace the draft release "simpler-test"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete simpler-test --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create simpler-test "$RUNNER_TEMP/HoneyTranslate-simpler-test.apk" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Simpler design test build ($(date -u +%Y-%m-%d\ %H:%M) UTC)" \
+            --notes "Test build of the simpler design from ${GITHUB_SHA::7}. Private draft: do not publish, the APK may contain the app key."

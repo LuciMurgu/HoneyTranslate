@@ -74,7 +74,14 @@ import java.io.File
  * Hidden when the server has no music provider, or when a safety concern was flagged.
  */
 @Composable
-fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel, simple: Boolean = !state.extras) {
+fun MadeSongRow(
+    entry: HistoryEntry,
+    state: UiState,
+    viewModel: SummaryViewModel,
+    simple: Boolean = !state.extras,
+    /** Type and voice shown as chips right in the row (Lucian: "generate by types"). */
+    inlineChoices: Boolean = false,
+) {
     LaunchedEffect(Unit) { viewModel.loadSongOptions() }
     val options = state.songMaker.options
     if (options?.available != true || !SongMaking.allowed(entry.result)) return
@@ -89,14 +96,27 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
     val making = state.songMaker.making == entry.id
     val file = entry.madeSong?.let { viewModel.songFile(entry) }
     val error = state.songMaker.error.takeIf { state.songMaker.errorFor == entry.id }
+    // A made song is the one thing that plays by itself: once, right when it's ready.
+    var wasMaking by remember(entry.id) { mutableStateOf(false) }
+    var justMade by remember(entry.id) { mutableStateOf(false) }
+    var remaking by remember(entry.id) { mutableStateOf(false) }
+    LaunchedEffect(making) {
+        if (making) wasMaking = true else if (wasMaking) { wasMaking = false; justMade = true }
+    }
 
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         val made = entry.madeSong
-        if (made != null && file != null && !making) {
-            MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
+        if (made != null && file != null && !making && !remaking) {
+            MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics, autoPlay = justMade)
             KeepSong(entry, state, viewModel)
             TextButton(
-                onClick = { if (simple) viewModel.makeSong(entry, vibe, style, words) else choosing = true },
+                onClick = {
+                    when {
+                        inlineChoices -> { remaking = true }
+                        simple -> { viewModel.makeSong(entry, vibe, style, words) }
+                        else -> { choosing = true }
+                    }
+                },
                 enabled = state.songMaker.making == null,
             ) {
                 Text("Make another", color = Deep.TextDim)
@@ -123,9 +143,10 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
-                    } else if (simple) {
+                    } else if (simple || inlineChoices) {
                         Text(
-                            if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
+                            if (inlineChoices) "AI-made from this message. Plays when it's ready."
+                            else if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -150,11 +171,19 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                 if (making) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 } else {
-                    FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
+                    FilledTonalButton(onClick = { remaking = false; viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
                 }
             }
+            if (inlineChoices && !making) {
+                InlineSongChoices(
+                    style = style,
+                    onStyle = { style = it },
+                    sings = if (canChooseWords) sings else null,
+                    onSings = { words = it },
+                )
+            }
             // The simple row's subtitle already says it's AI-made; this line keeps the open message short.
-            if (!simple) Text(
+            if (!simple && !inlineChoices) Text(
                 if (sings) {
                     "An AI-made song that retells this summary. Its words are an AI interpretation."
                 } else {
@@ -229,7 +258,7 @@ private fun WordsConsentDialog(onYes: () -> Unit, onNo: () -> Unit, onDismiss: (
 
 /** A small player for the made song: play/pause, progress, and the AI label. */
 @Composable
-private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: String, lyrics: String?) {
+private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: String, lyrics: String?, autoPlay: Boolean = false) {
     var showWords by remember(file) { mutableStateOf(false) }
     var playing by remember(file) { mutableStateOf(false) }
     var progress by remember(file) { mutableFloatStateOf(0f) }
@@ -249,6 +278,11 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
         }.getOrNull()
     }
     DisposableEffect(player) { onDispose { player?.release() } }
+    LaunchedEffect(player) {
+        if (autoPlay && player != null) {
+            runCatching { player.start() }.onSuccess { playing = true }
+        }
+    }
     LaunchedEffect(player, playing) {
         while (playing && player != null) {
             progress = runCatching { player.currentPosition.toFloat() / player.duration.coerceAtLeast(1) }.getOrDefault(0f)
@@ -301,6 +335,44 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
     }
     if (player == null) {
         Text("This song can't be played on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** Type and voice as chips under "Make a song", so the choice is in plain sight. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InlineSongChoices(style: String, onStyle: (String) -> Unit, sings: Boolean?, onSings: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 54.dp, bottom = 4.dp)) {
+        Text("Type", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SongMaking.STYLES.forEach { option ->
+                FilterChip(
+                    selected = style == option,
+                    onClick = { onStyle(option) },
+                    label = { Text(SongMaking.styleLabel(option)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Deep.Honey.copy(alpha = 0.18f),
+                        selectedLabelColor = Deep.Honey,
+                    ),
+                )
+            }
+        }
+        if (sings != null) {
+            Text("Voice", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(true to "With words", false to "No words").forEach { (value, label) ->
+                    FilterChip(
+                        selected = sings == value,
+                        onClick = { onSings(value) },
+                        label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Deep.Honey.copy(alpha = 0.18f),
+                            selectedLabelColor = Deep.Honey,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -262,6 +262,12 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         refreshPulseAccess()
     }
 
+    /** Names the listener noted (people who wrote lately but aren't chosen): for the picker. */
+    fun refreshSenders() {
+        com.honeytranslate.app.auto.HoneyNotificationListener.noteWaitingSendersNow()
+        _state.update { it.copy(recentSenders = settings.recentSenders, people = settings.people) }
+    }
+
     // --- consent and input --------------------------------------------------------
 
     /** "OK" on the AI-processing pop-up: remember it and carry on with the summary that asked. */

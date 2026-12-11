@@ -85,7 +85,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text("Make it yours", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "More about each message and song, your music, check-ins.",
+                            "Your music taste, check-ins, more detail, your name in chats.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -93,14 +93,16 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Deep.TextDim)
                 }
             }
-            MusicTasteCard(state, viewModel)
-            ListeningCard(state, viewModel)
-            PulseCard(state, viewModel)
-            NameCard(state.myName, viewModel::saveMyName)
+            // Music taste, listening, pulse and your name now live in "Make it yours",
+            // so Settings stays one short screen.
             HistoryCard(state.history.size, viewModel::clearHistory)
             // Only test builds can change the server; real users never see this.
             if (isDebuggable(LocalContext.current)) DeveloperCard(state, viewModel)
-            DeepCard {
+            var about by remember { mutableStateOf(false) }
+            TextButton(onClick = { about = !about }) {
+                Text(if (about) "Hide About" else "About, licences and YouTube terms", color = Deep.TextDim)
+            }
+            if (about) DeepCard {
                 SectionLabel("About")
                 Text(FALLBACK_DISCLAIMER, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) {
@@ -141,7 +143,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
 
 /** The listener's music taste: what's saved, edit it, turn learning off, or forget it all. */
 @Composable
-private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
+internal fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
     val t = state.taste
     var confirm by remember { mutableStateOf(false) }
     val votes = t.votes.size
@@ -226,7 +228,7 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
 }
 
 @Composable
-private fun NameCard(saved: String, onSave: (String) -> Unit) {
+internal fun NameCard(saved: String, onSave: (String) -> Unit) {
     var name by remember(saved) { mutableStateOf(saved) }
     DeepCard {
         SectionLabel("Your name in chats")

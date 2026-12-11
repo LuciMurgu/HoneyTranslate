@@ -101,8 +101,12 @@ fun ImproveScreen(state: UiState, viewModel: SummaryViewModel) {
                 Switch(checked = state.taste.askCheckIn, onCheckedChange = null)
             }
             HorizontalDivider(color = Deep.Line)
-            LinkRow("Pulse from your watch, and more", "Learning from your listening and other extras live in Settings.") {
-                viewModel.navigate(Screen.Settings)
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                MusicTasteCard(state, viewModel)
+                ListeningCard(state, viewModel)
+                PulseCard(state, viewModel)
+                NameCard(state.myName, viewModel::saveMyName)
             }
             Spacer(Modifier.height(24.dp))
         }

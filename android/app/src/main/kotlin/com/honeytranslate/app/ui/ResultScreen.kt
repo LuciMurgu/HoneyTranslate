@@ -314,7 +314,7 @@ private fun MessageWave(r: SummaryResult) {
 /** Key points, feelings and the reason for the score, folded away until asked for. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = false) {
+internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = false, keyPoints: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier
@@ -337,20 +337,20 @@ internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = f
         if (open) {
             ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Deep.Night) {
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-                    DetailsCard(r, senderName)
+                    DetailsCard(r, senderName, keyPoints)
                 }
             }
         }
     } else {
-        AnimatedVisibility(open) { DetailsCard(r, senderName) }
+        AnimatedVisibility(open) { DetailsCard(r, senderName, keyPoints) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(r: SummaryResult, senderName: String?) {
+private fun DetailsCard(r: SummaryResult, senderName: String?, keyPoints: Boolean = true) {
     DeepCard {
-        if (r.keyPoints.isNotEmpty()) {
+        if (keyPoints && r.keyPoints.isNotEmpty()) {
             SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
             r.keyPoints.forEach { point ->
                 Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -310,7 +310,7 @@ def _verify(
 
 # How many known songs each manner keeps. MusicBrainz allows ~1 lookup/s, so
 # the total stays small; the deadline cuts it shorter when the catalog is slow.
-KEEP = {"message_song": 3, "gentle_song": 2, "after_song": 2}
+KEEP = {"message_song": 3, "gentle_song": 3, "after_song": 3}
 
 
 def _choose(

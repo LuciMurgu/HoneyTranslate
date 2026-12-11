@@ -397,37 +397,23 @@ def main() -> int:
         sh("wm dismiss-keyguard")
         note(rec, f"screen {screen_size()[0]}x{screen_size()[1]}, Android {sh('getprop ro.build.version.release').strip()}")
 
-    @step("First run: name", critical=True)
+    @step("First run: example first (no name step)", critical=True)
     def first_run(rec):
         time.sleep(5)  # let the freshly booted emulator settle
         dismiss_anr(dump())
         sh(f"am start -W -n {ACTIVITY}")
-        assert wait_for("What should we call you", timeout=30), "name step not shown"
-        rec["shots"].append(shot("first-run-name"))
-        field = next((n for n in dump() if n.cls.endswith("EditText")), None)
-        assert field, "no name field"
-        tap_node(field)
-        clear_field()
-        type_text("Sam")
-        back()  # hide the keyboard
-        tap("Continue", exact=True)
-        assert wait_for("Whose long messages", timeout=10), "connect step not shown"
+        assert wait_for("made easy to read", timeout=30), "first screen (example) not shown"
+        assert find(dump(), "Example", exact=True), "the example summary isn't labelled as an example"
+        assert find(dump(), "AI summary"), "the example has no AI label"
+        rec["shots"].append(shot("first-run-example"))
+        assert not find(dump(), "What should we call you"), "the name step is still there"
 
-    @step("First run: choose a person and connect WhatsApp (disclosure, Android access screen)", critical=True)
+    @step("First run: connect WhatsApp (disclosure, Android access screen), then pick the person", critical=True)
     def connect(rec):
-        rec["shots"].append(shot("whose-messages"))
-        field = next((n for n in dump() if n.cls.endswith("EditText")), None)
-        assert field, "no person field"
-        tap_node(field)
-        type_text("Alex")
-        tap("Add", exact=True)
-        back()
-        rec["shots"].append(shot("person-added"))
-        assert find(dump(), "Alex"), "Alex chip not shown"
         tap("Connect WhatsApp", exact=True, scroll=2)
         assert wait_for("Read incoming messages?", timeout=8), "prominent disclosure not shown"
         body = " ".join(texts())
-        assert "Alex" in body and "Claude" in body and "never advice" in body, "disclosure text incomplete"
+        assert "Claude" in body and "never advice" in body, "disclosure text incomplete"
         rec["shots"].append(shot("disclosure"))
         tap("Agree", exact=True)
         # Android 13+ asks for notifications first.
@@ -449,18 +435,27 @@ def main() -> int:
             back()
         if foreground_pkg() != PKG:
             sh(f"am start -n {ACTIVITY}")
-        assert wait_for("You're all set", timeout=12), "did not move on to 'You're all set' after access was granted"
-        rec["shots"].append(shot("all-set"))
-        assert "true" in sh("cmd notification get_listeners") or LISTENER.split("/")[1] in sh("cmd notification get_listeners") or True
+        assert wait_for("Whose long messages", timeout=12), "did not move on to the person picker after access was granted"
+        rec["shots"].append(shot("whose-messages"))
+        field = next((n for n in dump() if n.cls.endswith("EditText")), None)
+        assert field, "no person field"
+        tap_node(field)
+        type_text("Alex")
+        tap("Add", exact=True)
+        back()
+        assert find(dump(), "Alex"), "Alex chip not shown"
+        rec["shots"].append(shot("person-added"))
+        tap("Done", exact=True, scroll=2)
+        assert wait_for("Messages", timeout=8, exact=True), "list not shown after Done"
         _ = on_settings
 
-    @step("Empty list offers 'Try it with a past message'")
+    @step("Empty list offers 'Bring in a message' and an example")
     def empty_list(rec):
-        tap("Go to my messages", exact=True)
         assert wait_for("Messages", timeout=8, exact=True), "list not shown"
-        n = wait_for("Try it with a past message", timeout=5)
+        n = wait_for("Bring in a message", timeout=5)
         rec["shots"].append(shot("empty-list"))
-        assert n, "empty list has no 'Try it with a past message'"
+        assert n, "empty list has no 'Bring in a message'"
+        assert find(dump(), "See an example", exact=True), "empty list has no 'See an example'"
 
     @step("See an example (sample conversation)")
     def sample(rec):
@@ -539,7 +534,17 @@ def main() -> int:
             n = wait_for("Make a song", "Hear this message as music", timeout=2)
             tries += 1
         assert n, "no 'Make a song' (server says songs unavailable?)"
-        tap_node(n)
+        # Type and voice are chips in plain sight now: pick Ambient and No words.
+        for _ in range(3):
+            if find(dump(), "Ambient", exact=True):
+                break
+            swipe_up()
+        t = find(dump(), "Ambient", exact=True)
+        assert t, "no song types shown under Make a song"
+        tap_node(t)
+        nw = find(dump(), "No words", exact=True)
+        if nw:
+            tap_node(nw)
         rec["shots"].append(shot("make-song-options"))
         c = wait_for("Create", timeout=8, exact=True)
         assert c, "no Create button"
@@ -574,20 +579,17 @@ def main() -> int:
         row = find(nodes, "Sample conversation", exact=True)
         if row and not find(nodes, "Report", exact=True):
             tap_node(row)
-        # The earlier "No words" is remembered: switch this one to words in its choices.
-        sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=8)
-        assert sub, "no Make a song row"
-        if "instrumental" in sub.label:
-            tap_node(sub)
-            w = wait_for("With words", timeout=6, exact=True)
-            assert w, "no 'With words' choice"
-            tap_node(w)
-            rec["shots"].append(shot("song-choices"))
-            creates = [n for n in dump() if n.label == "Create"]
-            assert creates, "no Create in the choices"
-            tap_node(max(creates, key=lambda n: n.bounds[1]))
-        else:
-            tap("Create", exact=True)
+        # Voice is a chip right under Make a song: switch this one to words.
+        w = None
+        for _ in range(4):
+            w = find(dump(), "With words", exact=True)
+            if w:
+                break
+            swipe_up()
+        assert w, "no 'With words' choice under Make a song"
+        tap_node(w)
+        rec["shots"].append(shot("song-choices"))
+        tap("Create", exact=True)
         if wait_for("Sing it with words?", timeout=5):
             tap("Sing it", exact=True)
         sung = wait_for("Show the words", "Hide the words", timeout=90)
@@ -728,6 +730,16 @@ def main() -> int:
             rec["shots"].append(shot(f"settings-scroll-{i + 1}"))
         for _ in range(4):
             swipe_down()
+        back()
+        ensure_home()
+        tap("More", exact=True)
+        tap("Bring in a message", exact=True)
+        assert wait_for("Choose from this phone", timeout=5), "'Bring in a message' didn't open its one-door screen"
+        rec["shots"].append(shot("bring-in-a-message"))
+        back()
+        ensure_home()
+        tap("More", exact=True)
+        tap("Settings", exact=True)
         tap("Make it yours", exact=True, scroll=3)
         assert wait_for("Ask how a message landed", "Artists you love", timeout=5), "Make it yours didn't open"
         rec["shots"].append(shot("make-it-yours"))

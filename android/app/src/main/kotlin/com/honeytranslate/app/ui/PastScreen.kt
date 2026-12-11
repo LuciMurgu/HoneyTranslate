@@ -39,6 +39,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,11 +80,19 @@ fun PastScreen(state: UiState, viewModel: SummaryViewModel) {
         viewModel.onSharedImages(uris)
     }
     val pickShots = { chooseShots.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    // One door: a chat export (.txt/.zip) or screenshots. The kind is worked out here.
+    val context = LocalContext.current
+    val chooseAny = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val images = uris.filter { context.contentResolver.getType(it)?.startsWith("image/") == true }
+        if (images.isNotEmpty()) viewModel.onSharedImages(images.take(8))
+        else viewModel.onSharedExport(uris.first(), null)
+    }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(if (past.phase == PastPhase.Pick) "Past messages" else "A past message") },
+                title = { Text(if (past.phase == PastPhase.Pick) "Past messages" else "Bring in a message") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -110,7 +120,7 @@ fun PastScreen(state: UiState, viewModel: SummaryViewModel) {
                 return@Column
             }
             when (past.phase) {
-                PastPhase.Howto -> Howto(state, viewModel, chooseFile = { chooseFile.launch(EXPORT_TYPES) }, chooseShots = pickShots)
+                PastPhase.Howto -> Howto(state, viewModel, chooseAny = { chooseAny.launch(ANY_TYPES) })
                 PastPhase.Shots -> Reading("Reading the screenshots…")
                 PastPhase.ShotsFailed -> {
                     Text("Couldn't read these", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
@@ -146,70 +156,72 @@ private val EXPORT_TYPES = arrayOf("text/plain", "application/zip", "application
 /** The taps in WhatsApp, as a row of small pills. */
 private val TAPS = listOf("⋮", "More", "Export chat", "Without media", "Honey Translate")
 
+private val ANY_TYPES = arrayOf("text/plain", "application/zip", "application/x-zip-compressed", "image/*")
+
+/**
+ * "Bring in a message": one button for anything already on the phone (a WhatsApp chat
+ * export or screenshots from any app), one for pasted text. How to export from WhatsApp
+ * is folded under a small link, for the first time only.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, chooseFile: () -> Unit, chooseShots: () -> Unit) {
+private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, chooseAny: () -> Unit) {
     val context = LocalContext.current
+    var showHow by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // A chosen person saved by full number can be opened straight at their chat.
     val person = state.people.singleOrNull { it.trim().startsWith("+") || it.trim().startsWith("00") }
     Text(
-        "Try it with a past message",
-        style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-    )
-    Text(
-        "Open the chat in WhatsApp, then tap:",
+        "Pick a WhatsApp chat export, screenshots from any app, or paste the text. Honey Translate works out the rest.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
     )
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Tap the three dots, More, Export chat, Without media, then Honey Translate."
-        },
-    ) {
-        TAPS.forEachIndexed { i, tap ->
-            Text(
-                tap,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (i == TAPS.lastIndex) Deep.Honey else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Deep.CardHigh)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-            if (i < TAPS.lastIndex) {
-                Text("›", color = Deep.TextDim, modifier = Modifier.align(Alignment.CenterVertically))
+    Button(onClick = chooseAny, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("Choose from this phone", style = MaterialTheme.typography.titleMedium)
+    }
+    OutlinedButton(onClick = { viewModel.openPaste(readClip(context)) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text("Paste text")
+    }
+    Text(
+        "Tip: in any chat app you can also tap Share and pick Honey Translate.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = { showHow = !showHow }, contentPadding = PaddingValues(0.dp)) {
+        Text(if (showHow) "Hide how to export from WhatsApp" else "How to export a chat from WhatsApp")
+    }
+    if (showHow) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "In the chat, tap the three dots, More, Export chat, Without media, then Honey Translate."
+            },
+        ) {
+            TAPS.forEachIndexed { i, tap ->
+                Text(
+                    tap,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (i == TAPS.lastIndex) Deep.Honey else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Deep.CardHigh)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                if (i < TAPS.lastIndex) {
+                    Text("›", color = Deep.TextDim, modifier = Modifier.align(Alignment.CenterVertically))
+                }
             }
         }
+        Text(
+            "The newest long message is read right away. Others from that chat wait here to tap.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = { OpenChat.openPerson(context, person) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text(if (person != null) "Open the chat in WhatsApp" else "Open WhatsApp")
+        }
     }
-    Text(
-        "The newest long message is read right away. Others from that chat wait here to tap.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Button(
-        onClick = { OpenChat.openPerson(context, person) },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-    ) { Text(if (person != null) "Open the chat in WhatsApp" else "Open WhatsApp", style = MaterialTheme.typography.titleMedium) }
-    OutlinedButton(onClick = chooseFile, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Text("Choose a saved export")
-    }
-    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(vertical = 4.dp))
-    Text("Any other app", style = MaterialTheme.typography.titleSmall)
-    Text(
-        "Take screenshots of the messages, then pick them here or share them to Honey Translate.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    OutlinedButton(onClick = chooseShots, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Text("Choose screenshots")
-    }
-    TextButton(
-        onClick = { viewModel.openPaste(readClip(context)) },
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-    ) { Text("Or paste one message") }
     Text(
         "A chat is read on this phone and let go; screenshots are read once by the AI and never kept. Only the summary stays, for 7 days.",
         style = MaterialTheme.typography.bodySmall,

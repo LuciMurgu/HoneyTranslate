@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,28 +69,20 @@ import com.honeytranslate.app.UiState
 import com.honeytranslate.app.auto.KnownApps
 import com.honeytranslate.app.auto.NotificationAccess
 
-private const val DEFAULT_NAME = "Me"
 private const val WHATSAPP = "com.whatsapp"
 
-private data class Goal(val key: String, val title: String, val color: Color)
-
-private val goals = listOf(
-    Goal("calm", "Calm me", Deep.Calm),
-    Goal("feel", "Feel it", Deep.Mind),
-    Goal("lift", "Lift me", Deep.Honey),
-)
-private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000s", "2010s" to "2010s", "2020s" to "Today")
 
 /**
- * First run, three light steps: 1. your name, 2. whose messages + connect WhatsApp,
- * 3. done. (The music question is asked in context, inside the first open message.)
- * No agreements up front: each one pops up at the moment it's needed.
+ * First run, summary first (Lucian, Dec 11 night): 1. an example of what a summary looks
+ * like and Connect WhatsApp (the disclosure pop-up, then Android's own switch),
+ * 2. pick whose messages from the names the phone already shows. No name step (the
+ * default "Me" only matters for pasted conversations; it can be changed in Settings).
+ * No agreements up front beyond the disclosure Google Play requires before access.
  */
 @Composable
 fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
     var step by rememberSaveable { mutableStateOf(0) }
-    // Back steps back through the first run (connect -> name) instead of closing the app.
-    BackHandler(enabled = step > 0) { step = if (step == 3) 2 else 0 }
+    BackHandler(enabled = step > 0) { step = 0 }
     Column(
         Modifier
             .fillMaxSize()
@@ -98,14 +91,7 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
             .padding(horizontal = 24.dp),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dots(if (step == 0) 0 else if (step == 2) 1 else 2, 3)
-            Spacer(Modifier.weight(1f))
-            if (step == 2) {
-                TextButton(onClick = {
-                    if (step == 1) viewModel.skipTaste() // no music questions later on the result screen
-                    step += 1
-                }) { Text("Skip", color = Deep.TextDim) }
-            }
+            Dots(step, 2)
         }
         AnimatedContent(
             targetState = step,
@@ -115,10 +101,8 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
         ) { s ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (s) {
-                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = 2 }
-                    1 -> TasteStep { era, goal -> viewModel.saveFirstRunTaste(era, goal); step = 2 }
-                    2 -> ConnectStep(state, viewModel) { step = 3 }
-                    else -> FirstSummaryStep(state, viewModel)
+                    0 -> ExampleStep(state, viewModel) { step = 1 }
+                    else -> PickPeopleStep(state, viewModel)
                 }
             }
         }
@@ -150,96 +134,11 @@ private fun PrimaryButton(text: String, onClick: () -> Unit) {
     }
 }
 
-// --- 1. name -------------------------------------------------------------------
-
-@Composable
-private fun ColumnScope.NameStep(saved: String, onNext: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(saved.ifBlank { DEFAULT_NAME }) }
-    WaveView(
-        WaveSpec(amplitude = 0.5f, frequency = 3.2f),
-        colors = listOf(Deep.Honey, Deep.Mind, Deep.Calm),
-        modifier = Modifier.fillMaxWidth().height(150.dp),
-    )
-    Title("Hi.", "What should we call you?")
-    Hint("Keep \"$DEFAULT_NAME\" or type the name you use in chats, so your own messages are told apart.")
-    OutlinedTextField(
-        value = name,
-        onValueChange = { if (it.length <= 40) name = it },
-        singleLine = true,
-        label = { Text("Your name") },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onNext(name.ifBlank { DEFAULT_NAME }) }),
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-    )
-    PrimaryButton("Continue") { onNext(name.ifBlank { DEFAULT_NAME }) }
-}
-
-// --- 2. a few taps ---------------------------------------------------------------
+// --- 1. what it does + connect ------------------------------------------------------
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.TasteStep(onNext: (era: String?, goal: String?) -> Unit) {
-    var goal by rememberSaveable { mutableStateOf("calm") }
-    var era by rememberSaveable { mutableStateOf<String?>(null) }
-    Title("After a hard message,", "music should…")
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        goals.forEach { g -> GoalRow(g, selected = goal == g.key) { goal = g.key } }
-    }
-    Text(
-        "Your music years",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 26.dp, bottom = 10.dp).semantics { heading() },
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        eras.forEach { (key, label) -> Pill(label, selected = era == key) { era = key } }
-    }
-    PrimaryButton("Continue") { onNext(era, goal) }
-}
-
-@Composable
-private fun GoalRow(g: Goal, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (selected) g.color.copy(alpha = 0.12f) else Color.Transparent)
-            .border(1.dp, if (selected) g.color.copy(alpha = 0.7f) else Deep.Line, shape)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(g.color))
-        Spacer(Modifier.width(14.dp))
-        Text(g.title, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
-private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier
-            .clip(shape)
-            .background(if (selected) Deep.Honey.copy(alpha = 0.14f) else Color.Transparent)
-            .border(1.dp, if (selected) Deep.Honey.copy(alpha = 0.7f) else Deep.Line, shape)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) Deep.Honey else Deep.Text)
-    }
-}
-
-// --- 3. connect WhatsApp ------------------------------------------------------------
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel, onNext: () -> Unit) {
+private fun ColumnScope.ExampleStep(state: UiState, viewModel: SummaryViewModel, onNext: () -> Unit) {
     val context = LocalContext.current
     var picked by rememberSaveable { mutableStateOf(setOf(WHATSAPP)) }
     var disclosure by rememberSaveable { mutableStateOf(false) }
@@ -247,38 +146,39 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (!state.notificationAccess) NotificationAccess.openSettings(context)
     }
-
     // Back from Android's settings with access on: move on by itself.
     LaunchedEffect(state.notificationAccess, asked) { if (asked && state.notificationAccess) onNext() }
 
-    Title("Whose long messages?", "Then connect WhatsApp.")
-    Hint("Type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored. Muted chats send no notification, so they aren't seen.")
-    Spacer(Modifier.height(12.dp))
-    PeoplePicker(state, viewModel)
-    FlowRow(
-        Modifier.padding(top = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Title("Long messages,", "made easy to read.")
+    Hint("When someone you choose sends a long message, you get a short summary like this one.")
+    ExampleCard()
+    Text(
+        "Read from",
+        style = MaterialTheme.typography.labelLarge,
+        color = Deep.TextDim,
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KnownApps.all.forEach { app ->
             Pill(app.label, selected = app.packageName in picked) {
                 picked = if (app.packageName in picked) picked - app.packageName else picked + app.packageName
             }
         }
     }
+    Spacer(Modifier.weight(1f))
     val label = when {
         picked.isEmpty() -> "Pick an app"
-        state.people.isEmpty() && !state.everyone -> "Add someone first"
         picked == setOf(WHATSAPP) -> "Connect WhatsApp"
         else -> "Connect ${picked.size} apps"
     }
     Button(
-        onClick = { disclosure = true },
-        enabled = picked.isNotEmpty() && (state.people.isNotEmpty() || state.everyone),
-        modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(52.dp),
+        onClick = { if (state.notificationAccess && state.autoEnabled && state.consentGiven) onNext() else disclosure = true },
+        enabled = picked.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
     ) { Text(label, style = MaterialTheme.typography.titleMedium) }
-    TextButton(onClick = onNext, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-        Text("Not now", color = Deep.TextDim)
+    Row(Modifier.align(Alignment.CenterHorizontally)) {
+        TextButton(onClick = viewModel::openPast) { Text("Use a past message", color = Deep.TextDim) }
+        TextButton(onClick = viewModel::finishOnboarding) { Text("Not now", color = Deep.TextDim) }
     }
 
     if (disclosure) {
@@ -289,11 +189,9 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
             title = { Text("Read incoming messages?") },
             text = {
                 Text(
-                    (if (state.everyone) "Honey Translate will read the notifications of the apps you picked, including " +
-                        "message text and the sender's name. Group chats are skipped."
-                    else "Honey Translate will read the notifications of the apps you picked, and keep only " +
-                        "messages from ${state.people.sorted().joinToString(", ")}. Anyone else's are ignored " +
-                        "as they arrive (only their name is kept, so you can add them later).") +
+                    "Honey Translate will read the notifications of the apps you picked. Only people " +
+                        "you choose next are summarized. Anyone else's messages are ignored as they " +
+                        "arrive (only their name is kept, so you can pick them). Group chats are skipped." +
                         "\n\nWhen a chosen person sends a long burst, that text " +
                         "goes to our server and to Anthropic's Claude AI to make a summary. We don't store " +
                         "your messages; the summary stays on this phone for 7 days. Summaries are AI " +
@@ -306,8 +204,9 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
                     disclosure = false
                     asked = true
                     viewModel.connectApps(picked)
-                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else if (!state.notificationAccess) NotificationAccess.openSettings(context)
+                    if (state.notificationAccess) onNext()
+                    else if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else NotificationAccess.openSettings(context)
                 }) { Text("Agree") }
             },
             dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Not now") } },
@@ -315,33 +214,93 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     }
 }
 
-// --- 4. first summary ----------------------------------------------------------------
+/** A fixed, clearly labelled example: what a summary looks like, before anything is connected. */
+@Composable
+private fun ExampleCard() {
+    DeepCard(modifier = Modifier.padding(top = 16.dp), padding = PaddingValues(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Alex", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Example",
+                style = MaterialTheme.typography.labelSmall,
+                color = Deep.TextDim,
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .border(1.dp, Deep.Line, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Text("7 of 10", style = MaterialTheme.typography.labelLarge, color = Deep.Honey)
+        }
+        Text("They may be feeling hurt.", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            "She feels ignored because plans were cancelled twice this week, and says it is about feeling she comes last.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        listOf("Plans cancelled twice", "Wants to talk tonight, in person").forEach {
+            Text("•  $it", style = MaterialTheme.typography.bodySmall, color = Deep.Text, modifier = Modifier.padding(top = 4.dp))
+        }
+        Text(
+            "AI summary. It may be wrong and it is not advice.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Deep.TextDim,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+// --- 2. whose messages ----------------------------------------------------------------
 
 @Composable
-private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewModel) {
-    val connected = state.autoEnabled && state.notificationAccess
-    WaveView(
-        WaveSpec(amplitude = 0.35f, frequency = 2.4f),
-        colors = listOf(Deep.Calm, Deep.Mind),
-        modifier = Modifier.fillMaxWidth().height(120.dp),
-    )
-    if (connected) {
-        Title("You're all set.", "Long messages will wait for you.")
-        Hint("Each one waits in your list with a short gist. Tap it to read it, then pick Calm me, Feel it or Lift me for songs that fit.")
-    } else {
-        Title("That's it.", "Your list is ready.")
-        Hint("Connect WhatsApp anytime from the list. Until then, try it with a message you already got: a few taps in WhatsApp.")
+private fun ColumnScope.PickPeopleStep(state: UiState, viewModel: SummaryViewModel) {
+    // Names already showing in the notification shade are noted by the listener as soon
+    // as access is on; check again for a little while so they appear without a refresh.
+    LaunchedEffect(Unit) {
+        repeat(20) {
+            viewModel.refreshSenders()
+            kotlinx.coroutines.delay(1_000)
+        }
     }
-    PrimaryButton("Go to my messages") { viewModel.finishOnboarding() }
-    // Their own past message says more than any sample: a few taps in WhatsApp.
-    OutlinedButton(
-        onClick = viewModel::openPast,
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
-    ) { Text("Try it with a past message") }
-    TextButton(
-        onClick = viewModel::trySample,
-        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
-    ) { Text("See an example", color = Deep.TextDim) }
+    val connected = state.autoEnabled && state.notificationAccess
+    if (connected) {
+        Text("Connected", style = MaterialTheme.typography.labelLarge, color = Deep.Calm)
+    }
+    Title("Whose long messages?", "Tap a name, or type one.")
+    Hint(
+        if (state.recentSenders.isEmpty()) "Names show up here once people write to you. You can also type a name as it shows in WhatsApp, or a number."
+        else "These people wrote to you lately. Tap one or more. Messages from anyone else are ignored."
+    )
+    Spacer(Modifier.height(12.dp))
+    PeoplePicker(state, viewModel)
+    Hint("Muted chats send no notification, so they aren't seen.")
+    Spacer(Modifier.weight(1f))
+    Button(
+        onClick = viewModel::finishOnboarding,
+        enabled = state.people.isNotEmpty() || state.everyone,
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
+    ) { Text(if (state.people.isNotEmpty() || state.everyone) "Done" else "Pick someone first", style = MaterialTheme.typography.titleMedium) }
+    TextButton(onClick = viewModel::finishOnboarding, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text("Choose later", color = Deep.TextDim)
+    }
+}
+
+@Composable
+private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (selected) Deep.Honey.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, if (selected) Deep.Honey.copy(alpha = 0.7f) else Deep.Line, shape)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Checkbox, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) Deep.Honey else Deep.Text)
+    }
 }
 
 @Composable

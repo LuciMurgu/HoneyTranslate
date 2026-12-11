@@ -130,6 +130,7 @@ class HoneyNotificationListener : NotificationListenerService() {
      */
     private fun catchUp() {
         if (!settings.autoEnabled || !settings.consentGiven) return
+        noteWaitingSenders()
         if (!settings.everyone && settings.people.isEmpty()) return
         val waiting = runCatching { activeNotifications?.toList() }.getOrNull().orEmpty()
         val done = settings.readNotifications.toHashSet()
@@ -150,6 +151,22 @@ class HoneyNotificationListener : NotificationListenerService() {
             val burst = collector.takeCatchUp(key)
             markRead(key)
             if (burst != null) scope.launch { summarize(key, burst, notify = false) }
+        }
+    }
+
+    /**
+     * Notes the names of people (not chosen yet) whose one-to-one messages are showing in
+     * the notification shade, so the picker can offer them instead of asking for exact
+     * typing. Only names are kept; no message text is read or stored here.
+     */
+    private fun noteWaitingSenders() {
+        if (!settings.autoEnabled || !settings.consentGiven) return
+        val waiting = runCatching { activeNotifications?.toList() }.getOrNull().orEmpty()
+        for (sbn in waiting.sortedBy { it.postTime }) {
+            if (sbn.packageName == packageName || sbn.packageName !in settings.autoPackages) continue
+            if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            val name = extract(sbn)?.senderName ?: continue
+            if (!People.matches(name, settings.people)) settings.noteRecentSender(name)
         }
     }
 
@@ -247,6 +264,11 @@ class HoneyNotificationListener : NotificationListenerService() {
         /** A person was just chosen: read what they already sent that is still waiting. */
         fun catchUpNow() {
             instance?.let { l -> l.scope.launch { l.catchUp() } }
+        }
+
+        /** Notes who wrote lately (names only), for the people picker. */
+        fun noteWaitingSendersNow() {
+            instance?.let { l -> l.scope.launch { l.noteWaitingSenders() } }
         }
     }
 }

@@ -126,12 +126,10 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Deep.TextDim)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        // One door for everything brought in by hand: an export, screenshots
+                        // or pasted text. The screen works out which kind it got.
                         DropdownMenuItem(
-                            text = { Text("Paste a message") },
-                            onClick = { menu = false; viewModel.openPaste(readClipboard(context)) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("A past message") },
+                            text = { Text("Bring in a message") },
                             onClick = { menu = false; viewModel.openPast() },
                         )
                         DropdownMenuItem(
@@ -163,8 +161,6 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                     PastMomentsHint(state.past, viewModel)
                 }
                 if (!connected) ConnectHint { viewModel.navigate(Screen.Settings) }
-                // Once they've had a couple of summaries and caught their breath, offer the extras once.
-                if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
                 state.failed.forEach { f -> FailedRow(f, state.retrying == f.id, viewModel) }
             }
             items(visible, key = { it.id }) { entry ->
@@ -291,6 +287,25 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
             modifier = Modifier.padding(top = 6.dp),
         )
+        // The points are the substance of a long message: always shown, never behind a tap.
+        if (r.keyPoints.isNotEmpty()) {
+            SectionLabel(
+                if (entry.senderName != null) "What ${entry.senderName} said" else "Key points",
+                Modifier.padding(top = 14.dp),
+            )
+            r.keyPoints.forEach { point ->
+                Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(vibeColor(messageVibe(r)))
+                    )
+                    Text(point, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         Text(
             r.shownDisclaimer,
             style = MaterialTheme.typography.bodySmall,
@@ -300,7 +315,8 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
 
         r.music?.let { music ->
             val need = state.taste.afterGoal ?: "calm"
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
+            SectionLabel("Music for now", Modifier.padding(top = 18.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 NEEDS.forEachIndexed { i, (key, label) ->
                     SegmentedButton(
                         selected = need == key,
@@ -313,7 +329,16 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
             val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
             CompositionLocalProvider(LocalSongPlayback provides playback) {
-                val songs = music.songsFor(need).take(2)
+                val songs = music.songsFor(need).take(3)
+                // Nothing plays by itself: the reader picks one, or none.
+                if (songs.isNotEmpty()) {
+                    Text(
+                        "Pick one to hear it, or none. Nothing plays by itself.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 songs.forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
                 // Some picks can't be confirmed as real songs and are dropped: say so
                 // instead of leaving an empty space under the choice.
@@ -335,10 +360,10 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
                 )
             }
         }
-        MadeSongRow(entry, state, viewModel)
+        MadeSongRow(entry, state, viewModel, simple = false, inlineChoices = true)
         if (state.extras) {
             CheckInCard(entry, state, viewModel)
-            Details(r, entry.senderName, inSheet = true)
+            Details(r, entry.senderName, inSheet = true, keyPoints = false)
         }
         // The only step away from this page: the original lives in the chat app,
         // because Honey Translate never keeps message text.
@@ -451,7 +476,7 @@ private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: Summary
         if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
         Row(horizontalArrangement = Arrangement.Center) {
             // Something they already lived through says more than a sample.
-            TextButton(onClick = viewModel::openPast) { Text("Try it with a past message") }
+            TextButton(onClick = viewModel::openPast) { Text("Bring in a message") }
             TextButton(onClick = { viewModel.trySample() }) { Text("See an example") }
         }
     }

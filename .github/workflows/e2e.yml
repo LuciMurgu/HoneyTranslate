@@ -19,7 +19,7 @@ on:
         options: [auto, fake, live]
         default: auto
   push:
-    branches: [claude/project-thread-d8244a]
+    branches: [claude/project-thread-d8244a, claude/project-thread-w9qq9c]
     paths: ["android/**", "backend/**", "tools/e2e/**", ".github/workflows/e2e.yml"]
 
 permissions:
@@ -119,8 +119,11 @@ jobs:
         run: |
           [ -d e2e-out ] || exit 0
           (cd e2e-out && zip -qr ../e2e-report.zip .)
-          gh release delete e2e-report --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
-          gh release create e2e-report e2e-report.zip --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+          # Each branch keeps its own report, so one run never replaces another branch's.
+          TAG=e2e-report
+          [ "$GITHUB_REF_NAME" = "claude/project-thread-d8244a" ] || TAG="e2e-report-${GITHUB_REF_NAME##*-}"
+          gh release delete "$TAG" --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$TAG" e2e-report.zip --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Emulator e2e report (${{ steps.mode.outputs.mode }} server, ${GITHUB_SHA::7})" \
             --notes "Screenshots and report from the emulator end-to-end run. Made-up messages only."
 
