@@ -15,8 +15,8 @@ android {
         applicationId = "com.honeytranslate.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
 
         // Server address and app key for release builds. Set them in
         // ~/.gradle/gradle.properties (not committed):
