@@ -22,6 +22,9 @@ class SummaryRequest(BaseModel):
         default=None,
         description="e.g. 'en' or 'ro'. Default: the language the messages are written in.",
     )
+    include_music: bool = Field(
+        default=True, description="Add two verified song picks to the result"
+    )
 
 
 class EmotionalState(BaseModel):
@@ -32,8 +35,27 @@ class EmotionalState(BaseModel):
     description: str = Field(description="1-2 neutral sentences describing the likely state")
 
 
-class ModelOutput(BaseModel):
-    """Exactly what Claude must return (structured output schema)."""
+class SongIdea(BaseModel):
+    """A song Claude proposes. Unverified until the music catalog confirms it exists."""
+
+    title: str = Field(description="Exact song title as released")
+    artist: str = Field(description="Primary artist as credited")
+    why: str = Field(
+        description="One neutral sentence on the song's mood or theme and how it connects. No lyrics, no advice."
+    )
+
+
+class MusicIdeas(BaseModel):
+    message_song: list[SongIdea] = Field(
+        description="2-3 real songs whose theme matches what the sender is trying to say, best first"
+    )
+    after_song: list[SongIdea] = Field(
+        description="2-3 real calm, contemplative songs for the reader to listen to afterwards, best first"
+    )
+
+
+class SummaryFields(BaseModel):
+    """Fields shared by Claude's output and the API result."""
 
     summary: str = Field(description="Neutral summary of what the sender is saying, 2-5 sentences")
     key_points: list[str] = Field(description="The main points or requests, 1-6 short bullets")
@@ -51,8 +73,35 @@ class ModelOutput(BaseModel):
         return max(0, min(10, v))
 
 
+class ModelOutput(SummaryFields):
+    """Exactly what Claude must return (structured output schema)."""
 
-class SummaryResult(ModelOutput):
+    music_ideas: MusicIdeas
+
+
+class SongPick(BaseModel):
+    """A song confirmed to exist in the music catalog, with links to play it."""
+
+    title: str
+    artist: str
+    year: str | None = None
+    why: str
+    spotify_url: str = Field(description="Spotify search link for this exact song")
+    youtube_music_url: str = Field(description="YouTube Music search link for this exact song")
+    source_url: str = Field(description="Catalog page that verified the song")
+
+
+class MusicPicks(BaseModel):
+    message_song: SongPick | None = Field(
+        default=None, description="A song close to what the message is trying to say"
+    )
+    after_song: SongPick | None = Field(
+        default=None, description="A contemplative song for after reading"
+    )
+    note: str = Field(description="Fixed label: AI-picked mood music, not advice")
+
+
+class SummaryResult(SummaryFields):
     """What the API returns to the app: model output plus fixed labels."""
 
     disclaimer: str
@@ -65,3 +114,7 @@ class SummaryResult(ModelOutput):
         description="Fixed pointer to crisis resources, set only when a safety concern is flagged",
     )
     model: str
+    music: MusicPicks | None = Field(
+        default=None,
+        description="Song picks; null when music is off, a safety concern is flagged, or no song could be verified",
+    )

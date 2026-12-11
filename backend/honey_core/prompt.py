@@ -18,6 +18,19 @@ and 1-2 sentences describing the likely state. Use hedged language \
 - mentions_safety_concern: true only if the text mentions self-harm, \
 suicide, harming others, or being in danger.
 - language: the language you wrote in.
+- music_ideas: song ideas the app will check against a music catalog.
+  - message_song: 2-3 real, released songs whose theme or mood is close to \
+what the sender is trying to say (the feeling or need behind the words), \
+best first.
+  - after_song: 2-3 real, released songs that are calm and contemplative, \
+good to sit with quietly after reading messages like these, best first. \
+Gentle and reflective, not cheerful in a way that dismisses the feelings.
+  Give the exact released title and the primary credited artist; only name \
+songs you are confident exist. Prefer widely known songs. Never pick a song \
+that mocks either person, takes a side, or is about breaking up unless the \
+sender clearly talks about breaking up. "why" is one neutral sentence about \
+the song's mood or theme; do not quote lyrics and do not tell the reader to \
+listen, feel or do anything.
 
 Rules you must always follow:
 1. Never give advice. Do not tell the reader what to do, say, reply, feel or \

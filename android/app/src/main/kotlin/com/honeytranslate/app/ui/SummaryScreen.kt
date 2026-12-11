@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.honeytranslate.app.SummaryStatus
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
+import com.honeytranslate.core.MusicPicks
+import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryResult
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,12 +148,42 @@ private fun ResultCard(r: SummaryResult) {
                 r.keyPoints.forEach { Text("• $it") }
             }
 
+            r.music?.let { MusicSection(it) }
+
             Text(
                 r.disclaimer,
                 style = MaterialTheme.typography.bodySmall,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun MusicSection(music: MusicPicks) {
+    Text("Music for this moment", fontWeight = FontWeight.Bold)
+    music.messageSong?.let { SongRow("Sounds like the message", it) }
+    music.afterSong?.let { SongRow("To sit with afterwards", it) }
+    Text(
+        music.note,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SongRow(label: String, song: SongPick) {
+    val uriHandler = LocalUriHandler.current
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        val year = song.year?.let { " ($it)" } ?: ""
+        Text("${song.title} · ${song.artist}$year", style = MaterialTheme.typography.titleSmall)
+        if (song.why.isNotBlank()) Text(song.why, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Opens the Spotify / YouTube Music app if installed, otherwise the browser.
+            TextButton(onClick = { runCatching { uriHandler.openUri(song.spotifyUrl) } }) { Text("Spotify") }
+            TextButton(onClick = { runCatching { uriHandler.openUri(song.youtubeMusicUrl) } }) { Text("YouTube Music") }
         }
     }
 }

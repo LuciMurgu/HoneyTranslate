@@ -1,8 +1,10 @@
 """A stand-in for anthropic.Anthropic so tests run offline and free."""
 
 from types import SimpleNamespace
+from typing import ClassVar
 
-from honey_core.schema import EmotionalState, ModelOutput
+from honey_core.music import CatalogMatch
+from honey_core.schema import EmotionalState, ModelOutput, MusicIdeas, SongIdea
 
 
 def make_output(**overrides) -> ModelOutput:
@@ -18,6 +20,15 @@ def make_output(**overrides) -> ModelOutput:
         ),
         mentions_safety_concern=False,
         language="en",
+        music_ideas=MusicIdeas(
+            message_song=[
+                SongIdea(title="Invented Song", artist="Nobody", why="Made up."),
+                SongIdea(title="Someone Like You", artist="Adele", why="A song about longing."),
+            ],
+            after_song=[
+                SongIdea(title="Holocene", artist="Bon Iver", why="A slow, reflective song."),
+            ],
+        ),
     )
     base.update(overrides)
     return ModelOutput(**base)
@@ -38,3 +49,24 @@ class FakeClient:
             parsed_output=None if self._stop_reason == "refusal" else self._output,
             model=self._model,
         )
+
+
+class FakeCatalog:
+    """Knows a few real songs; everything else 'does not exist'."""
+
+    SONGS: ClassVar[dict] = {
+        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a"),
+        ("holocene", "bon iver"): CatalogMatch("Holocene", "Bon Iver", "2011", "https://musicbrainz.org/recording/b"),
+    }
+
+    def __init__(self, fail=False):
+        self.lookups = []
+        self.fail = fail
+
+    def find(self, title, artist):
+        from honey_core.music import normalize
+
+        self.lookups.append((title, artist))
+        if self.fail:
+            raise ConnectionError("catalog down")
+        return self.SONGS.get((normalize(title), normalize(artist)))

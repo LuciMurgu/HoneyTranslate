@@ -20,6 +20,23 @@ class ModelsTest {
         assertEquals(7, r.intensity)
         assertEquals("hurt", r.emotionalState.primary)
         assertTrue(r.isAiGenerated)
+        assertEquals(null, r.music)
+    }
+
+    @Test
+    fun decodesMusicPicks() {
+        val body = """
+        {"summary":"s","intensity":5,"intensity_reason":"r",
+         "emotional_state":{"primary":"hurt","description":"d"},"disclaimer":"AI",
+         "music":{"message_song":{"title":"Someone Like You","artist":"Adele","year":"2011",
+           "why":"A song about longing.","spotify_url":"https://open.spotify.com/search/x",
+           "youtube_music_url":"https://music.youtube.com/search?q=x","source_url":"https://musicbrainz.org/recording/a"},
+          "after_song":null,"note":"Songs picked by AI to match the mood."}}
+        """.trimIndent()
+        val r = HoneyApi.json.decodeFromString(SummaryResult.serializer(), body)
+        assertEquals("Adele", r.music?.messageSong?.artist)
+        assertEquals(null, r.music?.afterSong)
+        assertEquals(r, summaryResultFromJson(r.toJson()))
     }
 
     @Test

@@ -13,6 +13,7 @@ import anthropic
 from fastapi import Depends, FastAPI, Header, HTTPException
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
+from honey_core.music import MusicBrainzCatalog
 from honey_core.summarizer import SummarizerError
 
 app = FastAPI(title="Honey Translate API", version="0.1.0")
@@ -20,7 +21,9 @@ app = FastAPI(title="Honey Translate API", version="0.1.0")
 
 @lru_cache
 def get_summarizer() -> Summarizer:
-    return Summarizer()
+    # HONEY_MUSIC=off turns song picks off for the whole server.
+    music_on = os.environ.get("HONEY_MUSIC", "on").lower() != "off"
+    return Summarizer(music_catalog=MusicBrainzCatalog() if music_on else None)
 
 
 def check_app_key(x_honey_key: str | None = Header(default=None)) -> None:
