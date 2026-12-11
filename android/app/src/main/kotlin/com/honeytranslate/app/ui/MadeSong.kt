@@ -125,7 +125,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                         )
                     } else if (simple) {
                         Text(
-                            "From this message",
+                            if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -153,7 +153,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                     FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
                 }
             }
-            Text(
+            // The simple row's subtitle already says it's AI-made; this line keeps the open message short.
+            if (!simple) Text(
                 if (sings) {
                     "An AI-made song that retells this summary. Its words are an AI interpretation."
                 } else {
