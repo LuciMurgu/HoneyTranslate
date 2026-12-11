@@ -1,0 +1,121 @@
+import base64
+
+import httpx
+import pytest
+
+from honey_core.schema import ReaderState
+from honey_core.song_maker import GeneratedAudio, SongComposer, SongRefused, SongUnavailable, StableAudio
+from honey_core.song_recipe import (
+    EMOTION_POINTS,
+    MOOD_WORDS,
+    STYLE_SOUND,
+    default_style,
+    emotion_point,
+    make_recipe,
+    message_wave,
+)
+
+
+def test_angry_message_starts_hot_and_lands_calm():
+    w = message_wave(9, ["angry", "hurt"], after_goal="calm")
+    assert w.start.arousal > 0.5 and w.start.valence < 0
+    assert w.peak.arousal >= w.start.arousal
+    assert w.end.arousal < 0  # lands settled
+    r = make_recipe(w, "piano")
+    assert r.vibe == "heat" and r.landing_vibe == "balance"
+    assert "minor" in r.key
+
+
+def test_vibe_choice_leads():
+    w = message_wave(5, ["frustrated"], vibe="love")
+    assert make_recipe(w, "acoustic").vibe == "love"
+
+
+def test_reader_state_moves_landing_halfway():
+    plain = message_wave(5, ["sad"], after_goal="calm")
+    tense = message_wave(5, ["sad"], after_goal="calm", reader_state=ReaderState(valence=-0.6, arousal=0.8))
+    assert tense.end.arousal > plain.end.arousal
+
+
+def test_unknown_words_fall_back_to_numbers():
+    assert emotion_point(["zzz"]) is None
+    w = message_wave(2, ["zzz"], song_point=(0.6, 0.1))
+    assert w.start.valence > 0.3
+
+
+def test_romanian_words_known():
+    assert emotion_point(["supărată"]) == EMOTION_POINTS["supărată"]
+
+
+def test_prompt_uses_fixed_words_only():
+    w = message_wave(7, ["betrayed", "Ana said I'm a liar"], vibe="ache", after_goal="lift")
+    p = make_recipe(w, "lofi", era="1990s").prompt()
+    assert "Ana" not in p and "liar" not in p and "betrayed" not in p
+    assert "No vocals" in p and "lo-fi" in p and "BPM" in p
+
+
+def test_tempo_stays_in_style_range():
+    for style in STYLE_SOUND:
+        for intensity in (0, 10):
+            r = make_recipe(message_wave(intensity, ["furious"]), style)
+            assert 50 <= r.bpm <= 125
+
+
+def test_unknown_style_falls_back():
+    assert make_recipe(message_wave(3, []), "polka").style == "piano"
+
+
+def test_default_style_from_era_or_last_choice():
+    assert default_style("1980s") == "synth"
+    assert default_style("1980s", last_used="jazz") == "jazz"
+    assert default_style(None) == "piano"
+
+
+def test_same_numbers_same_key():
+    a = make_recipe(message_wave(6, ["hurt"]), "piano")
+    b = make_recipe(message_wave(6, ["hurt"]), "piano")
+    assert a.key == b.key
+
+
+def test_custom_recipe_function_plugs_in():
+    seen = {}
+
+    class Fake:
+        def generate(self, prompt, duration_s):
+            seen["prompt"] = prompt
+            return GeneratedAudio(b"ID3", "audio/mpeg", 1, "fake")
+
+    def my_recipe(wave, style, *, era=None, duration_s=60):
+        r = make_recipe(wave, style, era=era, duration_s=duration_s)
+        return r.__class__(**{**r.__dict__, "extras": ("Gentle 1/f tempo drift.",)})
+
+    song = SongComposer(Fake(), recipe=my_recipe, duration_s=30).compose(message_wave(4, ["calm"]), "ambient")
+    assert "1/f" in seen["prompt"] and song.recipe.duration_s == 30
+    assert base64.b64decode(song.audio_b64) == b"ID3"
+
+
+def stable(status, content=b"ID3mp3", headers=None, calls=None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if calls is not None:
+            calls.append(request)
+        return httpx.Response(status, content=content, headers=headers or {"content-type": "audio/mpeg", "seed": "42"})
+
+    return StableAudio("sk-test", client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_stable_audio_request_shape():
+    calls = []
+    out = stable(200, calls=calls).generate("Instrumental piano piece.", 60)
+    assert out.audio == b"ID3mp3" and out.seed == 42 and out.mime == "audio/mpeg"
+    req = calls[0]
+    assert req.headers["authorization"] == "Bearer sk-test"
+    assert req.headers["content-type"].startswith("multipart/form-data")
+    body = req.content.decode(errors="ignore")
+    assert "stable-audio-2.5" in body and "Instrumental piano piece." in body and 'name="duration"' in body
+
+
+def test_stable_audio_errors():
+    with pytest.raises(SongRefused):
+        stable(403, content=b'{"name":"content_moderation"}').generate("x", 10)
+    with pytest.raises(SongUnavailable):
+        stable(500, content=b"{}").generate("x", 10)

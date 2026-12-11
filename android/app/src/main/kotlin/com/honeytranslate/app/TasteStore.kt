@@ -45,6 +45,9 @@ class TasteStore private constructor(context: Context) {
 
     fun setAskCheckIn(ask: Boolean) = update { it.copy(askCheckIn = ask) }
 
+    /** Remembers the style picked for a made song, so next time is one tap. */
+    fun setSongStyle(style: String) = update { it.copy(songStyle = style) }
+
     fun setEnabled(enabled: Boolean) = update { it.copy(enabled = enabled) }
 
     /** Forgets everything learned and every answer; onboarding is not shown again. */

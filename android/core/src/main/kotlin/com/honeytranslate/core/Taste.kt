@@ -59,6 +59,8 @@ data class TasteProfile(
     val askCheckIn: Boolean = true,
     /** Check-in answers per intensity band ("low", "mid", "high"). */
     val reactions: Map<String, ReactionStats> = emptyMap(),
+    /** Last style picked for "Hear this message as music", so one tap repeats it. */
+    val songStyle: String? = null,
 ) {
     val hasAnswers: Boolean get() = era != null || artists.isNotEmpty() || afterGoal != null
 

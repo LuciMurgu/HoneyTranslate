@@ -59,6 +59,19 @@ Free quota is 10,000 units a day and one lookup costs 100, so the server stops a
 day (`HONEY_YOUTUBE_DAILY_SEARCHES`) and caches results. Before a public launch, request more
 through YouTube's free API Compliance Audit form.
 
+### Optional: songs made from a message
+
+"Hear this message as music" needs a Stability AI key (Stable Audio 2.5, $0.08 per song, failed
+songs aren't charged). Without it the app hides the button. Steps are in
+[docs/song-generation.md](song-generation.md). For Cloud Run:
+
+```bash
+printf '%s' "sk-..." | gcloud secrets create stability-api-key --data-file=-
+gcloud secrets add-iam-policy-binding stability-api-key --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
+# and append to --set-secrets above: ,HONEY_STABILITY_API_KEY=stability-api-key:latest
+# caps (defaults shown): --set-env-vars HONEY_SONGS_GLOBAL_DAILY=30,HONEY_SONGS_PER_DAY=3
+```
+
 The command prints the service URL, for example `https://honey-translate-xxxx.europe-west1.run.app`.
 
 ## Point the app at it

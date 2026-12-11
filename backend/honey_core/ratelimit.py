@@ -33,6 +33,13 @@ class SlidingWindowLimiter:
                     del self._hits[k]
             return 0.0
 
+    def refund(self, key: str) -> None:
+        """Takes back the latest hit, for work that failed without costing anything."""
+        with self._lock:
+            q = self._hits.get(key)
+            if q:
+                q.pop()
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()

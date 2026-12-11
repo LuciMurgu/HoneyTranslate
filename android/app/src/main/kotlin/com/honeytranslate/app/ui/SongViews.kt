@@ -78,7 +78,7 @@ private val VibeWords = mapOf(
     "balance" to "Balance",
 )
 
-private fun vibeColor(v: String) = VibeColors[v] ?: Deep.TextDim
+internal fun vibeColor(v: String) = VibeColors[v] ?: Deep.TextDim
 private fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.uppercase() }
 
 /**

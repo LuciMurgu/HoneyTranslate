@@ -18,7 +18,10 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
   phone** and are **never sent** to us, the AI, or anyone else.
 - We don't have accounts, we don't sell data, and we don't show ads. (YouTube's player, if you
   tap Play on a song, may show YouTube's own ads.)
-- Summaries are AI-generated, may be wrong, and are never advice.
+- "Hear this message as music" is optional and only runs when you tap Create. The music service
+  gets a short description in fixed music words (style, tempo, key, mood), never your messages,
+  names or the summary. The song is kept **on your phone** with its summary and deleted with it.
+- Summaries and songs are AI-generated, may be wrong, and are never advice.
 
 ## What we process and why
 
@@ -29,6 +32,7 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 | Your music taste: the answers you give (what music should do after a hard message, a music era, up to 5 artists) and what the app learns from your thumbs up/down and from which songs you open | Answers: only if you fill them in (you can skip). Learning: when you rate or open a song | To pick songs that fit you | On your phone only, until you tap "Forget my taste" in Settings or uninstall. With each summary request the app sends a short version: the answers, up to 5 liked and 10 avoided artist names, and a few numbers per music mood. The server uses it in memory to choose songs and doesn't store or log it. Turn "Songs that fit you" off in Settings and nothing about your taste is sent. |
 | Check-in answers ("How did this land?": I'm okay, Tense, Heavy or Overwhelmed) | Only if you tap one under a summary. You can turn the question off in Settings (Your music). | To pick an afterwards song that starts close to how you feel and leads somewhere calmer | On your phone, with the summary (deleted after 7 days) and as running averages per message intensity (low, medium, high) in your music taste. With summary requests the app sends only those averages, two numbers per intensity, and only once you've answered at least twice. The server uses them in memory and doesn't store or log them. They're not sent to the AI. "Forget my taste" or turning "Songs that fit you" off stops this. |
 | Heart rate and heart rate variability, read from Health Connect | Only if you turn on Pulse in Settings and allow access in Health Connect. Read only while the app is open: from 10 minutes before to 20 minutes after a message arrived, for 10 minutes after you open a suggested song, and your 3-day average heart rate for comparison | To show you how your pulse moved around a message and while you listened | **On your phone only**, stored with the summary it belongs to and deleted with it after 7 days. Never sent to our server, Anthropic or anyone else. Never used for advertising, credit, insurance or employment decisions, and never sold. Turning Pulse off deletes every reading and returns the app's access to Health Connect. |
+| A song made from a summary ("Hear this message as music") | Only when you tap Create (or Make another) under a summary | To play you a short AI-made instrumental in the mood of the message | The app sends our server numbers and choices: the message intensity (0-10), the summary's emotion words (such as "hurt" or "tired"), the vibe and style you picked, and, if "Songs that fit you" is on, your music era, what music should do after a hard message and your check-in average for that intensity. The server turns them into a short music description made only of fixed words (for example "Instrumental piano piece, D minor, 68 BPM, opens melancholic, resolves into a calm ending") and sends only that to Stability AI. The emotion words are only looked up in a table and are never passed on. Our server doesn't store the request or the song. The song is saved **on your phone** with its summary and deleted with it (after 7 days, or when you delete the summary). |
 | An anonymous install token | The first time the app contacts the server | To apply fair-use limits and block abuse. It's a random ID, not linked to you, your phone number or your Google account. | On your phone, and checked by the server on each request. The server doesn't keep a list of tokens. |
 | Summary reports | Only if you tap "Report this summary" | To find and fix bad or harmful summaries | The summary you saw, its intensity and emotion, and your optional note. No messages and no install token. Kept up to 12 months. |
 | Technical request data (IP address, time, status code) | On each request | Security and keeping the service running | In our hosting provider's logs, up to 30 days. Message content is never logged. |
@@ -65,6 +69,11 @@ Health Connect app on Android 13 and older).
   reaches YouTube unless you tap Play, and your messages and summaries never do. You can manage
   data Google holds about you at https://myaccount.google.com/permissions.
 
+- **Stability AI** (Stable Audio) makes the songs for "Hear this message as music". It receives
+  only the fixed-word music description above, never your messages, names, summary or taste
+  answers as you gave them, and nothing at all unless you tap Create. See
+  https://stability.ai/privacy-policy.
+
 We don't sell or share your data with anyone else, or use it for advertising.
 
 ## Your choices
@@ -77,6 +86,8 @@ We don't sell or share your data with anyone else, or use it for advertising.
   off the check-in question there, or tap "Don't ask" under a summary.
 - Turn Pulse off in Settings, or remove access in Health Connect. Either way the app stops reading,
   and turning it off in the app also deletes every stored reading.
+- Don't tap Create if you'd rather not have a song made; nothing is sent to the music service
+  otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
   on the server. If you have a request, email [CONTACT EMAIL].

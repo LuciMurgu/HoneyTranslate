@@ -186,6 +186,8 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                     }
                 }
             }
+            // "Hear this message as music": tap to create, hidden without a music provider.
+            MadeSongRow(entry, state, viewModel)
             // Optional "How did this land?" question; it stays out of the way once answered.
             CheckInCard(entry, state, viewModel)
             Details(r, entry.senderName)

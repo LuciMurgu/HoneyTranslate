@@ -1,7 +1,10 @@
 package com.honeytranslate.app
 
 import android.content.Context
+import android.util.Base64
 import com.honeytranslate.core.HistoryEntry
+import com.honeytranslate.core.MadeSong
+import com.honeytranslate.core.SongResponse
 import com.honeytranslate.core.SummaryHistory
 import com.honeytranslate.core.SummaryResult
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,9 +16,13 @@ import java.io.File
  * App-wide access to recent summaries. Shared by the screens and the notification
  * listener (same process). Stores AI summaries only, never message text, in the
  * app's no-backup folder; entries older than 7 days are deleted.
+ *
+ * A song made from a summary is kept as an audio file next to it (songs/<id>.mp3)
+ * and is deleted together with its summary.
  */
 class History private constructor(context: Context) {
     private val store = SummaryHistory(File(context.noBackupFilesDir, "history.json"))
+    private val songDir = File(context.noBackupFilesDir, "songs")
     private val _entries = MutableStateFlow(store.all())
     val entries: StateFlow<List<HistoryEntry>> = _entries.asStateFlow()
 
@@ -42,9 +49,31 @@ class History private constructor(context: Context) {
         refresh()
     }
 
-    /** Re-reads the list, dropping anything that just passed 7 days. */
+    /** Saves a made song for one summary. Returns the updated entry (null if it's gone). */
+    @Synchronized
+    fun saveSong(id: String, song: SongResponse, now: Long = System.currentTimeMillis()): HistoryEntry? {
+        if (store.get(id) == null) return null
+        songDir.mkdirs()
+        val name = "$id.mp3"
+        File(songDir, name).writeBytes(Base64.decode(song.audioB64, Base64.DEFAULT))
+        val made = MadeSong(name, song.label, song.describe, song.style, song.vibe, now)
+        return update(id) { it.copy(madeSong = made) }
+    }
+
+    fun songFile(entry: HistoryEntry): File? =
+        entry.madeSong?.let { File(songDir, it.file) }?.takeIf { it.exists() }
+
+    /** Re-reads the list, dropping anything that just passed 7 days, with its song. */
+    @Synchronized
     fun refresh() {
-        _entries.value = store.all()
+        val list = store.all()
+        _entries.value = list
+        pruneSongs(list)
+    }
+
+    private fun pruneSongs(list: List<HistoryEntry>) {
+        val keep = list.mapNotNull { it.madeSong?.file }.toSet()
+        songDir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
     }
 
     companion object {

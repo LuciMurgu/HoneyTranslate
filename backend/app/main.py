@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -18,13 +19,23 @@ from typing import Literal
 import anthropic
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
 from honey_core.auth import InstallTokens, InvalidToken
 from honey_core.music import MusicBrainzCatalog
 from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
+from honey_core.schema import AfterGoal, Era, ReaderState, Vibe
+from honey_core.song_maker import (
+    SONG_LABEL,
+    SONG_LABEL_RO,
+    SongComposer,
+    SongRefused,
+    SongUnavailable,
+    composer_from_env,
+)
+from honey_core.song_recipe import STYLES, VIBES, Style, message_wave
 from honey_core.summarizer import SummarizerError
 
 app = FastAPI(title="Honey Translate API", version="0.2.0")
@@ -79,6 +90,10 @@ class Limits:
         self.register_per_ip = SlidingWindowLimiter(_env_int("HONEY_REGISTER_PER_IP_HOUR", 10), 3600)
         self.reports_per_day = SlidingWindowLimiter(_env_int("HONEY_REPORTS_PER_DAY", 20), 86_400)
         self.plays_per_day = SlidingWindowLimiter(_env_int("HONEY_PLAYS_PER_DAY", 40), 86_400)
+        # Generated songs cost money per track ($0.08 with Stable Audio 2.5), so they
+        # get their own small caps: per install, and for the whole server.
+        self.songs_per_day = SlidingWindowLimiter(_env_int("HONEY_SONGS_PER_DAY", 3), 86_400)
+        self.songs_global_day = SlidingWindowLimiter(_env_int("HONEY_SONGS_GLOBAL_DAILY", 30), 86_400)
 
 
 @lru_cache
@@ -264,3 +279,134 @@ def play(
     if match is None:
         return PlayResponse(reason="not_found")
     return PlayResponse(video_id=match.video_id)
+
+
+# --- a song made from the message ------------------------------------------
+
+
+@lru_cache
+def get_composer() -> SongComposer | None:
+    """None when HONEY_STABILITY_API_KEY is unset: the app then hides the feature."""
+    return composer_from_env()
+
+
+# Emotion words are only looked up in a fixed table (song_recipe.EMOTION_POINTS);
+# they never reach the music provider. Letters, spaces and hyphens only.
+_EMOTION = r"^(?=.{1,40}$)[^\W\d_]+(?:[ -][^\W\d_]+){0,3}$"
+
+
+class SongPoint(BaseModel):
+    valence: float = Field(ge=-1, le=1)
+    arousal: float = Field(ge=-1, le=1)
+
+
+class SongRequest(BaseModel):
+    """What the phone sends to make a song. Numbers and choices only, never messages."""
+
+    intensity: int = Field(ge=0, le=10)
+    emotions: list[str] = Field(default_factory=list, max_length=4, description="The summary's emotion words")
+    vibe: Vibe | None = Field(default=None, description="Reader's choice; null = from the message")
+    style: Style = "piano"
+    era: Era | None = None
+    after_goal: AfterGoal | None = None
+    reader_state: ReaderState | None = Field(
+        default=None, description="How the listener usually feels after messages this intense (check-in)"
+    )
+    song_point: SongPoint | None = Field(
+        default=None, description="Valence/arousal of the 'song in this message' pick, if any"
+    )
+    language: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+
+    @field_validator("emotions")
+    @classmethod
+    def _clean(cls, words: list[str]) -> list[str]:
+        out = []
+        for w in words:
+            w = " ".join(w.split())
+            if re.match(_EMOTION, w):
+                out.append(w)
+        return out
+
+
+class SongOptions(BaseModel):
+    available: bool
+    vibes: list[str] = list(VIBES)
+    styles: list[str] = list(STYLES)
+    label: str = SONG_LABEL
+
+
+class SongResponse(BaseModel):
+    audio_b64: str = Field(description="Base64 audio, played and kept on the phone only")
+    mime: str
+    duration_s: int
+    label: str = Field(description="Fixed AI-generated label to show with the player")
+    describe: str = Field(description="Short line like 'Ache to balance · piano · 68 BPM'")
+    vibe: str
+    landing_vibe: str
+    style: str
+    bpm: int
+    key: str
+    model: str
+    seed: int | None = None
+
+
+@app.post("/v1/song/options", response_model=SongOptions)
+def song_options(
+    _install: str = Depends(require_install),
+    composer: SongComposer | None = Depends(get_composer),
+) -> SongOptions:
+    """Whether the server can make songs (the app hides the button when not)."""
+    return SongOptions(available=composer is not None)
+
+
+@app.post("/v1/song", response_model=SongResponse)
+def make_song(
+    body: SongRequest,
+    install_id: str = Depends(require_install),
+    composer: SongComposer | None = Depends(get_composer),
+) -> SongResponse:
+    """Makes a short instrumental from the summary's emotional wave.
+
+    Tap-to-create only (each track costs money). The audio is returned and not
+    kept: the server stores nothing, and the provider gets only fixed music words.
+    """
+    if composer is None:
+        raise HTTPException(status_code=404, detail="Songs aren't available on this server.")
+    limits = get_limits()
+    if wait := limits.songs_global_day.hit("*"):
+        raise _too_many(wait, "Lots of songs were made today. Try again tomorrow.")
+    if wait := limits.songs_per_day.hit(install_id):
+        limits.songs_global_day.refund("*")
+        raise _too_many(wait, f"You've made {limits.songs_per_day.limit} songs today. More tomorrow.")
+    wave = message_wave(
+        body.intensity,
+        body.emotions,
+        vibe=body.vibe,
+        after_goal=body.after_goal,
+        reader_state=body.reader_state,
+        song_point=(body.song_point.valence, body.song_point.arousal) if body.song_point else None,
+    )
+    try:
+        song = composer.compose(wave, body.style, era=body.era)
+    except (SongRefused, SongUnavailable) as exc:
+        # Failed tracks aren't charged by the provider, so they don't count either.
+        limits.songs_global_day.refund("*")
+        limits.songs_per_day.refund(install_id)
+        log.warning("song generation failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Couldn't make the song right now. Try again later.") from exc
+    r = song.recipe
+    ro = (body.language or "").lower().startswith("ro")
+    return SongResponse(
+        audio_b64=song.audio_b64,
+        mime=song.mime,
+        duration_s=r.duration_s,
+        label=SONG_LABEL_RO if ro else SONG_LABEL,
+        describe=r.describe(),
+        vibe=r.vibe,
+        landing_vibe=r.landing_vibe,
+        style=r.style,
+        bpm=r.bpm,
+        key=r.key,
+        model=song.model,
+        seed=song.seed,
+    )

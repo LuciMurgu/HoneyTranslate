@@ -20,6 +20,8 @@ data class HistoryEntry(
     val playedAt: Long? = null,
     /** Optional pulse from a watch via Health Connect. Never leaves the phone. */
     val pulse: PulseSnapshot? = null,
+    /** A song made from this summary, if the reader asked for one. Audio stays on the phone. */
+    val madeSong: MadeSong? = null,
 )
 
 /**

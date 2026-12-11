@@ -61,6 +61,16 @@ class HoneyApi(
             json.decodeFromString(PlayResponse.serializer(), body)
         }
 
+    /** Whether this server can make songs from a message (the app hides the button if not). */
+    suspend fun songOptions(): SongOptions =
+        authed("/v1/song/options", "{}") { body -> json.decodeFromString(SongOptions.serializer(), body) }
+
+    /** Makes a short instrumental from the summary's numbers and the reader's choices. */
+    suspend fun makeSong(request: SongRequest): SongResponse =
+        authed("/v1/song", json.encodeToString(SongRequest.serializer(), request)) { body ->
+            json.decodeFromString(SongResponse.serializer(), body)
+        }
+
     /**
      * Wakes the server without waiting for it. Free hosting sleeps after a few idle
      * minutes, so the app pings it on open, while the user is still pasting.

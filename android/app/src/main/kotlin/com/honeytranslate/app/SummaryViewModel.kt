@@ -11,6 +11,8 @@ import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.PlayResponse
+import com.honeytranslate.core.SongMaking
+import com.honeytranslate.core.SongOptions
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryReport
 import com.honeytranslate.core.SongSignal
@@ -64,9 +66,20 @@ data class UiState(
     val taste: TasteProfile = TasteProfile(),
     /** Optional pulse from a watch (Health Connect). On only with access granted. */
     val pulse: PulseState = PulseState(),
+    /** "Hear this message as music". */
+    val songMaker: SongMakerState = SongMakerState(),
 ) {
     val screen: Screen get() = stack.last()
 }
+
+data class SongMakerState(
+    /** null until the server was asked; hidden unless it says available. */
+    val options: SongOptions? = null,
+    /** Entry id whose song is being made right now. */
+    val making: String? = null,
+    val error: String? = null,
+    val errorFor: String? = null,
+)
 
 data class PulseState(
     val enabled: Boolean = false,
@@ -309,6 +322,41 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         songSignal(slot, song, SongSignal.Played)
         history.update(entryId) { if (it.playedAt == null) it.copy(playedAt = System.currentTimeMillis()) else it }
     }
+
+    // --- a song made from the message ------------------------------------------
+
+    private var songOptionsJob: Job? = null
+
+    /** Asks the server once whether it can make songs (quietly; no answer = hidden). */
+    fun loadSongOptions() {
+        if (_state.value.songMaker.options != null || songOptionsJob?.isActive == true) return
+        songOptionsJob = viewModelScope.launch {
+            val options = runCatching { settings.api().songOptions() }.getOrNull() ?: return@launch
+            _state.update { it.copy(songMaker = it.songMaker.copy(options = options)) }
+        }
+    }
+
+    /** Tap-to-create only: each track costs money, so nothing is ever made automatically. */
+    fun makeSong(entry: HistoryEntry, vibe: String?, style: String) {
+        val s = _state.value
+        if (s.songMaker.making != null || !SongMaking.allowed(entry.result)) return
+        tasteStore.setSongStyle(style)
+        _state.update { it.copy(songMaker = it.songMaker.copy(making = entry.id, error = null, errorFor = null)) }
+        viewModelScope.launch {
+            val error = try {
+                val song = settings.api().makeSong(SongMaking.request(entry.result, tasteStore.profile.value, vibe, style))
+                history.saveSong(entry.id, song)
+                null
+            } catch (e: HoneyApiException) {
+                e.message ?: "Couldn't make the song right now."
+            } catch (e: IllegalArgumentException) {
+                "The song arrived damaged. Try again later."
+            }
+            _state.update { it.copy(songMaker = it.songMaker.copy(making = null, error = error, errorFor = error?.let { entry.id })) }
+        }
+    }
+
+    fun songFile(entry: HistoryEntry) = history.songFile(entry)
 
     // --- check-in ---------------------------------------------------------------
 

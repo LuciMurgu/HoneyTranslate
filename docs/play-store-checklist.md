@@ -89,6 +89,17 @@ under the same "Other user-generated content" row as music taste. If a reviewer 
 data, the cautious alternative is adding "Health and fitness > Health info" as collected,
 ephemeral, optional, for Personalization.
 
+**Songs made from a message** ("Hear this message as music", optional, only after tapping Create):
+the request carries the intensity, the summary's emotion words, the chosen vibe and style and, with
+personalization on, the same taste answers as above. It is processed in memory only and the
+generated audio is returned and saved on the phone, never on the server. Answer it under the same
+"App activity > Other user-generated content" row (Optional; App functionality, Personalization);
+no new row is needed. Stability AI receives only a fixed-word music description (style, key, tempo,
+mood words), which is not user data, and is a service provider, so not "sharing". The songs are
+AI-generated content: they're labelled in the app ("AI-made instrumental … not advice"), and the
+"Report this summary" flow is on the same screen. If the lyrics option is ever added, revisit this
+answer, because a description of the story would then leave the device.
+
 **Pulse (Health Connect)** is **not collected**: heart rate and HRV are read and kept on the phone and
 never transmitted. Play's Data safety form only covers data that leaves the device, so don't list
 "Health and fitness > Fitness info" or "Health info" for it. If pulse ever starts leaving the phone,

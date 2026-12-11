@@ -31,3 +31,10 @@ services:
         value: "20"
       - key: HONEY_LIMIT_PER_DAY
         value: "60"
+      # Songs made from a message: off until you add HONEY_STABILITY_API_KEY in the
+      # Render dashboard (Environment). Cap: 10 songs a day for the whole server
+      # (about $0.80 a day at most), 3 per phone.
+      - key: HONEY_SONGS_GLOBAL_DAILY
+        value: "10"
+      - key: HONEY_SONGS_PER_DAY
+        value: "3"
