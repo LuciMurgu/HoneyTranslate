@@ -99,7 +99,12 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Dots(step, 4)
             Spacer(Modifier.weight(1f))
-            if (step in 1..2) TextButton(onClick = { step += 1 }) { Text("Skip", color = Deep.TextDim) }
+            if (step in 1..2) {
+                TextButton(onClick = {
+                    if (step == 1) viewModel.skipTaste() // no music questions later on the result screen
+                    step += 1
+                }) { Text("Skip", color = Deep.TextDim) }
+            }
         }
         AnimatedContent(
             targetState = step,

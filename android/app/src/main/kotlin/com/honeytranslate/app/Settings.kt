@@ -31,6 +31,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_ONBOARDING, consentGiven)
         set(v) = prefs.edit().putBoolean(KEY_ONBOARDING, v).apply()
 
+    /** The one-time "make it yours" invitation was answered (opened or declined for good). */
+    var improveInviteDone: Boolean
+        get() = prefs.getBoolean(KEY_IMPROVE, false)
+        set(v) = prefs.edit().putBoolean(KEY_IMPROVE, v).apply()
+
     /** Automatic summaries of incoming messages (needs notification access). */
     var autoEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO, false)
@@ -69,6 +74,7 @@ class Settings(context: Context) {
     companion object {
         private const val KEY_TOKEN = "install_token"
         private const val KEY_ONBOARDING = "onboarding_done"
+        private const val KEY_IMPROVE = "improve_invite_done"
         private const val KEY_AUTO = "auto_enabled"
         private const val KEY_PULSE = "pulse_enabled"
         private const val KEY_AUTO_PACKAGES = "auto_packages"

@@ -111,6 +111,8 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                 }
                 Spacer(Modifier.height(22.dp))
                 AutoStatusCard(state) { viewModel.navigate(Screen.Settings) }
+                // Once they've had a couple of summaries and caught their breath, offer the extras once.
+                if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,

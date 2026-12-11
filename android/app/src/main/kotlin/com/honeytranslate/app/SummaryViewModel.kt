@@ -31,6 +31,8 @@ sealed interface Screen {
     data object Settings : Screen
     /** The short music-taste onboarding (also opened again from Settings). */
     data object Taste : Screen
+    /** Optional extras, offered once the person has settled in. */
+    data object Improve : Screen
     data class Result(val entryId: String) : Screen
 }
 
@@ -50,6 +52,7 @@ data class UiState(
     /** The AI-processing pop-up is showing (asked just before the first summary). */
     val askConsent: Boolean = false,
     val onboardingDone: Boolean = false,
+    val improveInviteDone: Boolean = false,
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
@@ -82,6 +85,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             // the first songs, so nothing stands between a person and their first summary.
             stack = listOf(if (settings.onboardingDone) Screen.Home else Screen.Onboarding),
             onboardingDone = settings.onboardingDone,
+            improveInviteDone = settings.improveInviteDone,
             taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
@@ -150,6 +154,17 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun finishOnboarding() {
         settings.onboardingDone = true
         _state.update { it.copy(onboardingDone = true, stack = listOf(Screen.Home)) }
+    }
+
+    /** "Make it yours": opening it or saying no both retire the invitation for good. */
+    fun openImprove() {
+        answerImproveInvite()
+        navigate(Screen.Improve)
+    }
+
+    fun answerImproveInvite() {
+        settings.improveInviteDone = true
+        _state.update { it.copy(improveInviteDone = true) }
     }
 
     /** Step 2: the few music taps. Typing artists is left for Settings. */

@@ -184,8 +184,6 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                             modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-                    // The music questions are offered here, once, after the first songs.
-                    if (!state.taste.onboardingSeen && state.taste.enabled) TasteInvite(viewModel)
                 }
             }
             // Optional "How did this land?" question; it stays out of the way once answered.

@@ -75,6 +75,7 @@ fun AppRoot(viewModel: SummaryViewModel) {
                 Screen.Paste -> PasteScreen(state, viewModel)
                 Screen.Settings -> SettingsScreen(state, viewModel)
                 Screen.Taste -> TasteScreen(state.taste, onDone = viewModel::finishTaste, onSkip = viewModel::skipTaste)
+                Screen.Improve -> ImproveScreen(state, viewModel)
                 is Screen.Result -> ResultScreen(state, screen.entryId, viewModel)
             }
         }
@@ -84,7 +85,7 @@ fun AppRoot(viewModel: SummaryViewModel) {
 
 private fun depth(s: Screen): Int = when (s) {
     Screen.Onboarding, Screen.Home -> 0
-    Screen.Paste, Screen.Settings, is Screen.Result -> 1
+    Screen.Paste, Screen.Settings, Screen.Improve, is Screen.Result -> 1
     Screen.Taste -> 2
 }
 
