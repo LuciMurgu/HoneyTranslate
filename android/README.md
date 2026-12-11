@@ -10,6 +10,18 @@ Kotlin + Jetpack Compose. Step 2 of the roadmap: the share-sheet version.
    intensity (0-10), how the sender may be feeling, a summary, key points and the AI disclaimer.
 3. Nothing is stored. Only the server address, optional app key and your chat name are saved.
 
+### Automatic summaries (optional, step 3)
+
+Turn on **Automatic summaries** on the main screen and grant notification access when Android asks.
+For the chat apps you tick (WhatsApp and Google Messages by default), the app reads incoming one-to-one
+message notifications. When a conversation goes quiet for 20 seconds after a long burst
+(400+ characters or 5+ messages from them), it sends the burst for summarizing and posts a notification:
+`Ana · intensity 7/10 · hurt`. Tapping it opens the full result. Group chats are skipped, short exchanges are
+ignored, and message text is only held in memory until it's summarized or dropped.
+
+Play Store note: notification access is allowed for this use, but it has to be declared and justified
+in the Play Console, with a prominent in-app disclosure (the consent card plus this toggle).
+
 WhatsApp copies of several messages (`[date, time] Name: text`) and chat exports (`date, time - Name: text`)
 are split into separate messages. Set **Your name in chats** in Settings so your own messages are marked as yours.
 

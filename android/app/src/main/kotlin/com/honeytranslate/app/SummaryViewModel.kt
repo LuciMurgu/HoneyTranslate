@@ -30,6 +30,9 @@ data class UiState(
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
+    val autoEnabled: Boolean = false,
+    val autoPackages: Set<String> = emptySet(),
+    val notificationAccess: Boolean = false,
 )
 
 class SummaryViewModel(app: Application) : AndroidViewModel(app) {
@@ -40,6 +43,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             serverUrl = settings.serverUrl,
             appKey = settings.appKey,
             myName = settings.myName,
+            autoEnabled = settings.autoEnabled,
+            autoPackages = settings.autoPackages,
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -80,6 +85,27 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         _state.update { it.copy(input = "", status = SummaryStatus.Idle) }
     }
+
+    /** A result opened from a "summary ready" notification. */
+    fun showResult(json: String) {
+        val result = runCatching { HoneyApi.json.decodeFromString(SummaryResult.serializer(), json) }.getOrNull()
+            ?: return
+        job?.cancel()
+        _state.update { it.copy(input = "", status = SummaryStatus.Done(result)) }
+    }
+
+    fun setAutoEnabled(enabled: Boolean) {
+        settings.autoEnabled = enabled
+        _state.update { it.copy(autoEnabled = enabled) }
+    }
+
+    fun toggleAutoPackage(pkg: String) {
+        val next = _state.value.autoPackages.let { if (pkg in it) it - pkg else it + pkg }
+        settings.autoPackages = next
+        _state.update { it.copy(autoPackages = next) }
+    }
+
+    fun refreshNotificationAccess(granted: Boolean) = _state.update { it.copy(notificationAccess = granted) }
 
     fun openSettings(open: Boolean) = _state.update { it.copy(showSettings = open) }
 
