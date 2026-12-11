@@ -529,6 +529,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     private fun readInOrder(keys: List<String>) {
         pastJob?.cancel()
         pastJob = viewModelScope.launch {
+            var firstAt: Long? = null
             keys.forEachIndexed { i, key ->
                 val w = _state.value.past.waiting.firstOrNull { it.key == key } ?: return@forEachIndexed
                 _state.update { it.copy(past = it.past.copy(busy = key, queued = keys.size - i - 1, problem = null)) }
@@ -536,7 +537,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                     val result = settings.api().summarize(
                         SummaryRequest(w.moment.messages, w.other, taste = tasteStore.hints(), songWords = settings.messageWords)
                     )
-                    val added = history.add(result, w.other, w.moment.messages.size, automatic = false)
+                    // Read newest first; each older one goes just under it, so the list stays in order.
+                    val added = history.add(result, w.other, w.moment.messages.size, automatic = false, createdAt = firstAt?.let { it - i })
+                    if (firstAt == null) firstAt = added.createdAt
                     val sent = (w.moment.end ?: w.moment.start)?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
                     history.update(added.id) { it.copy(sourceApp = "com.whatsapp", sentAt = sent) }
                     _state.update {
