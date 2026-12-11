@@ -702,11 +702,12 @@ def main() -> int:
         for i in range(3):
             swipe_up()
             rec["shots"].append(shot(f"settings-scroll-{i + 1}"))
-        mk = wait_for("Make it yours", timeout=3)
-        if mk:
-            tap_node(mk)
-            rec["shots"].append(shot("make-it-yours"))
-            back()
+        for _ in range(4):
+            swipe_down()
+        tap("Make it yours", exact=True, scroll=3)
+        assert wait_for("Want it to fit you better?", "Show me", "Artists you love", timeout=5), "Make it yours didn't open"
+        rec["shots"].append(shot("make-it-yours"))
+        back()
 
     @step("Back behaviour: Settings -> list -> leaves the app")
     def back_behaviour(rec):
