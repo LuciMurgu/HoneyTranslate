@@ -35,8 +35,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        intent?.getStringExtra(SummaryNotifier.EXTRA_RESULT_JSON)?.let {
-            viewModel.showResult(it)
+        intent?.getStringExtra(SummaryNotifier.EXTRA_RESULT_TOKEN)?.let {
+            viewModel.showStoredResult(it)
             return
         }
         val text = when (intent?.action) {

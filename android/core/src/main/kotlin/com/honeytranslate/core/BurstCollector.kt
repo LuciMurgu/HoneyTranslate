@@ -5,7 +5,8 @@ package com.honeytranslate.core
  * a burst is "long enough" to be worth summarizing.
  *
  * Chat apps re-post the whole recent history in every notification, so messages
- * are de-duplicated by (timestamp, text).
+ * are de-duplicated by (timestamp, hash of text). Only the hash is kept for that,
+ * so no message text stays in memory after a burst is summarized or dropped.
  */
 class BurstCollector(
     private val minChars: Int = 400,
@@ -22,7 +23,7 @@ class BurstCollector(
     )
 
     private class Conversation(var senderName: String?) {
-        val seen = LinkedHashSet<Pair<Long, String>>()
+        val seen = LinkedHashSet<Pair<Long, Int>>()
         val messages = mutableListOf<Incoming>()
         var lastArrival = 0L
     }
@@ -37,7 +38,7 @@ class BurstCollector(
         var added = false
         for (m in items) {
             if (m.text.isBlank()) continue
-            if (conv.seen.add(m.timeMillis to m.text)) {
+            if (conv.seen.add(m.timeMillis to m.text.hashCode())) {
                 if (conv.seen.size > MAX_SEEN) conv.seen.remove(conv.seen.first())
                 conv.messages += m
                 added = true

@@ -27,9 +27,14 @@ def get_summarizer() -> Summarizer:
 
 
 def check_app_key(x_honey_key: str | None = Header(default=None)) -> None:
+    """Fail closed: without HONEY_APP_KEY the API refuses requests, unless local
+    development is switched on explicitly with HONEY_DEV_NO_KEY=1. Otherwise a
+    deployed server with a forgotten env var is a free, open Claude proxy."""
     expected = os.environ.get("HONEY_APP_KEY")
     if not expected:
-        return  # local development: no key configured
+        if os.environ.get("HONEY_DEV_NO_KEY") == "1":
+            return
+        raise HTTPException(status_code=503, detail="Server is not configured (HONEY_APP_KEY)")
     if not x_honey_key or not secrets.compare_digest(x_honey_key, expected):
         raise HTTPException(status_code=401, detail="Missing or wrong X-Honey-Key")
 

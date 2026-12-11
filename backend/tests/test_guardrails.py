@@ -28,3 +28,21 @@ def test_strip_removes_only_advice_sentences():
     clean, changed = strip_advice(text)
     assert changed
     assert clean == "He is upset about the bill. He wants to talk."
+
+
+def test_emotion_words_do_not_excuse_advice():
+    # "feels" is not attribution: the advice after it must still be caught.
+    assert contains_advice("She feels hurt; you should apologize.")
+    assert contains_advice("You should call. She says so.")
+    assert not contains_advice("\"You must apologize\", he wrote.")
+
+
+def test_more_advice_phrasings():
+    assert contains_advice("Maybe you could call her tonight.")
+    assert contains_advice("It would be a good idea to wait until morning.")
+    assert contains_advice("Ar fi bine să îi scrii mâine.")
+
+
+def test_semicolon_clause_is_stripped_alone():
+    clean, changed = strip_advice("She is hurt; you should apologize. She wants to talk.")
+    assert changed and clean == "She is hurt; She wants to talk."
