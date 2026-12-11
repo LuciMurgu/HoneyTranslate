@@ -2,14 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:label="Fake chat (test)">
-        <!-- adb shell am start -n com.whatsapp/com.honeytranslate.fakechat.PostActivity
-             --es who Alex --es texts "first|second|third" [--ez group true] [--es tag t1] -->
+        <!-- Driven by tools/e2e/run_e2e.py with am start; see PostActivity and ShareActivity. -->
         <activity
             android:name="com.honeytranslate.fakechat.PostActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- adb shell am start -n com.whatsapp/com.honeytranslate.fakechat.ShareActivity
-             --es kind export|zip|shot [--es chat Alex|Ioana|Family] -->
         <activity
             android:name="com.honeytranslate.fakechat.ShareActivity"
             android:exported="true"
