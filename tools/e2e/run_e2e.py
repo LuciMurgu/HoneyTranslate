@@ -574,10 +574,21 @@ def main() -> int:
         row = find(nodes, "Sample conversation", exact=True)
         if row and not find(nodes, "Report", exact=True):
             tap_node(row)
-        c = wait_for("Create", timeout=8, exact=True)
-        assert c, "no Create button"
-        tap_node(c)
-        if wait_for("Sing it with words?", timeout=4):
+        # The earlier "No words" is remembered: switch this one to words in its choices.
+        sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=8)
+        assert sub, "no Make a song row"
+        if "instrumental" in sub.label:
+            tap_node(sub)
+            w = wait_for("With words", timeout=6, exact=True)
+            assert w, "no 'With words' choice"
+            tap_node(w)
+            rec["shots"].append(shot("song-choices"))
+            creates = [n for n in dump() if n.label == "Create"]
+            assert creates, "no Create in the choices"
+            tap_node(max(creates, key=lambda n: n.bounds[1]))
+        else:
+            tap("Create", exact=True)
+        if wait_for("Sing it with words?", timeout=5):
             tap("Sing it", exact=True)
         sung = wait_for("Show the words", "Hide the words", timeout=90)
         rec["shots"].append(shot("song-with-words"))
