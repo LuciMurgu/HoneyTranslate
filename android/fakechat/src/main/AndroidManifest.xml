@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:label="Fake chat (test)">
+        <!-- Driven by tools/e2e/run_e2e.py with am start; see PostActivity and ShareActivity. -->
+        <activity
+            android:name="com.honeytranslate.fakechat.PostActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="com.honeytranslate.fakechat.ShareActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider
+            android:name="com.honeytranslate.fakechat.Files"
+            android:authorities="com.whatsapp.e2efiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

@@ -173,6 +173,9 @@ class HoneyApi(
             429 -> detail ?: "The AI service is busy. Try again in a moment."
             413 -> "These messages are too long to summarize at once. Try sharing fewer."
             422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
+            // Server-side problems: the server's own wording ("Server is not configured
+            // (HONEY_APP_KEY)", "AI service error") is meant for whoever runs it, not the reader.
+            in 500..599 -> "Honey Translate's server is having trouble right now. Try again in a few minutes."
             else -> detail ?: "Something went wrong (error $code)."
         }
     }

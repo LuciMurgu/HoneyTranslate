@@ -126,7 +126,9 @@ data class SummaryResult(
 /** One screenshot of a chat, as a base64 JPEG. Sent for one request, never stored. */
 @Serializable
 data class ScreenshotImage(
-    @SerialName("media_type") val mediaType: String = "image/jpeg",
+    // No default value on purpose: the client's Json leaves out fields that equal their
+    // default, and the server requires media_type (it answered 422 to every screenshot).
+    @SerialName("media_type") val mediaType: String,
     val data: String,
 )
 

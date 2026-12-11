@@ -50,7 +50,8 @@ object ChatExport {
         data object Nobody : Who
     }
 
-    data class Parsed(val lines: List<Line>) {
+    /** [groupNotes]: WhatsApp's own notes showed a group ("created group", "added", ...). */
+    data class Parsed(val lines: List<Line>, val groupNotes: Boolean = false) {
         /** People who wrote, most messages first. */
         val senders: List<String> =
             lines.groupingBy { it.sender }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
@@ -86,6 +87,14 @@ object ChatExport {
         RegexOption.IGNORE_CASE,
     )
 
+    /** WhatsApp's notes that only appear in group chats (English and Romanian exports). */
+    private val groupNote = Regex(
+        """(created group|created this group|changed the group|changed this group's| added | removed |""" +
+            """joined using this group's invite link|a creat grupul|a schimbat (subiectul|descrierea|pictograma) grupului|""" +
+            """a adăugat|a eliminat|s-a alăturat folosind linkul de invitație)""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private class Raw(
         val a: Int, val b: Int, val c: Int, val aLen: Int,
         val hour: Int, val minute: Int, val second: Int, val ampm: Char?,
@@ -96,6 +105,7 @@ object ChatExport {
 
     fun parse(text: String): Parsed {
         val drafts = mutableListOf<Draft>()
+        var groupNotes = false
         for (rawLine in text.lineSequence()) {
             val line = oddSpace.replace(invisible.replace(rawLine, ""), " ").trimEnd()
             val m = bracketed.matchEntire(line) ?: dashed.matchEntire(line)
@@ -111,6 +121,7 @@ object ChatExport {
                 val colon = raw.rest.indexOf(": ").takeIf { it in 1..60 }
                     ?: raw.rest.indexOf(':').takeIf { it in 1..60 && it == raw.rest.trimEnd().lastIndex }
                 if (colon == null) {
+                    if (groupNote.containsMatchIn(raw.rest)) groupNotes = true
                     drafts += Draft(raw, null, StringBuilder()) // WhatsApp's own note: kept only to end the previous message
                 } else {
                     drafts += Draft(raw, raw.rest.substring(0, colon).trim(), StringBuilder(raw.rest.substring(colon + 1).trim()))
@@ -134,7 +145,7 @@ object ChatExport {
             val body = clean(d.text.toString()) ?: return@mapNotNull null
             Line(sender, body, timeOf(d.raw, monthFirst), d.raw.stamp)
         }
-        return Parsed(lines)
+        return Parsed(lines, groupNotes)
     }
 
     private fun clean(text: String): String? {
@@ -167,7 +178,10 @@ object ChatExport {
         if (people.isEmpty()) return Who.Nobody
         // A spurious "sender" (a note with a colon in it) shows up once; real people write more.
         val regulars = people.filter { (parsed.counts[it] ?: 0) >= 2 }
-        if (regulars.size >= 3) return Who.Group
+        if (parsed.groupNotes || regulars.size >= 3) return Who.Group
+        // Three or more people, and the chat's name ("WhatsApp Chat with Family") is none of them.
+        val hintLow = hint?.lowercase().orEmpty()
+        if (people.size >= 3 && hintLow.isNotBlank() && people.none { hintLow.contains(it.lowercase()) }) return Who.Group
         val two = (if (regulars.size == 2) regulars else people.take(2))
         val me = myName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it != "me" }
         val h = hint?.lowercase().orEmpty()

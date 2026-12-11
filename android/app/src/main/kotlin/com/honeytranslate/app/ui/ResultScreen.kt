@@ -259,10 +259,21 @@ internal fun feelingLine(r: SummaryResult): String {
         .filter { it.isNotBlank() }
         .distinct()
         .take(2)
-    return when (feelings.size) {
-        0 -> "A message with feeling in it."
-        1 -> "They may be feeling ${feelings[0]}."
-        else -> "They may be feeling ${feelings[0]} and ${feelings[1]}."
+    // The feeling words come in the message's language, so the sentence around them must too.
+    val lang = r.language.lowercase()
+    return when {
+        lang.startsWith("ro") -> when (feelings.size) {
+            0 -> "Un mesaj cu multă emoție în el."
+            1 -> "S-ar putea să se simtă ${feelings[0]}."
+            else -> "S-ar putea să se simtă ${feelings[0]} și ${feelings[1]}."
+        }
+        !lang.startsWith("en") && feelings.isNotEmpty() ->
+            feelings.joinToString(" · ").replaceFirstChar { it.uppercase() }
+        else -> when (feelings.size) {
+            0 -> "A message with feeling in it."
+            1 -> "They may be feeling ${feelings[0]}."
+            else -> "They may be feeling ${feelings[0]} and ${feelings[1]}."
+        }
     }
 }
 

@@ -36,7 +36,8 @@ Never add, guess or summarize text."""
 
 
 class ScreenshotImage(BaseModel):
-    media_type: Literal["image/jpeg", "image/png", "image/webp"]
+    # Defaults to JPEG: app builds up to 0.1.4 left this field out (and every screenshot failed).
+    media_type: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
     data: str = Field(min_length=100, max_length=MAX_IMAGE_B64, description="Base64 image")
 
     @field_validator("data")
