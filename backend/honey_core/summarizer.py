@@ -1,0 +1,118 @@
+"""Calls Claude and turns its structured output into a SummaryResult."""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any
+
+import anthropic
+
+from .guardrails import strip_advice
+from .prompt import SYSTEM_PROMPT, render_conversation
+from .schema import ModelOutput, SummaryRequest, SummaryResult
+
+log = logging.getLogger(__name__)
+
+DEFAULT_MODEL = os.environ.get("HONEY_MODEL", "claude-opus-5-5")
+
+DISCLAIMER = (
+    "This is an AI-generated summary. It may be inaccurate or miss context, "
+    "and it is not advice. Read the original messages for the full picture."
+)
+DISCLAIMER_RO = (
+    "Acesta este un rezumat generat de AI. Poate fi inexact sau poate omite context "
+    "și nu reprezintă un sfat. Citește mesajele originale pentru imaginea completă."
+)
+_DISCLAIMERS = {"en": DISCLAIMER, "ro": DISCLAIMER_RO}
+
+# Not relationship advice: a fixed, standard pointer shown only when the text
+# mentions self-harm or danger. The app shows local helpline numbers with it.
+SAFETY_NOTE = (
+    "These messages mention possible harm or danger. If someone may be at risk, "
+    "contact local emergency services or a crisis line."
+)
+SAFETY_NOTE_RO = (
+    "Aceste mesaje menționează un posibil pericol. Dacă cineva poate fi în pericol, "
+    "contactează serviciile de urgență (112) sau o linie de criză."
+)
+
+
+class SummarizerError(RuntimeError):
+    """Raised when Claude declines or returns something unusable."""
+
+
+class Summarizer:
+    def __init__(
+        self,
+        client: Any | None = None,
+        model: str = DEFAULT_MODEL,
+        effort: str = "low",
+    ) -> None:
+        # Zero-arg client picks up ANTHROPIC_API_KEY or an `ant auth login` profile.
+        self.client = client if client is not None else anthropic.Anthropic()
+        self.model = model
+        self.effort = effort
+
+    def summarize(self, request: SummaryRequest) -> SummaryResult:
+        user_text = render_conversation(
+            request.messages, request.sender_name, request.output_language
+        )
+        response = self.client.beta.messages.parse(
+            model=self.model,
+            max_tokens=4000,
+            # Prompt-cached: the system prompt is identical on every call.
+            system=[
+                {
+                    "type": "text",
+                    "text": SYSTEM_PROMPT,
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ],
+            messages=[{"role": "user", "content": user_text}],
+            output_format=ModelOutput,
+            output_config={"effort": self.effort},
+            # If a safety classifier declines (e.g. message mentions violence),
+            # the API re-runs on a fallback model instead of returning nothing.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+
+        if response.stop_reason == "refusal":
+            raise SummarizerError("The model declined to summarize this conversation.")
+        if response.stop_reason == "max_tokens":
+            raise SummarizerError("The summary was cut off. Try fewer messages.")
+        parsed: ModelOutput | None = response.parsed_output
+        if parsed is None:
+            raise SummarizerError("The model returned no structured output.")
+
+        return self._finalize(parsed, served_by=response.model)
+
+    @staticmethod
+    def _finalize(parsed: ModelOutput, served_by: str) -> SummaryResult:
+        data = parsed.model_dump()
+        filtered = False
+        for field in ("summary", "intensity_reason"):
+            data[field], changed = strip_advice(data[field])
+            filtered |= changed
+        data["emotional_state"]["description"], changed = strip_advice(
+            data["emotional_state"]["description"]
+        )
+        filtered |= changed
+        kept_points = [p for p in data["key_points"] if strip_advice(p)[0]]
+        filtered |= len(kept_points) != len(data["key_points"])
+        data["key_points"] = kept_points
+        if filtered:
+            # Log that it happened, never the content.
+            log.warning("advice-like text removed from model output")
+
+        lang = (data.get("language") or "en").lower()[:2]
+        return SummaryResult(
+            **data,
+            disclaimer=_DISCLAIMERS.get(lang, DISCLAIMER),
+            advice_filtered=filtered,
+            safety_note=(SAFETY_NOTE_RO if lang == "ro" else SAFETY_NOTE)
+            if data["mentions_safety_concern"]
+            else None,
+            model=served_by,
+        )
