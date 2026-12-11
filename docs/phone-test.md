@@ -25,8 +25,9 @@ In the repo: Settings > Secrets and variables > Actions > **New repository secre
 - `HONEY_SERVER_URL` = the Render URL
 - `HONEY_APP_KEY` = the `HONEY_APP_KEY` value from Render
 
-Then Actions > **Phone test build** > **Run workflow** (branch `claude/project-thread-gx5hvl`).
-It builds the APK into a private draft release `phone-test` and runs the live eval.
+The next push to the branch builds the APK into a private draft release `phone-test`
+(a commit message containing `[eval]` also runs the live eval against the server). Once this
+workflow is on `main`, Actions > **Phone test build** > **Run workflow** does both.
 
 ## 3. Install on the Pixel
 
