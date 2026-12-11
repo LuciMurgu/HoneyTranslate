@@ -22,6 +22,8 @@ data class HistoryEntry(
     val pulse: PulseSnapshot? = null,
     /** A song made from this summary, if the reader asked for one. Audio stays on the phone. */
     val madeSong: MadeSong? = null,
+    /** The chat app it came from (package name), to open the original conversation there. */
+    val sourceApp: String? = null,
 )
 
 /**

@@ -109,7 +109,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                     }
                 }
                 Text(
-                    "Headings use the Fraunces typeface (SIL Open Font License).",
+                    "Headings use the Inter Tight typeface (SIL Open Font License).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp),

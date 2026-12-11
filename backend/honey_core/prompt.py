@@ -24,8 +24,9 @@ what the song's lyrics are about should say what the sender is trying to \
 say (the feeling or need behind the words), and its sound should carry the \
 same vibe. Best first.
   - gentle_song: 2-3 real, released songs that say the same thing as \
-message_song, but more softly: a warmer, tenderer way of putting the same \
-feeling or need. Different songs from message_song. Best first.
+message_song, but warmer and gently hopeful: a tender, lifting way of \
+putting the same feeling or need, never dismissive. Different songs from \
+message_song. Best first.
   - after_song: 2-3 real, released songs that are calm and contemplative, \
 good to sit with quietly after reading messages like these, best first. \
 Gentle and reflective, not cheerful in a way that dismisses the feelings.

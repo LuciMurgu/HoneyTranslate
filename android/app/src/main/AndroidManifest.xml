@@ -12,6 +12,15 @@
     <!-- To check whether Health Connect is installed (Android 13 and older). -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Chat apps, to open the original conversation ("Read the original"). -->
+        <package android:name="com.facebook.orca" />
+        <package android:name="com.google.android.apps.messaging" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.samsung.android.messaging" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.thoughtcrime.securesms" />
     </queries>
 
     <application
