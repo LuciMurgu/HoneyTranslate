@@ -403,6 +403,11 @@ def main() -> int:
         dismiss_anr(dump())
         sh(f"am start -W -n {ACTIVITY}")
         assert wait_for("made easy to read", timeout=30), "first screen (example) not shown"
+        # A freshly booted emulator sometimes shows "Pixel Launcher isn't responding" on top.
+        for _ in range(3):
+            if not find(dump(), "Example", exact=True):
+                dismiss_anr(dump())
+                time.sleep(2)
         assert find(dump(), "Example", exact=True), "the example summary isn't labelled as an example"
         assert find(dump(), "AI summary"), "the example has no AI label"
         rec["shots"].append(shot("first-run-example"))
