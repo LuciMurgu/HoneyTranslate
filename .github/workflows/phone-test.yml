@@ -63,12 +63,10 @@ jobs:
         working-directory: android
         run: |
           # Without the secrets the APK still builds; then enter the server in the app's Settings.
-          if [ -n "$HONEY_SERVER_URL" ] && [ -n "$HONEY_APP_KEY" ]; then
-            ./gradlew --no-daemon :app:assembleDebug \
-              "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY"
-          else
-            ./gradlew --no-daemon :app:assembleDebug
-          fi
+          args=()
+          [ -n "$HONEY_SERVER_URL" ] && args+=("-Phoney.serverUrl=$HONEY_SERVER_URL")
+          [ -n "$HONEY_APP_KEY" ] && args+=("-Phoney.appKey=$HONEY_APP_KEY")
+          ./gradlew --no-daemon :app:assembleDebug "${args[@]}"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/HoneyTranslate-test.apk"
       - name: Replace the draft release
         env:
@@ -90,9 +88,10 @@ jobs:
       run:
         working-directory: backend
     steps:
+      # Checkout first: the job's working directory (backend/) only exists after it.
+      - uses: actions/checkout@v4
       - name: Check the server secrets
         run: test -n "$HONEY_SERVER_URL" && test -n "$HONEY_APP_KEY"
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -102,4 +101,10 @@ jobs:
           for i in $(seq 1 18); do curl -fs --max-time 20 "$HONEY_SERVER_URL/health" && exit 0; sleep 10; done
           echo "Server did not answer /health"; exit 1
       - name: Live eval (8 synthetic conversations)
-        run: python -m evals.run_eval --server
+        run: |
+          set -o pipefail
+          python -m evals.run_eval --server 2>&1 | tee "$RUNNER_TEMP/eval.txt"
+      - name: Eval summary
+        if: always()
+        run: |
+          { echo "## Live eval against the test server"; echo '```'; cat "$RUNNER_TEMP/eval.txt" 2>/dev/null || echo "Eval did not run"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
