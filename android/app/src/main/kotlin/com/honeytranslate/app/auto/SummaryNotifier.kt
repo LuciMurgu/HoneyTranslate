@@ -13,12 +13,16 @@ import androidx.core.content.ContextCompat
 import com.honeytranslate.app.MainActivity
 import com.honeytranslate.app.R
 import com.honeytranslate.core.SummaryResult
-import com.honeytranslate.core.toJson
+import com.honeytranslate.core.ResultStore
+import com.honeytranslate.core.shownDisclaimer
 
 /** Posts Honey Translate's own "summary ready" notification. */
 object SummaryNotifier {
     private const val CHANNEL_ID = "summaries"
-    const val EXTRA_RESULT_JSON = "com.honeytranslate.app.RESULT_JSON"
+    const val EXTRA_RESULT_TOKEN = "com.honeytranslate.app.RESULT_TOKEN"
+
+    /** In-memory results the notifications point at (see ResultStore for why). */
+    val results = ResultStore()
 
     fun ensureChannel(context: Context) {
         val channel = NotificationChannel(
@@ -40,16 +44,22 @@ object SummaryNotifier {
         val body = buildString {
             result.safetyNote?.let { append(it).append("\n\n") }
             append(result.summary)
-            append("\n\n").append(result.disclaimer)
+            append("\n\n").append(result.shownDisclaimer)
         }
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_RESULT_JSON, result.toJson())
+            putExtra(EXTRA_RESULT_TOKEN, results.put(result))
         }
         val id = conversationKey.hashCode()
         val pending = PendingIntent.getActivity(
             context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // On the lock screen, show only that a summary is ready, never its content.
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Honey Translate")
+            .setContentText("New AI summary. Unlock to read it.")
+            .build()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -59,6 +69,8 @@ object SummaryNotifier {
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
     }

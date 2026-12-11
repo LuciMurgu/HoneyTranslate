@@ -2,6 +2,7 @@ package com.honeytranslate.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -22,30 +23,42 @@ class HoneyApi(
     }
 
     suspend fun summarize(request: SummaryRequest): SummaryResult = withContext(Dispatchers.IO) {
-        val url = URL(baseUrl.trimEnd('/') + "/v1/summarize")
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 10_000
-            readTimeout = timeoutMs
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
-            appKey?.takeIf { it.isNotBlank() }?.let { setRequestProperty("X-Honey-Key", it) }
-        }
+        var conn: HttpURLConnection? = null
         try {
-            conn.outputStream.use { it.write(json.encodeToString(SummaryRequest.serializer(), request).toByteArray()) }
-            val code = conn.responseCode
+            // Inside the try: a malformed server address must become a friendly error,
+            // not an uncaught exception that crashes the app or the listener service.
+            val url = URL(baseUrl.trim().trimEnd('/') + "/v1/summarize")
+            val c = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = timeoutMs
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+                appKey?.takeIf { it.isNotBlank() }?.let { setRequestProperty("X-Honey-Key", it) }
+            }
+            conn = c
+            c.outputStream.use { it.write(json.encodeToString(SummaryRequest.serializer(), request).toByteArray()) }
+            val code = c.responseCode
             if (code in 200..299) {
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val body = c.inputStream.bufferedReader().use { it.readText() }
                 json.decodeFromString(SummaryResult.serializer(), body)
             } else {
-                val body = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val body = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw HoneyApiException(errorMessage(code, body), code)
             }
+        } catch (e: HoneyApiException) {
+            throw e
         } catch (e: IOException) {
             throw HoneyApiException("Can't reach the Honey Translate server. Check the server address in Settings.")
+        } catch (e: SerializationException) {
+            throw HoneyApiException("The server sent an answer the app doesn't understand. Is the server address right?")
+        } catch (e: IllegalArgumentException) {
+            throw HoneyApiException("The server address in Settings isn't valid.")
+        } catch (e: ClassCastException) {
+            throw HoneyApiException("The server address must start with http:// or https://.")
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 
@@ -56,6 +69,8 @@ class HoneyApi(
         return when (code) {
             401 -> "The app key doesn't match the server. Check Settings."
             429 -> "The AI service is busy. Try again in a moment."
+            413 -> "These messages are too long to summarize at once. Try sharing fewer."
+            422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
             else -> detail ?: "Something went wrong (error $code)."
         }
     }

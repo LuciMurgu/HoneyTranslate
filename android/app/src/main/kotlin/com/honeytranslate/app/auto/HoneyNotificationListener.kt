@@ -39,7 +39,10 @@ class HoneyNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!settings.autoEnabled || !settings.consentGiven) return
+        if (!settings.autoEnabled || !settings.consentGiven) {
+            dropEverything() // turned off: forget any text still buffered
+            return
+        }
         if (sbn.packageName == packageName || sbn.packageName !in settings.autoPackages) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -52,10 +55,12 @@ class HoneyNotificationListener : NotificationListenerService() {
         // Restart the quiet-period timer for this conversation.
         synchronized(pending) {
             pending[key]?.cancel()
-            pending[key] = scope.launch {
+            val job = scope.launch {
                 delay(collector.quietPeriodMillis)
                 summarize(key)
             }
+            pending[key] = job
+            job.invokeOnCompletion { synchronized(pending) { if (pending[key] === job) pending.remove(key) } }
         }
     }
 
@@ -68,6 +73,12 @@ class HoneyNotificationListener : NotificationListenerService() {
         } catch (e: HoneyApiException) {
             Log.w(TAG, "automatic summary failed: ${e.httpCode}") // never log content
         }
+    }
+
+    private fun dropEverything() {
+        val jobs = synchronized(pending) { pending.values.toList().also { pending.clear() } }
+        jobs.forEach { it.cancel() }
+        collector.clearAll()
     }
 
     private data class Extracted(
@@ -106,7 +117,7 @@ class HoneyNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        collector.clearAll()
+        dropEverything()
         super.onListenerDisconnected()
     }
 
