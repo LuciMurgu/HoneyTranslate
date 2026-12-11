@@ -106,6 +106,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             tasteStore.profile.collect { p -> _state.update { it.copy(taste = p) } }
         }
+        // Wake a sleeping free-tier server now, so the first summary doesn't wait for it.
+        viewModelScope.launch { settings.api().warmUp() }
     }
 
     // --- navigation -------------------------------------------------------------

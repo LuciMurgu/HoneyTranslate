@@ -1,0 +1,90 @@
+name: Phone test build
+
+# Builds an APK that already points at the online test server and puts it in a DRAFT
+# release called "phone-test". Draft releases are visible only to people with write
+# access to the repo, so the APK (which carries the app key) is not public.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   HONEY_SERVER_URL  e.g. https://honey-translate-xxxx.onrender.com
+#   HONEY_APP_KEY     the HONEY_APP_KEY value from the server's environment
+# "Run workflow" also runs the live eval (8 sample conversations) against the server.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_eval:
+        description: "Also run the live eval (uses 8 of the server's daily summaries)"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/project-thread-gx5hvl]
+    paths: ["android/**", ".github/workflows/phone-test.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phone-test
+  cancel-in-progress: true
+
+env:
+  HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+  HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the server secrets
+        id: cfg
+        run: |
+          if [ -z "$HONEY_SERVER_URL" ] || [ -z "$HONEY_APP_KEY" ]; then
+            echo "::notice::HONEY_SERVER_URL / HONEY_APP_KEY secrets are not set yet, skipping the phone build."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/setup-java@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - name: Build the APK for the online server
+        if: steps.cfg.outputs.ready == 'true'
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug \
+            "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/HoneyTranslate-test.apk"
+      - name: Replace the draft release
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete phone-test --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create phone-test "$RUNNER_TEMP/HoneyTranslate-test.apk" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Phone test build ($(date -u +%Y-%m-%d\ %H:%M) UTC)" \
+            --notes "Test build from ${GITHUB_SHA::7}. Private draft: do not publish, the APK contains the app key."
+
+  live-eval:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_eval
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Wake the server (free hosting sleeps when idle)
+        run: |
+          for i in $(seq 1 18); do curl -fs --max-time 20 "$HONEY_SERVER_URL/health" && exit 0; sleep 10; done
+          echo "Server did not answer /health"; exit 1
+      - name: Live eval (8 synthetic conversations)
+        run: python -m evals.run_eval --server

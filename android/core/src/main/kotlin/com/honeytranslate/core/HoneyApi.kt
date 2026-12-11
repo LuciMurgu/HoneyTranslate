@@ -38,7 +38,8 @@ class HoneyApi(
     private val baseUrl: String,
     private val appKey: String? = null,
     private val tokenStore: TokenStore? = null,
-    private val timeoutMs: Int = 60_000,
+    // Long enough for a free-tier server that has to wake up first (about a minute).
+    private val timeoutMs: Int = 120_000,
 ) {
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -59,6 +60,24 @@ class HoneyApi(
         authed("/v1/play", json.encodeToString(PlayRequest.serializer(), PlayRequest(title.take(200), artist.take(200)))) { body ->
             json.decodeFromString(PlayResponse.serializer(), body)
         }
+
+    /**
+     * Wakes the server without waiting for it. Free hosting sleeps after a few idle
+     * minutes, so the app pings it on open, while the user is still pasting.
+     */
+    suspend fun warmUp() = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL(baseUrl.trim().trimEnd('/') + "/health").openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 30_000
+                c.readTimeout = timeoutMs
+                c.responseCode
+            } finally {
+                c.disconnect()
+            }
+        }
+        Unit
+    }
 
     /** Gets a fresh anonymous install token from the server. */
     suspend fun register(): String =
@@ -85,7 +104,7 @@ class HoneyApi(
             val url = URL(baseUrl.trim().trimEnd('/') + path)
             val c = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 10_000
+                connectTimeout = 30_000
                 readTimeout = timeoutMs
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")

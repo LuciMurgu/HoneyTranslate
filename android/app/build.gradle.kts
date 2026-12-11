@@ -32,6 +32,17 @@ android {
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyUrl.replace("\"", "")}\"")
     }
 
+    // A fixed debug key, so every CI test build installs over the previous one without
+    // uninstalling. It is only for test builds; Play releases are signed with the upload key.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

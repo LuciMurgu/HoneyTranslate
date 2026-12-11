@@ -1,0 +1,33 @@
+# One-click test server on Render's free plan (no credit card).
+# Open https://render.com/deploy?repo=https://github.com/LuciMurgu/HoneyTranslate/tree/claude/project-thread-gx5hvl
+# Render asks only for ANTHROPIC_API_KEY; the two other secrets are generated for you.
+# Free servers sleep after 15 idle minutes and take about a minute to wake; the app
+# pings the server when it opens. For launch, use Cloud Run (docs/deploy.md).
+services:
+  - type: web
+    name: honey-translate
+    runtime: docker
+    plan: free
+    region: frankfurt
+    # Until PR 5 is merged, the full backend lives on this branch. Change to main after merging.
+    branch: claude/project-thread-gx5hvl
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: HONEY_APP_KEY
+        generateValue: true
+      - key: HONEY_TOKEN_SECRET
+        generateValue: true
+      # Caps for a private test: the whole server stops after 100 summaries a day,
+      # so the Anthropic bill can't run away.
+      - key: HONEY_GLOBAL_DAILY_LIMIT
+        value: "100"
+      - key: HONEY_LIMIT_PER_HOUR
+        value: "20"
+      - key: HONEY_LIMIT_PER_DAY
+        value: "60"
