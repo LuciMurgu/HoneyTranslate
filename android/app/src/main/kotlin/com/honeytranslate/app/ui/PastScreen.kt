@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.honeytranslate.app.PastPhase
 import com.honeytranslate.app.PastState
+import com.honeytranslate.app.SHOTS
+import androidx.activity.result.PickVisualMediaRequest
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.app.auto.OpenChat
@@ -71,6 +73,11 @@ fun PastScreen(state: UiState, viewModel: SummaryViewModel) {
     val chooseFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onSharedExport(uri, null)
     }
+    // The system photo picker: no storage permission, only the images the person taps.
+    val chooseShots = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris ->
+        viewModel.onSharedImages(uris)
+    }
+    val pickShots = { chooseShots.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -93,13 +100,24 @@ fun PastScreen(state: UiState, viewModel: SummaryViewModel) {
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (past.busy == SHOTS || past.phase == PastPhase.Shots) {
+                Reading("Reading the screenshots…")
+                return@Column
+            }
             val busy = past.waiting.firstOrNull { it.key == past.busy }
             if (busy != null) {
                 Reading("Reading ${busy.other}'s message…")
                 return@Column
             }
             when (past.phase) {
-                PastPhase.Howto -> Howto(state, viewModel) { chooseFile.launch(EXPORT_TYPES) }
+                PastPhase.Howto -> Howto(state, viewModel, chooseFile = { chooseFile.launch(EXPORT_TYPES) }, chooseShots = pickShots)
+                PastPhase.Shots -> Reading("Reading the screenshots…")
+                PastPhase.ShotsFailed -> {
+                    Text("Couldn't read these", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+                    Text(past.problem ?: "Try clearer screenshots of one chat.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = pickShots, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Choose screenshots") }
+                    TextButton(onClick = viewModel::addAnotherChat, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Other ways") }
+                }
                 PastPhase.Reading -> Reading("Looking for long messages…")
                 PastPhase.Who -> Who(past, viewModel)
                 PastPhase.Pick -> Pick(past, viewModel)
@@ -130,7 +148,7 @@ private val TAPS = listOf("⋮", "More", "Export chat", "Without media", "Honey 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, chooseFile: () -> Unit) {
+private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, chooseFile: () -> Unit, chooseShots: () -> Unit) {
     val context = LocalContext.current
     // A chosen person saved by full number can be opened straight at their chat.
     val person = state.people.singleOrNull { it.trim().startsWith("+") || it.trim().startsWith("00") }
@@ -178,12 +196,22 @@ private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, choos
     OutlinedButton(onClick = chooseFile, modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Text("Choose a saved export")
     }
+    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(vertical = 4.dp))
+    Text("Any other app", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Take screenshots of the messages, then pick them here or share them to Honey Translate.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = chooseShots, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Text("Choose screenshots")
+    }
     TextButton(
         onClick = { viewModel.openPaste(readClip(context)) },
         modifier = Modifier.align(Alignment.CenterHorizontally),
     ) { Text("Or paste one message") }
     Text(
-        "The chat is read on this phone and let go. Only the messages you open are sent to be summarized, and only the summary stays, for 7 days.",
+        "A chat is read on this phone and let go; screenshots are read once by the AI and never kept. Only the summary stays, for 7 days.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 24.dp),

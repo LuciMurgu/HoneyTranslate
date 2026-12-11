@@ -123,6 +123,31 @@ data class SummaryResult(
     @SerialName("song_phrases") val songPhrases: List<String> = emptyList(),
 )
 
+/** One screenshot of a chat, as a base64 JPEG. Sent for one request, never stored. */
+@Serializable
+data class ScreenshotImage(
+    @SerialName("media_type") val mediaType: String = "image/jpeg",
+    val data: String,
+)
+
+/** Screenshots of one chat (any messenger), to be read and summarized on the server. */
+@Serializable
+data class ScreenshotRequest(
+    val images: List<ScreenshotImage>,
+    @SerialName("output_language") val outputLanguage: String? = null,
+    @SerialName("include_music") val includeMusic: Boolean = true,
+    val taste: TasteHints? = null,
+    @SerialName("song_words") val songWords: Boolean = false,
+)
+
+/** The summary of screenshots, with who wrote and how many messages were read. Never the text. */
+@Serializable
+data class ScreenshotSummary(
+    @SerialName("sender_name") val senderName: String? = null,
+    @SerialName("message_count") val messageCount: Int = 0,
+    val result: SummaryResult,
+)
+
 /** Which song to play in the app. Title and artist only, never message text. */
 @Serializable
 data class PlayRequest(val title: String, val artist: String)

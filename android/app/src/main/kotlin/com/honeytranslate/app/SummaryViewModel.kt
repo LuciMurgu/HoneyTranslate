@@ -12,6 +12,8 @@ import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatExport
 import com.honeytranslate.core.ChatTextParser
 import com.honeytranslate.app.past.ExportReader
+import com.honeytranslate.app.past.ScreenshotReader
+import com.honeytranslate.core.ScreenshotRequest
 import com.honeytranslate.core.PulseMath
 import com.honeytranslate.core.Reaction
 import com.honeytranslate.core.HistoryEntry
@@ -146,7 +148,7 @@ data class SaleState(
     val messageFor: String? = null,
 )
 
-enum class PastPhase { Howto, Reading, Who, Pick, Group, NotAChat, NoneFound }
+enum class PastPhase { Howto, Reading, Who, Pick, Group, NotAChat, NoneFound, Shots, ShotsFailed }
 
 /** One long moment found in an exported chat, waiting to be read. Memory only. */
 data class Waiting(val other: String, val moment: ChatExport.Moment) {
@@ -242,7 +244,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (s.screen == Screen.Past && s.past.phase != PastPhase.Pick) {
             // Leaving the how-to, a reading or a problem: keep only what's waiting.
-            if (s.past.phase == PastPhase.Reading || s.past.phase == PastPhase.Who) pastJob?.cancel()
+            if (s.past.phase == PastPhase.Reading || s.past.phase == PastPhase.Who || s.past.phase == PastPhase.Shots) pastJob?.cancel()
             pastParsed = null
             _state.update { it.copy(past = it.past.copy(phase = if (it.past.waiting.isEmpty()) PastPhase.Howto else PastPhase.Pick)) }
         }
@@ -274,7 +276,11 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun declineConsent() {
         pendingLabel = null
         afterConsent = null
-        _state.update { it.copy(askConsent = false, past = it.past.copy(busy = null, queued = 0)) }
+        _state.update {
+            val p = it.past
+            val phase = if (p.phase == PastPhase.Shots) (if (p.waiting.isEmpty()) PastPhase.Howto else PastPhase.Pick) else p.phase
+            it.copy(askConsent = false, past = p.copy(busy = null, queued = 0, phase = phase))
+        }
     }
 
     /** What to do once the AI-processing pop-up is accepted, when it isn't a pasted summary. */
@@ -480,6 +486,47 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 is ChatExport.Who.Ask -> _state.update { it.copy(past = it.past.copy(phase = PastPhase.Who, names = who.names)) }
                 ChatExport.Who.Group -> { pastParsed = null; _state.update { it.copy(past = it.past.copy(phase = PastPhase.Group)) } }
                 ChatExport.Who.Nobody -> { pastParsed = null; _state.update { it.copy(past = it.past.copy(phase = PastPhase.NotAChat)) } }
+            }
+        }
+    }
+
+    // --- screenshots of a chat, from any messenger ----------------------------------------
+
+    /**
+     * Screenshots shared to the app or picked. They are shrunk in memory, sent once to be
+     * read and summarized, and let go; nothing of them is stored.
+     */
+    fun onSharedImages(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        if (!settings.onboardingDone) finishOnboarding()
+        pastJob?.cancel()
+        _state.update { it.copy(past = it.past.copy(phase = PastPhase.Shots, busy = null, problem = null), stack = listOf(Screen.Home, Screen.Past)) }
+        if (!_state.value.consentGiven) {
+            afterConsent = { readShots(uris) }
+            _state.update { it.copy(askConsent = true) }
+            return
+        }
+        readShots(uris)
+    }
+
+    private fun readShots(uris: List<android.net.Uri>) {
+        pastJob?.cancel()
+        _state.update { it.copy(past = it.past.copy(phase = PastPhase.Shots, busy = SHOTS, problem = null)) }
+        pastJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val images = withContext(Dispatchers.Default) { runCatching { ScreenshotReader.read(app, uris) }.getOrDefault(emptyList()) }
+            if (images.isEmpty()) {
+                _state.update { it.copy(past = it.past.copy(phase = PastPhase.ShotsFailed, busy = null, problem = "These images couldn't be opened.")) }
+                return@launch
+            }
+            try {
+                val r = settings.api().summarizeScreenshots(
+                    ScreenshotRequest(images, taste = tasteStore.hints(), songWords = settings.messageWords)
+                )
+                val added = history.add(r.result, r.senderName ?: "From screenshots", r.messageCount, automatic = false)
+                _state.update { it.copy(past = it.past.copy(phase = if (it.past.waiting.isEmpty()) PastPhase.Howto else PastPhase.Pick, busy = null), stack = listOf(Screen.Home), expanded = added.id) }
+            } catch (e: HoneyApiException) {
+                _state.update { it.copy(past = it.past.copy(phase = PastPhase.ShotsFailed, busy = null, problem = e.message ?: "Couldn't read these screenshots.")) }
             }
         }
     }
@@ -983,6 +1030,9 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 /** Shown only when the person picks "Try a sample". Clearly fictional. */
+/** [PastState.busy] while screenshots are being read. */
+internal const val SHOTS = "screenshots"
+
 /** Long moments read straight away from each chat brought in; the rest wait as rows. */
 private const val AUTO_READ = 2
 
