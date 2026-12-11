@@ -10,7 +10,6 @@ import com.honeytranslate.core.HoneyApiException
 import com.honeytranslate.core.PlayResponse
 import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SummaryReport
-import com.honeytranslate.core.SongPick
 import com.honeytranslate.core.SongSignal
 import com.honeytranslate.core.SummaryRequest
 import com.honeytranslate.core.TasteProfile
