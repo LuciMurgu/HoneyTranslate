@@ -36,6 +36,11 @@ class Settings(context: Context) {
         get() = prefs.getStringSet(KEY_AUTO_PACKAGES, null)?.toSet() ?: KnownApps.defaults
         set(v) = prefs.edit().putStringSet(KEY_AUTO_PACKAGES, v).apply()
 
+    /** Optional pulse from a watch through Health Connect. Off by default. */
+    var pulseEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PULSE, false)
+        set(v) = prefs.edit().putBoolean(KEY_PULSE, v).apply()
+
     /**
      * The anonymous install token from the server, remembered per server address so
      * switching servers gets a fresh one. Never leaves the device except to that server.
@@ -59,6 +64,7 @@ class Settings(context: Context) {
     companion object {
         private const val KEY_TOKEN = "install_token"
         private const val KEY_AUTO = "auto_enabled"
+        private const val KEY_PULSE = "pulse_enabled"
         private const val KEY_AUTO_PACKAGES = "auto_packages"
         // The Android emulator reaches the computer's localhost at 10.0.2.2.
         // Release builds bake in the deployed server (honey.serverUrl in gradle.properties).

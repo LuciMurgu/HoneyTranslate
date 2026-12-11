@@ -3,7 +3,10 @@ package com.honeytranslate.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatTextParser
+import com.honeytranslate.core.PulseMath
+import com.honeytranslate.core.Reaction
 import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.HoneyApi
 import com.honeytranslate.core.HoneyApiException
@@ -51,9 +54,18 @@ data class UiState(
     val history: List<HistoryEntry> = emptyList(),
     val report: ReportStatus = ReportStatus.Idle,
     val taste: TasteProfile = TasteProfile(),
+    /** Optional pulse from a watch (Health Connect). On only with access granted. */
+    val pulse: PulseState = PulseState(),
 ) {
     val screen: Screen get() = stack.last()
 }
+
+data class PulseState(
+    val enabled: Boolean = false,
+    val availability: HealthPulse.Availability = HealthPulse.Availability.Unsupported,
+    /** Entry id being read right now, to show a quiet "Reading…". */
+    val reading: String? = null,
+)
 
 class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = Settings(app)
@@ -74,6 +86,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             myName = settings.myName,
             autoEnabled = settings.autoEnabled,
             autoPackages = settings.autoPackages,
+            pulse = PulseState(enabled = settings.pulseEnabled, availability = HealthPulse.availability(app)),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -107,6 +120,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun onResume(notificationAccess: Boolean) {
         history.refresh()
         _state.update { it.copy(notificationAccess = notificationAccess) }
+        refreshPulseAccess()
     }
 
     // --- consent and input --------------------------------------------------------
@@ -228,6 +242,76 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Thumbs up/down (tap again to undo), or a play: the on-device learner takes it from here. */
     fun songSignal(slot: String, song: SongPick, signal: SongSignal) = tasteStore.record(slot, song, signal)
+
+    /** A song was opened from this summary: remember when, for the "while listening" pulse. */
+    fun songPlayed(entryId: String, slot: String, song: SongPick) {
+        songSignal(slot, song, SongSignal.Played)
+        history.update(entryId) { if (it.playedAt == null) it.copy(playedAt = System.currentTimeMillis()) else it }
+    }
+
+    // --- check-in ---------------------------------------------------------------
+
+    /** "How did this land?" One tap; tapping the same answer again clears it. */
+    fun checkIn(entry: HistoryEntry, reaction: Reaction) {
+        val old = Reaction.of(entry.checkIn)
+        val new = if (old == reaction) null else reaction
+        history.update(entry.id) { it.copy(checkIn = new?.key) }
+        tasteStore.checkIn(entry.result.intensity.coerceIn(0, 10), old, new)
+    }
+
+    fun setAskCheckIn(ask: Boolean) = tasteStore.setAskCheckIn(ask)
+
+    // --- pulse ------------------------------------------------------------------
+
+    /** After the Health Connect permission screen, or when coming back to the app. */
+    fun onPulsePermissionResult(granted: Set<String>) {
+        val ok = HealthPulse.PERMISSIONS.any { it in granted }
+        settings.pulseEnabled = ok
+        _state.update { it.copy(pulse = it.pulse.copy(enabled = ok)) }
+    }
+
+    fun turnPulseOff() {
+        settings.pulseEnabled = false
+        history.clearPulse()
+        _state.update { it.copy(pulse = it.pulse.copy(enabled = false)) }
+        viewModelScope.launch { HealthPulse.revoke(getApplication()) }
+    }
+
+    private fun refreshPulseAccess() {
+        val app = getApplication<Application>()
+        val availability = HealthPulse.availability(app)
+        _state.update { it.copy(pulse = it.pulse.copy(availability = availability)) }
+        if (!settings.pulseEnabled) return
+        viewModelScope.launch {
+            // Access can be taken away in Health Connect at any time: follow it.
+            if (!HealthPulse.canRead(app)) {
+                settings.pulseEnabled = false
+                history.clearPulse()
+                _state.update { it.copy(pulse = it.pulse.copy(enabled = false)) }
+            }
+        }
+    }
+
+    /**
+     * Reads the pulse for one summary while it's on screen. Skips if a recent reading
+     * already covers it; [force] is "Check again" (watches sync late).
+     */
+    fun readPulse(entryId: String, force: Boolean = false) {
+        val s = _state.value
+        if (!s.pulse.enabled || s.pulse.reading != null) return
+        val entry = history.get(entryId) ?: return
+        val now = System.currentTimeMillis()
+        val p = entry.pulse
+        val settled = p != null && p.readAt > entry.createdAt + PulseMath.AFTER_MS &&
+            (entry.playedAt == null || p.readAt > entry.playedAt!! + PulseMath.LISTEN_MS)
+        if (!force && settled) return
+        _state.update { it.copy(pulse = it.pulse.copy(reading = entryId)) }
+        viewModelScope.launch {
+            val snap = HealthPulse.read(getApplication(), entry, now)
+            if (snap != null) history.update(entryId) { it.copy(pulse = snap) }
+            _state.update { it.copy(pulse = it.pulse.copy(reading = null)) }
+        }
+    }
 
     fun setPersonalize(enabled: Boolean) = tasteStore.setEnabled(enabled)
 

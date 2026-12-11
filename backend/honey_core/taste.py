@@ -14,6 +14,10 @@ Scoring, per verified candidate (higher is better):
     era          the song comes from the listener's era (or next to it); with no
                  era chosen, the house default leans to songs from before 2010
     artists      the listener named the artist, or keeps liking them
+    reader fit   afterwards slot only, when the listener uses the check-in: how they
+                 usually feel after messages this intense. The target sits halfway
+                 between that state and where they want to land (the iso principle:
+                 meet the listener where they are, then move them gently)
     model order  small bonus for the order Claude proposed, so ties keep its pick
 
 Care limit: the message song mirrors the sender's mood. Sad music can deepen a
@@ -27,7 +31,7 @@ from __future__ import annotations
 import math
 
 from .music import Candidate, MatchContext, Slot, normalize, vibe_profile
-from .schema import SongIdea, Taste
+from .schema import Band, SongIdea, Taste
 
 DEFAULT_MIRROR_FLOOR = -0.6
 FEEL_MIRROR_FLOOR = -0.85
@@ -40,7 +44,11 @@ GOAL_TARGETS: dict[str, tuple[float, float]] = {
     "feel": (-0.3, -0.4),  # stays near the feeling, but slower
 }
 
+# Where the afterwards song should lead when the listener named no goal: settled.
+DEFAULT_LANDING: tuple[float, float] = (0.2, -0.5)
+
 W_VIBE = 1.0
+W_READER = 0.5
 W_GOAL = 0.6
 W_ERA_EXACT = 0.4
 W_ERA_NEAR = 0.15
@@ -60,6 +68,21 @@ def mirror_floor(taste: Taste | None) -> float:
     return FEEL_MIRROR_FLOOR if taste.after_goal == "feel" else DEFAULT_MIRROR_FLOOR
 
 
+def intensity_band(intensity: int) -> Band:
+    return "low" if intensity <= 3 else "mid" if intensity <= 6 else "high"
+
+
+def reader_target(taste: Taste, intensity: int | None) -> tuple[float, float] | None:
+    """Iso-principle target for the afterwards song, or None without check-in data."""
+    if intensity is None:
+        return None
+    state = taste.reader_states.get(intensity_band(intensity))
+    if state is None:
+        return None
+    lv, la = GOAL_TARGETS[taste.after_goal] if taste.after_goal else DEFAULT_LANDING
+    return (state.valence + lv) / 2, (state.arousal + la) / 2
+
+
 def _era_start(era: str) -> int:
     return int(era[:4])
 
@@ -73,7 +96,7 @@ def _artist_hit(names: list[str], credited: str) -> bool:
     return False
 
 
-def score(candidate: Candidate, slot: Slot, taste: Taste, order: int) -> float:
+def score(candidate: Candidate, slot: Slot, taste: Taste, order: int, intensity: int | None = None) -> float:
     idea, match = candidate.idea, candidate.match
     _, mix = vibe_profile(idea.valence, idea.arousal)
     weights = taste.message_vibes if slot == "message_song" else taste.after_vibes
@@ -83,6 +106,10 @@ def score(candidate: Candidate, slot: Slot, taste: Taste, order: int) -> float:
         tv, ta = GOAL_TARGETS[taste.after_goal]
         dist = math.hypot(idea.valence - tv, idea.arousal - ta)  # 0 .. ~2.8
         s -= W_GOAL * dist
+
+    target = reader_target(taste, intensity) if slot == "after_song" else None
+    if target:
+        s -= W_READER * math.hypot(idea.valence - target[0], idea.arousal - target[1])
 
     if match.year and match.year.isdigit():
         year = int(match.year)
@@ -115,6 +142,6 @@ class TasteRanker:
     def rank(self, slot: Slot, candidates: list[Candidate], context: MatchContext) -> list[Candidate]:
         taste = context.taste or Taste()
         kept = [c for c in candidates if allowed(slot, c.idea, taste)]
-        scored = [(score(c, slot, taste, i), i, c) for i, c in enumerate(kept)]
+        scored = [(score(c, slot, taste, i, context.intensity), i, c) for i, c in enumerate(kept)]
         scored.sort(key=lambda t: (-t[0], t[1]))
         return [c for _, _, c in scored]

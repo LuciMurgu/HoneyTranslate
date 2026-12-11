@@ -72,6 +72,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
         ) {
             AutoSummariesCard(state, viewModel)
             MusicTasteCard(state, viewModel)
+            PulseCard(state, viewModel)
             NameCard(state.myName, viewModel::saveMyName)
             HistoryCard(state.history.size, viewModel::clearHistory)
             DeveloperCard(state, viewModel)
@@ -116,6 +117,8 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
             t.era?.let { add(it) }
             if (t.artists.isNotEmpty()) add(t.artists.joinToString(", "))
             if (votes > 0) add("$votes song${if (votes == 1) "" else "s"} rated")
+            val checkIns = t.reactions.values.sumOf { it.n.toDouble() }.toInt()
+            if (checkIns > 0) add("$checkIns check-in${if (checkIns == 1) "" else "s"}")
         }.joinToString(" · ")
         Text(
             if (!t.enabled) "Off. Songs are picked for the message only, and nothing about your taste is sent."
@@ -125,9 +128,20 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
         )
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Ask how a summary landed", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "One optional tap. Helps pick the song for afterwards.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = t.enabled && t.askCheckIn, enabled = t.enabled, onCheckedChange = viewModel::setAskCheckIn)
+        }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = t.enabled, onClick = { viewModel.navigate(Screen.Taste) }) { Text("Edit") }
-            TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty(), onClick = { confirm = true }) { Text("Forget my taste") }
+            TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty() || t.reactions.isNotEmpty(), onClick = { confirm = true }) { Text("Forget my taste") }
         }
     }
     if (confirm) {

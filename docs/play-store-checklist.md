@@ -35,8 +35,12 @@ sexual content created by the app, and no gambling.
 - The prompt forbids advice, labels and diagnoses. A filter strips advice that slips through, and
   self-harm mentions show a crisis-line note.
 
-**Health apps declaration:** No. It's not a health or mental-health app. Avoid words like
-"therapy", "diagnose" or "mental health" in the listing.
+**Health apps declaration:** Yes, because of the optional Pulse feature (Health Connect). Pick the
+wellness feature that matches best (in the 2026 Console list, the stress management / relaxation
+wellbeing option). Don't pick anything medical. Still avoid "therapy", "diagnose" or "mental health"
+in the listing: the app describes pulse, it doesn't interpret or treat anything.
+
+**Health Connect data types** (same App content page, per data type; see section 6).
 
 ## 3. Data safety form
 
@@ -61,6 +65,16 @@ Summary reports share this Play data type and are stored, so the type as a whole
 Summaries saved on the phone don't count as "collected", because they never leave the device. The
 full music-taste profile (all thumbs and learned beliefs) also stays on the phone.
 
+**Check-in averages** (two numbers per message-intensity band, sent with taste, in memory only) go
+under the same "Other user-generated content" row as music taste. If a reviewer reads them as mood
+data, the cautious alternative is adding "Health and fitness > Health info" as collected,
+ephemeral, optional, for Personalization.
+
+**Pulse (Health Connect)** is **not collected**: heart rate and HRV are read and kept on the phone and
+never transmitted. Play's Data safety form only covers data that leaves the device, so don't list
+"Health and fitness > Fitness info" or "Health info" for it. If pulse ever starts leaving the phone,
+this answer, the privacy policy and the Health Connect declaration must all change first.
+
 ## 4. Notification access (automatic summaries)
 
 Notification listener access isn't on Play's restricted-permission declaration list, but the
@@ -74,7 +88,36 @@ Notification listener access isn't on Play's restricted-permission declaration l
 If the review pushes back, ship the share-sheet version first, which needs no sensitive
 permission, and add automatic summaries in an update.
 
-## 5. Store listing
+## 5. Health Connect (Pulse)
+
+Requirements checked against Google's docs in December 2026:
+[Publish your health app](https://developer.android.com/health-and-fitness/health-connect/publish),
+[Health permissions guidance](https://support.google.com/googleplay/android-developer/answer/12991134),
+[Get started](https://developer.android.com/health-and-fitness/health-connect/get-started).
+
+- [ ] **Declaration form** (App content > Health apps): declare exactly two read permissions with these
+      justifications. Request nothing else; adding a type later means a new declaration.
+  - `READ_HEART_RATE`: "Optional, user-enabled feature. While the app is open, shows the user their own
+    heart rate from 10 minutes before to 20 minutes after a message arrived and while they listen to a
+    suggested calming song, compared with their 3-day average. Data stays on the device, is shown only to
+    the user and is deleted after 7 days."
+  - `READ_HEART_RATE_VARIABILITY`: "Same optional feature: shows the user's own HRV (RMSSD) around the
+    message time as a second, slower measure of how activated they were. On-device only, deleted after 7 days."
+- [ ] **Privacy policy** link on the store listing must be the same page Health Connect opens. The
+      in-app rationale screen (`PulsePrivacyActivity`, opened by Health Connect on every Android
+      version) links to `honey.privacyPolicyUrl`, so set that property for release builds.
+- [ ] **Limited Use:** the privacy policy carries the Health Connect Limited Use statement. Keep it.
+- [ ] **Prominent disclosure:** Settings > Pulse shows the full explanation before Health Connect's
+      permission screen. Record a short video of: Settings > Pulse switch > explanation > Continue >
+      Health Connect permissions > a summary showing the Pulse lines.
+- [ ] **Security:** app-private storage (encrypted by Android), backups off, nothing sent over the network.
+- No background reading, no history permission, no writing, so none of those extra declarations apply.
+
+**Launch fallback.** Health declarations add review time. If they hold up the first release, ship
+without Pulse: remove the two `android.permission.health.*` lines from `AndroidManifest.xml` (turning Pulse on then
+only reports that access wasn't given) and add them back in an update.
+
+## 6. Store listing
 
 - Short description (80 chars), for example: "Calm, AI-made summaries of long, emotional messages. No advice."
 - Full description: say clearly that it's an AI summary, not advice or therapy, and how data is handled.

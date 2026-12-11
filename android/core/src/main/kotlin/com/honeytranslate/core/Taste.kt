@@ -21,6 +21,8 @@ data class TasteHints(
     @SerialName("message_vibes") val messageVibes: Map<String, Float> = emptyMap(),
     @SerialName("after_vibes") val afterVibes: Map<String, Float> = emptyMap(),
     @SerialName("mirror_floor") val mirrorFloor: Float? = null,
+    /** From the optional check-in: how the listener usually feels per intensity band. Never pulse. */
+    @SerialName("reader_states") val readerStates: Map<String, ReaderState> = emptyMap(),
 )
 
 /** A Beta(alpha, beta) belief that the listener likes songs of one vibe. Starts at Beta(1, 1). */
@@ -53,6 +55,10 @@ data class TasteProfile(
     val mirrorFloor: Float? = null,
     /** Song key ("slot|id") to the last vote, +1 or -1, so the UI can show it and undo it. */
     val votes: Map<String, Int> = emptyMap(),
+    /** Ask "How did this land?" under each summary (one tap, skippable). */
+    val askCheckIn: Boolean = true,
+    /** Check-in answers per intensity band ("low", "mid", "high"). */
+    val reactions: Map<String, ReactionStats> = emptyMap(),
 ) {
     val hasAnswers: Boolean get() = era != null || artists.isNotEmpty() || afterGoal != null
 }
@@ -191,6 +197,7 @@ object TasteLearner {
             messageVibes = weights(MESSAGE),
             afterVibes = weights(AFTER),
             mirrorFloor = p.mirrorFloor,
+            readerStates = CheckIns.readerStates(p),
         )
         return h.takeUnless { it == TasteHints() }
     }

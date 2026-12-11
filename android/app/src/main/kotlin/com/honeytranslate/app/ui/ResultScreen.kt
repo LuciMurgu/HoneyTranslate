@@ -137,9 +137,9 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                 Text(r.summary, style = SummaryTextStyle)
             }
             // The song that "translates" the message sits right under its summary.
-            r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, state, viewModel) }
+            r.music?.messageSong?.let { LearningSongCard("The song in this message", it, MESSAGE, entry.id, state, viewModel) }
             KeyPointsCard(r, entry.senderName)
-            r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, state, viewModel, note = r.music?.note) }
+            r.music?.afterSong?.let { LearningSongCard("To sit with afterwards", it, AFTER, entry.id, state, viewModel, note = r.music?.note) }
             if (r.music != null && r.music?.afterSong == null && r.music?.messageSong != null) {
                 Text(
                     r.music?.note.orEmpty(),
@@ -148,6 +148,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel) {
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
+            CheckInCard(entry, state, viewModel)
             Text(
                 r.shownDisclaimer,
                 style = MaterialTheme.typography.bodySmall,
@@ -187,6 +188,7 @@ private fun LearningSongCard(
     label: String,
     song: SongPick,
     slot: String,
+    entryId: String,
     state: UiState,
     viewModel: SummaryViewModel,
     note: String? = null,
@@ -198,7 +200,7 @@ private fun LearningSongCard(
         note = note,
         vote = state.taste.votes[TasteLearner.songKey(slot, song)],
         onVote = if (learning) { up -> viewModel.songSignal(slot, song, if (up) SongSignal.Up else SongSignal.Down) } else null,
-        onPlay = { viewModel.songSignal(slot, song, SongSignal.Played) },
+        onPlay = { viewModel.songPlayed(entryId, slot, song) },
     )
 }
 

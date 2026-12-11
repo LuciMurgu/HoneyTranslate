@@ -24,6 +24,14 @@ class History private constructor(context: Context) {
 
     fun get(id: String): HistoryEntry? = store.get(id)
 
+    fun update(id: String, change: (HistoryEntry) -> HistoryEntry): HistoryEntry? =
+        store.update(id, change).also { refresh() }
+
+    fun clearPulse() {
+        store.clearPulse()
+        refresh()
+    }
+
     fun delete(id: String) {
         store.delete(id)
         refresh()
