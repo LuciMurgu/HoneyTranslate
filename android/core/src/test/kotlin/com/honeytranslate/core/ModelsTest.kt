@@ -97,4 +97,15 @@ class ModelsTest {
         assertEquals("balance", song.vibe)
         assertEquals(null, song.peak)
     }
+
+    @Test
+    fun playResponseOnlyTrustsRealVideoIds() {
+        val ok = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"provider":"youtube","video_id":"dQw4w9WgXcQ","reason":"found"}""")
+        assertEquals("dQw4w9WgXcQ", ok.safeVideoId)
+        val bad = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"video_id":"x');alert(1);//"}""")
+        assertEquals(null, bad.safeVideoId)
+        val none = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"video_id":null,"reason":"unavailable"}""")
+        assertEquals(null, none.safeVideoId)
+        assertEquals("unavailable", none.reason)
+    }
 }

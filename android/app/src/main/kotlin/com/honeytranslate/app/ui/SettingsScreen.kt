@@ -82,6 +82,23 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                         modifier = Modifier.padding(top = 6.dp),
                     ) { Text("Privacy policy") }
                 }
+                // Required by YouTube's API terms, because songs can play in YouTube's embedded player.
+                val links = LocalUriHandler.current
+                Text(
+                    "Songs played in the app use YouTube's player. By playing them you agree to " +
+                        "YouTube's Terms of Service; Google's Privacy Policy applies to the player.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                Row {
+                    TextButton(onClick = { runCatching { links.openUri("https://www.youtube.com/t/terms") } }) {
+                        Text("YouTube Terms")
+                    }
+                    TextButton(onClick = { runCatching { links.openUri("https://policies.google.com/privacy") } }) {
+                        Text("Google Privacy Policy")
+                    }
+                }
                 Text(
                     "Headings use the Fraunces typeface (SIL Open Font License).",
                     style = MaterialTheme.typography.bodySmall,
