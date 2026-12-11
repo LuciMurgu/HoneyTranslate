@@ -55,7 +55,7 @@ class FakeCatalog:
     """Knows a few real songs; everything else 'does not exist'."""
 
     SONGS: ClassVar[dict] = {
-        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a"),
+        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a", "a"),
         ("holocene", "bon iver"): CatalogMatch("Holocene", "Bon Iver", "2011", "https://musicbrainz.org/recording/b"),
     }
 

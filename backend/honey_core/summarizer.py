@@ -9,7 +9,7 @@ from typing import Any
 import anthropic
 
 from .guardrails import contains_advice, strip_advice
-from .music import MusicCatalog, pick_songs
+from .music import MatchContext, MusicCatalog, SongRanker, pick_songs
 from .prompt import SYSTEM_PROMPT, render_conversation
 from .schema import ModelOutput, SummaryRequest, SummaryResult
 
@@ -50,6 +50,7 @@ class Summarizer:
         model: str = DEFAULT_MODEL,
         effort: str = "low",
         music_catalog: MusicCatalog | None = None,
+        song_ranker: SongRanker | None = None,
     ) -> None:
         # Zero-arg client picks up ANTHROPIC_API_KEY or an `ant auth login` profile.
         self.client = client if client is not None else anthropic.Anthropic()
@@ -57,6 +58,8 @@ class Summarizer:
         self.effort = effort
         # None means no song picks: keeps tests and offline runs network-free.
         self.music_catalog = music_catalog
+        # None keeps Claude's order. A wave-based ranker plugs in here later.
+        self.song_ranker = song_ranker
 
     def summarize(self, request: SummaryRequest) -> SummaryResult:
         user_text = render_conversation(
@@ -96,7 +99,19 @@ class Summarizer:
         # Music is a bonus: skipped when off, and never shown next to a safety concern.
         if self.music_catalog and request.include_music and not result.mentions_safety_concern:
             lang = result.language.lower()[:2]
-            result.music = pick_songs(self.music_catalog, parsed.music_ideas, language=lang)
+            context = MatchContext(
+                intensity=result.intensity,
+                primary_emotion=result.emotional_state.primary,
+                secondary_emotions=tuple(result.emotional_state.secondary),
+                language=lang,
+            )
+            result.music = pick_songs(
+                self.music_catalog,
+                parsed.music_ideas,
+                language=lang,
+                ranker=self.song_ranker,
+                context=context,
+            )
         return result
 
     @staticmethod
