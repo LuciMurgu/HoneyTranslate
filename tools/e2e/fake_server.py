@@ -104,8 +104,8 @@ class FakeClaude:
         return SimpleNamespace(stop_reason="end_turn", parsed_output=out, model="fake-claude")
 
 
-def _tone_wav(seconds: int = 6) -> bytes:
-    rate = 22050
+def _tone_wav(seconds: int = 30) -> bytes:
+    rate = 8000
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -132,7 +132,7 @@ class FakeMusic:
 
 claude = FakeClaude()
 summarizer = Summarizer(client=claude, music_catalog=FakeCatalog())
-composer = SongComposer(FakeMusic("fake-instrumental"), duration_s=6, singer=FakeMusic("fake-sung"))
+composer = SongComposer(FakeMusic("fake-instrumental"), duration_s=30, singer=FakeMusic("fake-sung"))
 main.app.dependency_overrides[main.get_summarizer] = lambda: summarizer
 main.app.dependency_overrides[main.get_composer] = lambda: composer
 main.app.dependency_overrides[main.get_lyrics_writer] = lambda: LyricsWriter(client=claude)

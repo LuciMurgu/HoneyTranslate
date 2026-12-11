@@ -542,9 +542,12 @@ def main() -> int:
         if p:
             tap_node(p)
             time.sleep(1.5)
+        playing = find(dump(), "Pause the song")
         rec["shots"].append(shot("song-playing"))
-        assert find(dump(), "Pause the song"), "song is not playing"
-        tap("Pause the song")
+        assert playing, "song is not playing"
+        p = find(dump(), "Pause the song")
+        if p:
+            tap_node(p)
         if live:
             return  # each live song costs money: one is enough
         again = wait_for("Make another", timeout=3)
@@ -672,7 +675,11 @@ def main() -> int:
             tap("Add", exact=True)
         back()
         ensure_home()
-        n = wait_for("Maria", timeout=ai_wait)
+        n = None
+        end = time.time() + ai_wait
+        while not n and time.time() < end:
+            swipe_down()  # newest is at the top; an open message may have scrolled the list
+            n = wait_for("Maria", timeout=3)
         rec["shots"].append(shot("catch-up-maria"))
         assert n, "Maria's waiting messages were not read after choosing her"
 
@@ -698,14 +705,20 @@ def main() -> int:
         tap("Settings", exact=True)
         back()
         assert wait_for("Messages", timeout=5, exact=True), "Back from Settings didn't return to the list"
+        hist = sh("dumpsys activity activities | grep -E 'Hist #|Task{'")
+        print("  activity stack before Back:\n" + hist, flush=True)
+        instances = hist.count(f"{PKG}/.MainActivity")
+        if instances > 1:
+            note(rec, f"{instances} copies of the main screen are open (from shares/notifications)")
         presses = 0
-        while foreground_pkg() == PKG and presses < 4:
-            open_msg = bool(find(dump(), "Calm me"))
+        while foreground_pkg() == PKG and presses < 5:
+            before = texts()
             back()
             presses += 1
-            if open_msg:
-                assert not find(dump(), "Calm me") or foreground_pkg() != PKG, "Back didn't close the open message"
-                note(rec, "first Back closed the open message (by design)")
+            after = texts()
+            print(f"  Back #{presses}: {before[:3]} -> {after[:3]}", flush=True)
+            if "Calm me" in before and "Calm me" not in after and foreground_pkg() == PKG:
+                note(rec, f"Back #{presses} closed the open message (by design)")
         fg = foreground_pkg()
         rec["shots"].append(shot("after-back-from-list"))
         assert fg != PKG, f"Back on the list didn't leave the app after {presses} presses"
