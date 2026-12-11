@@ -22,6 +22,9 @@ on:
     branches: [claude/project-thread-d8244a]
     paths: ["android/**", "backend/**", "tools/e2e/**", ".github/workflows/e2e.yml"]
 
+permissions:
+  contents: write  # the report goes to a private draft release "e2e-report"
+
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
@@ -100,6 +103,26 @@ jobs:
       - name: Fake server log (call counts only, never text)
         if: always() && steps.mode.outputs.mode == 'fake'
         run: cp "$RUNNER_TEMP/fake-server.log" e2e-out/ 2>/dev/null || true
+
+      - name: Print the report, screen texts and app log
+        if: always()
+        run: |
+          cat e2e-out/report.md 2>/dev/null || true
+          echo "----- screen texts"; cat e2e-out/ui-texts.log 2>/dev/null || true
+          echo "----- app log (tail)"; tail -n 400 e2e-out/logcat.txt 2>/dev/null || true
+          echo "----- fake server"; cat e2e-out/fake-server.log 2>/dev/null || true
+
+      - name: Put the screenshots in the private draft release "e2e-report"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d e2e-out ] || exit 0
+          (cd e2e-out && zip -qr ../e2e-report.zip .)
+          gh release delete e2e-report --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create e2e-report e2e-report.zip --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Emulator e2e report (${{ steps.mode.outputs.mode }} server, ${GITHUB_SHA::7})" \
+            --notes "Screenshots and report from the emulator end-to-end run. Made-up messages only."
 
       - uses: actions/upload-artifact@v4
         if: always()
