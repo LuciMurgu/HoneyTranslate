@@ -1,8 +1,11 @@
 package com.honeytranslate.app
 
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatTextParser
 import com.honeytranslate.core.PulseMath
@@ -18,6 +21,8 @@ import com.honeytranslate.core.SummaryReport
 import com.honeytranslate.core.SongSignal
 import com.honeytranslate.core.SummaryRequest
 import com.honeytranslate.core.TasteProfile
+import com.honeytranslate.core.YouTubeException
+import com.honeytranslate.core.YouTubeLikes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +73,9 @@ data class UiState(
     val pulse: PulseState = PulseState(),
     /** "Hear this message as music". */
     val songMaker: SongMakerState = SongMakerState(),
+    /** "Connect YouTube" progress: reading likes right now, or the last problem. */
+    val youtubeBusy: Boolean = false,
+    val youtubeError: String? = null,
 ) {
     val screen: Screen get() = stack.last()
 }
@@ -425,6 +433,75 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun setPersonalize(enabled: Boolean) = tasteStore.setEnabled(enabled)
 
     fun resetTaste() = tasteStore.reset()
+
+    // --- learn from listening (optional) ----------------------------------------
+
+    /**
+     * Connect (or refresh) YouTube. If Google needs to ask the listener first,
+     * [askUser] gets its consent screen; its answer comes back in [onYouTubeConsent].
+     */
+    fun connectYouTube(askUser: (PendingIntent) -> Unit) {
+        if (_state.value.youtubeBusy) return
+        _state.update { it.copy(youtubeBusy = true, youtubeError = null) }
+        viewModelScope.launch {
+            try {
+                when (val step = YouTubeConnect.authorize(getApplication())) {
+                    is YouTubeConnect.Step.AskUser -> {
+                        _state.update { it.copy(youtubeBusy = false) }
+                        askUser(step.intent)
+                    }
+                    is YouTubeConnect.Step.Token -> importYouTube(step.token)
+                }
+            } catch (e: Exception) {
+                youtubeFailed(e)
+            }
+        }
+    }
+
+    fun onYouTubeConsent(data: Intent?) {
+        val token = try {
+            YouTubeConnect.fromConsent(getApplication(), data)
+        } catch (e: Exception) {
+            youtubeFailed(e)
+            return
+        } ?: return // backed out: nothing changes
+        _state.update { it.copy(youtubeBusy = true, youtubeError = null) }
+        viewModelScope.launch {
+            try {
+                importYouTube(token)
+            } catch (e: Exception) {
+                youtubeFailed(e)
+            }
+        }
+    }
+
+    private suspend fun importYouTube(token: String) {
+        val likes = YouTubeLikes()
+        val result = try {
+            likes.importArtists(token)
+        } catch (e: YouTubeException) {
+            if (!e.tokenExpired) throw e
+            // Google's cached token went stale: drop it and get a fresh one once.
+            YouTubeConnect.clearToken(getApplication(), token)
+            val again = YouTubeConnect.authorize(getApplication()) as? YouTubeConnect.Step.Token ?: throw e
+            likes.importArtists(again.token)
+        }
+        tasteStore.saveYouTube(result.artists)
+        _state.update { it.copy(youtubeBusy = false, youtubeError = null) }
+    }
+
+    private fun youtubeFailed(e: Exception) {
+        _state.update { it.copy(youtubeBusy = false, youtubeError = e.message ?: "YouTube didn't connect. Try again later.") }
+    }
+
+    /** Forgets what came from YouTube and takes back the app's access to the account. */
+    fun disconnectYouTube() {
+        tasteStore.clearYouTube()
+        _state.update { it.copy(youtubeError = null) }
+        viewModelScope.launch { YouTubeConnect.revoke(getApplication()) }
+    }
+
+    fun setNowPlaying(on: Boolean) = tasteStore.setNowPlaying(on)
 
     // --- settings ---------------------------------------------------------------
 

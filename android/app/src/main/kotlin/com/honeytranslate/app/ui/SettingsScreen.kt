@@ -75,6 +75,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
         ) {
             AutoSummariesCard(state, viewModel)
             MusicTasteCard(state, viewModel)
+            ListeningCard(state, viewModel)
             PulseCard(state, viewModel)
             NameCard(state.myName, viewModel::saveMyName)
             HistoryCard(state.history.size, viewModel::clearHistory)
@@ -162,14 +163,15 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = t.enabled, onClick = { viewModel.navigate(Screen.Taste) }) { Text("Edit") }
-            TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty() || t.reactions.isNotEmpty(), onClick = { confirm = true }) { Text("Forget my taste") }
+            TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty() || t.reactions.isNotEmpty() ||
+                t.listening.played.isNotEmpty() || t.listening.youtube.isNotEmpty(), onClick = { confirm = true }) { Text("Forget my taste") }
         }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("Forget your music taste?") },
-            text = { Text("This removes your answers and everything learned from your thumbs on this phone.") },
+            text = { Text("This removes your answers and everything learned from your thumbs and your listening on this phone.") },
             confirmButton = { TextButton(onClick = { confirm = false; viewModel.resetTaste() }) { Text("Forget") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
         )

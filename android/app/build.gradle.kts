@@ -29,6 +29,11 @@ android {
         val privacyUrl = providers.gradleProperty("honey.privacyPolicyUrl").orElse("").get()
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"${serverUrl.replace("\"", "")}\"")
         buildConfigField("String", "DEFAULT_APP_KEY", "\"${appKey.replace("\"", "")}\"")
+        // "Connect YouTube" needs an Android OAuth client in Google Cloud first
+        // (docs/youtube-connect.md). Debug builds always show it; release builds only
+        // with honey.youtubeConnect=true.
+        val youtubeConnect = providers.gradleProperty("honey.youtubeConnect").orElse("false").get().toBoolean()
+        buildConfigField("boolean", "YOUTUBE_CONNECT", youtubeConnect.toString())
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyUrl.replace("\"", "")}\"")
     }
 
@@ -74,6 +79,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.health.connect)
+    implementation(libs.play.services.auth)
     // TasteStore reads and writes the shared HoneyApi.json directly.
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.androidx.compose.ui.tooling)

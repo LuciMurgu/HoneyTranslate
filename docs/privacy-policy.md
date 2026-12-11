@@ -12,6 +12,9 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 - Summaries stay **on your phone** for 7 days, then they're deleted. You can delete them sooner.
 - Your music taste (for song picks) stays **on your phone**. A small part of it travels with
   each summary request so the songs fit you, and our server doesn't keep it.
+- Learning from your listening is optional, off by default, and has two parts you turn on
+  separately: **Connect YouTube** (your liked music and playlists) and **What you play** (the
+  artist of songs playing in your music apps). Only artist names are kept, **on your phone**.
 - The "How did this land?" check-in is optional. Your answers stay **on your phone**; only an average
   per message intensity travels with summary requests to pick the song for afterwards.
 - Pulse from a watch (through Health Connect) is optional and off by default. Readings stay **on your
@@ -30,6 +33,8 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 | Message text and the sender's display name | When you share or paste messages, or when automatic summaries are on and a long message burst arrives in a chat app you picked | To create the summary | Not stored. It's processed in memory and discarded once the summary is returned. |
 | AI summaries | After each summary | So you can reread recent summaries | On your phone only, deleted after 7 days or when you delete them in Settings. |
 | Your music taste: the answers you give (what music should do after a hard message, a music era, up to 5 artists) and what the app learns from your thumbs up/down and from which songs you open | Answers: only if you fill them in (you can skip). Learning: when you rate or open a song | To pick songs that fit you | On your phone only, until you tap "Forget my taste" in Settings or uninstall. With each summary request the app sends a short version: the answers, up to 5 liked and 10 avoided artist names, and a few numbers per music mood. The server uses it in memory to choose songs and doesn't store or log it. Turn "Songs that fit you" off in Settings and nothing about your taste is sent. |
+| Artists from your YouTube likes and playlists | Only if you tap **Connect YouTube** in Settings (Learn from your listening), agree, and allow read-only access on Google's screen. Read again only when you tap Refresh. | To pick songs that fit you | The app reads your liked videos (up to 200) and the first 50 videos of up to 10 of your own playlists, directly from YouTube to your phone, keeps only music videos, and saves **only the artists' names** with a count, on your phone. Video titles, watch history, comments, subscriptions and account details are not read or not kept. Up to 10 of the most frequent artist names (together with "What you play" below) go with summary requests, to our server and to Anthropic, which use them in memory and don't store them. Our server never receives your Google account or access token. **Disconnect** deletes the names and revokes the app's access at Google; "Forget my taste" deletes the names. |
+| Artists of songs you play in music apps ("What you play") | Only if you turn on **What you play** in Settings and allow Android's notification access. Only from known music apps (for example Spotify, YouTube Music, Apple Music, Deezer, Tidal, SoundCloud), and from the YouTube app only for official artist "Topic" channels. Podcasts and anything over 15 minutes are skipped. | To pick songs that fit you | After about 30 seconds of a song the artist's name is added to your music taste **on your phone**, with a weight that fades over about two months. Song titles are held in memory only, to avoid counting a song twice, and never saved. Sent the same way as the YouTube artists above (up to 10 names in total). Turning it off deletes what it learned. |
 | Check-in answers ("How did this land?": I'm okay, Tense, Heavy or Overwhelmed) | Only if you tap one under a summary. You can turn the question off in Settings (Your music). | To pick an afterwards song that starts close to how you feel and leads somewhere calmer | On your phone, with the summary (deleted after 7 days) and as running averages per message intensity (low, medium, high) in your music taste. With summary requests the app sends only those averages, two numbers per intensity, and only once you've answered at least twice. The server uses them in memory and doesn't store or log them. They're not sent to the AI. "Forget my taste" or turning "Songs that fit you" off stops this. |
 | Heart rate and heart rate variability, read from Health Connect | Only if you turn on Pulse in Settings and allow access in Health Connect. Read only while the app is open: from 10 minutes before to 20 minutes after a message arrived, for 10 minutes after you open a suggested song, and your 3-day average heart rate for comparison | To show you how your pulse moved around a message and while you listened | **On your phone only**, stored with the summary it belongs to and deleted with it after 7 days. Never sent to our server, Anthropic or anyone else. Never used for advertising, credit, insurance or employment decisions, and never sold. Turning Pulse off deletes every reading and returns the app's access to Health Connect. |
 | A song made from a summary ("Hear this message as music") | Only when you tap Create (or Make another) under a summary | To play you a short AI-made instrumental in the mood of the message | The app sends our server numbers and choices: the message intensity (0-10), the summary's emotion words (such as "hurt" or "tired"), the vibe and style you picked, and, if "Songs that fit you" is on, your music era, what music should do after a hard message and your check-in average for that intensity. The server turns them into a short music description made only of fixed words (for example "Instrumental piano piece, D minor, 68 BPM, opens melancholic, resolves into a calm ending") and sends only that to Stability AI. The emotion words are only looked up in a table and are never passed on. Our server doesn't store the request or the song. The song is saved **on your phone** with its summary and deleted with it (after 7 days, or when you delete the summary). |
@@ -53,8 +58,8 @@ Health Connect app on Android 13 and older).
 ## Who else processes data
 
 - **Anthropic** (Claude API) produces the summaries. It receives the message text and sender
-  name (and, if you set them, your music era, artist names and what music should do afterwards, to
-  suggest songs), and processes them under its commercial API terms. Anthropic does not use API data
+  name (and, if you set them, your music era, artist names, up to 10 artists you often listen to
+  and what music should do afterwards, to suggest songs), and processes them under its commercial API terms. Anthropic does not use API data
   to train its models. See https://www.anthropic.com/legal/privacy.
 - **Google Cloud** hosts our server (Cloud Run), which is where the request logs above are kept.
 - **MusicBrainz**: to check that a suggested song exists, our server sends only the song title and
@@ -74,6 +79,15 @@ Health Connect app on Android 13 and older).
   answers as you gave them, and nothing at all unless you tap Create. See
   https://stability.ai/privacy-policy.
 
+**YouTube account access (Connect YouTube).** The app uses YouTube API Services with the read-only
+scope `youtube.readonly`, through Android's own Google authorization screen. Honey Translate's use
+and transfer of information received from Google APIs adheres to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements: the data is used only to pick songs for you inside the app,
+is not used for advertising, is not sold, is not read by people, and is not used to train AI models.
+You can remove the app's access at any time with **Disconnect** in Settings or at
+https://myaccount.google.com/permissions.
+
 We don't sell or share your data with anyone else, or use it for advertising.
 
 ## Your choices
@@ -84,6 +98,8 @@ We don't sell or share your data with anyone else, or use it for advertising.
   Settings, or remove notification access in Android settings.
 - Turn off or forget your music taste in Settings (Your music), including check-in averages. Turn
   off the check-in question there, or tap "Don't ask" under a summary.
+- Turn **Connect YouTube** and **What you play** on or off separately in Settings (Learn from your
+  listening). Disconnecting YouTube or turning "What you play" off deletes what each learned.
 - Turn Pulse off in Settings, or remove access in Health Connect. Either way the app stops reading,
   and turning it off in the app also deletes every stored reading.
 - Don't tap Create if you'd rather not have a song made; nothing is sent to the music service

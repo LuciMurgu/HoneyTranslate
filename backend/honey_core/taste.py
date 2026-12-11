@@ -2,7 +2,7 @@
 
 The learning happens on the phone: onboarding answers plus thumbs up/down feed a
 small Beta-Bernoulli learner per vibe (Thompson sampling, so it keeps exploring).
-Each request carries only the result, a few numbers and up to 15 artist names
+Each request carries only the result, a few numbers and up to 25 artist names
 (`Taste`). This module turns that into an order over the songs MusicBrainz
 verified. The server keeps nothing between requests.
 
@@ -13,7 +13,9 @@ Scoring, per verified candidate (higher is better):
                  to do after a hard message (calm / lift / feel)
     era          the song comes from the listener's era (or next to it); with no
                  era chosen, the house default leans to songs from before 2010
-    artists      the listener named the artist, or keeps liking them
+    artists      the listener named the artist, or keeps liking them; a smaller
+                 bonus for artists they often listen to (optional YouTube likes or
+                 music apps, learned on the phone)
     reader fit   afterwards slot only, when the listener uses the check-in: how they
                  usually feel after messages this intense. The target sits halfway
                  between that state and where they want to land (the iso principle:
@@ -53,6 +55,7 @@ W_GOAL = 0.6
 W_ERA_EXACT = 0.4
 W_ERA_NEAR = 0.15
 W_ARTIST = 0.6
+W_LISTENS = 0.3
 # House default (Lucian, Dec 2026): mostly older music, newer only for hits or indie.
 CLASSIC_BEFORE = 2010
 W_CLASSIC = 0.25
@@ -124,6 +127,8 @@ def score(candidate: Candidate, slot: Slot, taste: Taste, order: int, intensity:
 
     if taste.artists and _artist_hit(taste.artists, match.artist):
         s += W_ARTIST
+    elif taste.listens_to and _artist_hit(taste.listens_to, match.artist):
+        s += W_LISTENS
 
     return s - W_ORDER * order
 
