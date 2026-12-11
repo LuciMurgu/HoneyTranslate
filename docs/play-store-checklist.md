@@ -105,8 +105,21 @@ generated audio is returned and saved on the phone, never on the server. Answer 
 no new row is needed. Stability AI receives only a fixed-word music description (style, key, tempo,
 mood words), which is not user data, and is a service provider, so not "sharing". The songs are
 AI-generated content: they're labelled in the app ("AI-made instrumental … not advice"), and the
-"Report this summary" flow is on the same screen. If the lyrics option is ever added, revisit this
-answer, because a description of the story would then leave the device.
+"Report this summary" flow is on the same screen.
+
+**Songs with words** (same feature; only after the reader taps "Sing it" in a one-time pop-up, and
+switchable off in Settings): the AI summary, its key points and up to three short, de-identified
+phrases from the messages are sent to our server, then to Anthropic to write lyrics; the finished
+lyrics go to Google (Gemini API, Lyria) to be sung. Nothing is stored server-side. Because the
+phrases come from the messages, answer this under the existing **Messages > Other in-app messages**
+row (collected, ephemeral; add "Optional" use under the same row if Play asks per use) and keep the
+"Other user-generated content" row for the summary. Anthropic and Google act as service providers
+processing on our behalf (Gemini API **paid tier** only: its terms say paid-tier data isn't used to
+improve Google's products; never run this on a free-tier key), so this is still "not shared". The
+consent pop-up names both companies, which also covers Play's prominent-disclosure expectation for
+sending message-derived content to a new party. Songs with words are AI-generated content with a
+label ("The words are an AI retelling … not advice"); Lyria also embeds Google's SynthID watermark.
+Never offered when a safety concern is flagged.
 
 **Pulse (Health Connect)** is **not collected**: heart rate and HRV are read and kept on the phone and
 never transmitted. Play's Data safety form only covers data that leaves the device, so don't list
