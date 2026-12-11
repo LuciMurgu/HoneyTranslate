@@ -70,7 +70,7 @@ fun AppRoot(viewModel: SummaryViewModel) {
             transitionSpec = { screenTransition(depth(initialState), depth(targetState)) },
         ) { screen ->
             when (screen) {
-                Screen.Welcome -> WelcomeScreen(onAccept = viewModel::giveConsent)
+                Screen.Onboarding -> OnboardingScreen(state, viewModel)
                 Screen.Home -> HomeScreen(state, viewModel)
                 Screen.Paste -> PasteScreen(state, viewModel)
                 Screen.Settings -> SettingsScreen(state, viewModel)
@@ -79,10 +79,11 @@ fun AppRoot(viewModel: SummaryViewModel) {
             }
         }
     }
+    if (state.askConsent) ConsentDialog(onAccept = viewModel::acceptConsent, onDecline = viewModel::declineConsent)
 }
 
 private fun depth(s: Screen): Int = when (s) {
-    Screen.Welcome, Screen.Home -> 0
+    Screen.Onboarding, Screen.Home -> 0
     Screen.Paste, Screen.Settings, is Screen.Result -> 1
     Screen.Taste -> 2
 }

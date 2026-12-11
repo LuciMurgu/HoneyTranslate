@@ -1,0 +1,374 @@
+package com.honeytranslate.app.ui
+
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.SummaryViewModel
+import com.honeytranslate.app.UiState
+import com.honeytranslate.app.auto.KnownApps
+import com.honeytranslate.app.auto.NotificationAccess
+
+private const val DEFAULT_NAME = "Me"
+private const val WHATSAPP = "com.whatsapp"
+
+private data class Goal(val key: String, val title: String, val color: Color)
+
+private val goals = listOf(
+    Goal("calm", "Calm me down", Deep.Calm),
+    Goal("lift", "Lift me a little", Deep.Honey),
+    Goal("feel", "Let me feel it first", Deep.Mind),
+)
+private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000s", "2010s" to "2010s", "2020s" to "Today")
+
+/**
+ * First run, four light steps, every one with a default so "Continue" always works:
+ * 1. your name, 2. a few music taps, 3. connect WhatsApp, 4. see a first summary.
+ * No agreements up front: each one pops up at the moment it's needed.
+ */
+@Composable
+fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
+    var step by rememberSaveable { mutableStateOf(0) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .imePadding()
+            .padding(horizontal = 24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dots(step, 4)
+            Spacer(Modifier.weight(1f))
+            if (step in 1..2) TextButton(onClick = { step += 1 }) { Text("Skip", color = Deep.TextDim) }
+        }
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "step",
+            modifier = Modifier.weight(1f),
+        ) { s ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                when (s) {
+                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = 1 }
+                    1 -> TasteStep { era, goal -> viewModel.saveFirstRunTaste(era, goal); step = 2 }
+                    2 -> ConnectStep(state, viewModel) { step = 3 }
+                    else -> FirstSummaryStep(state, viewModel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Title(first: String, second: String) {
+    Text(
+        buildAnnotatedString {
+            append(first)
+            append("\n")
+            withStyle(SpanStyle(color = Deep.Honey)) { append(second) }
+        },
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun PrimaryButton(text: String, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(52.dp)) {
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+// --- 1. name -------------------------------------------------------------------
+
+@Composable
+private fun ColumnScope.NameStep(saved: String, onNext: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(saved.ifBlank { DEFAULT_NAME }) }
+    WaveView(
+        WaveSpec(amplitude = 0.5f, frequency = 3.2f),
+        colors = listOf(Deep.Honey, Deep.Mind, Deep.Calm),
+        modifier = Modifier.fillMaxWidth().height(150.dp),
+    )
+    Title("Hi.", "What should we call you?")
+    Hint("Keep \"$DEFAULT_NAME\" or type the name you use in chats, so your own messages are told apart.")
+    OutlinedTextField(
+        value = name,
+        onValueChange = { if (it.length <= 40) name = it },
+        singleLine = true,
+        label = { Text("Your name") },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onNext(name.ifBlank { DEFAULT_NAME }) }),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    )
+    PrimaryButton("Continue") { onNext(name.ifBlank { DEFAULT_NAME }) }
+}
+
+// --- 2. a few taps ---------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.TasteStep(onNext: (era: String?, goal: String?) -> Unit) {
+    var goal by rememberSaveable { mutableStateOf("calm") }
+    var era by rememberSaveable { mutableStateOf<String?>(null) }
+    Title("After a hard message,", "music should…")
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        goals.forEach { g -> GoalRow(g, selected = goal == g.key) { goal = g.key } }
+    }
+    Text(
+        "Your music years",
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 26.dp, bottom = 10.dp).semantics { heading() },
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        eras.forEach { (key, label) -> Pill(label, selected = era == key) { era = key } }
+    }
+    PrimaryButton("Continue") { onNext(era, goal) }
+}
+
+@Composable
+private fun GoalRow(g: Goal, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) g.color.copy(alpha = 0.12f) else Color.Transparent)
+            .border(1.dp, if (selected) g.color.copy(alpha = 0.7f) else Deep.Line, shape)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(g.color))
+        Spacer(Modifier.width(14.dp))
+        Text(g.title, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (selected) Deep.Honey.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, if (selected) Deep.Honey.copy(alpha = 0.7f) else Deep.Line, shape)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) Deep.Honey else Deep.Text)
+    }
+}
+
+// --- 3. connect WhatsApp ------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel, onNext: () -> Unit) {
+    val context = LocalContext.current
+    var picked by rememberSaveable { mutableStateOf(setOf(WHATSAPP)) }
+    var disclosure by rememberSaveable { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (!state.notificationAccess) NotificationAccess.openSettings(context)
+    }
+
+    // Back from Android's settings with access on: move on by itself.
+    LaunchedEffect(state.notificationAccess, asked) { if (asked && state.notificationAccess) onNext() }
+
+    Title("Connect WhatsApp", "and we'll catch the long ones.")
+    Hint("When someone sends a long burst of messages, you get a calm summary. Group chats are skipped.")
+    FlowRow(
+        Modifier.padding(top = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KnownApps.all.filter { it.packageName != "com.whatsapp.w4b" }.forEach { app ->
+            Pill(app.label, selected = app.packageName in picked) {
+                picked = if (app.packageName in picked) picked - app.packageName else picked + app.packageName
+            }
+        }
+    }
+    val label = when {
+        picked.isEmpty() -> "Pick an app"
+        picked == setOf(WHATSAPP) -> "Connect WhatsApp"
+        else -> "Connect ${picked.size} apps"
+    }
+    Button(
+        onClick = { disclosure = true },
+        enabled = picked.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(52.dp),
+    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
+    TextButton(onClick = onNext, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Text("Not now", color = Deep.TextDim)
+    }
+
+    if (disclosure) {
+        // Google Play's prominent disclosure, shown in the app right before Android's
+        // own permission screen. Short, but says what is read and where it goes.
+        AlertDialog(
+            onDismissRequest = { disclosure = false },
+            title = { Text("Read incoming messages?") },
+            text = {
+                Text(
+                    "Honey Translate will read the notifications of the apps you picked, including " +
+                        "message text and the sender's name.\n\nWhen someone sends a long burst, that text " +
+                        "goes to our server and to Anthropic's Claude AI to make a summary. We don't store " +
+                        "your messages; the summary stays on this phone for 7 days. Summaries are AI " +
+                        "readings: they may be wrong and are never advice.\n\nYou can turn this off any " +
+                        "time in Settings."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    disclosure = false
+                    asked = true
+                    viewModel.connectApps(picked)
+                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else if (!state.notificationAccess) NotificationAccess.openSettings(context)
+                }) { Text("Agree") }
+            },
+            dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Not now") } },
+        )
+    }
+}
+
+// --- 4. first summary ----------------------------------------------------------------
+
+@Composable
+private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewModel) {
+    val context = LocalContext.current
+    val connected = state.autoEnabled && state.notificationAccess
+    WaveView(
+        WaveSpec(amplitude = 0.35f, frequency = 2.4f),
+        colors = listOf(Deep.Calm, Deep.Mind),
+        modifier = Modifier.fillMaxWidth().height(120.dp),
+    )
+    if (connected) {
+        Title("You're connected.", "Now let's read one.")
+        Hint("The next long message will arrive as a summary. Want to see how it looks right now?")
+    } else {
+        Title("Let's read", "your first long message.")
+        Hint("Copy a long message in WhatsApp, or share it to Honey Translate. Nothing at hand? Try a sample.")
+    }
+    PrimaryButton("Paste a message") {
+        viewModel.finishOnboarding()
+        viewModel.openPaste(readClipboardText(context))
+    }
+    OutlinedButton(
+        onClick = viewModel::trySample,
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
+    ) { Text("Try a sample conversation") }
+    TextButton(onClick = viewModel::finishOnboarding, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
+        Text("Later", color = Deep.TextDim)
+    }
+}
+
+private fun readClipboardText(context: Context): String? {
+    val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
+    val clip = cm.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+}
+
+@Composable
+private fun Dots(current: Int, count: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .height(6.dp)
+                    .width(if (i == current) 18.dp else 6.dp)
+                    .clip(CircleShape)
+                    .background(if (i <= current) Deep.Honey else Deep.Line)
+            )
+        }
+    }
+}
+
+/** The AI-processing agreement, asked once, right before the first summary. */
+@Composable
+fun ConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDecline,
+        title = { Text("Before the first summary") },
+        text = {
+            Text(
+                "These messages go to our server and to Anthropic's Claude AI to be summarized. We " +
+                    "don't store them; the summary stays on this phone for 7 days.\n\nIt's an AI " +
+                    "reading: it may be wrong, and it's never advice."
+            )
+        },
+        confirmButton = { TextButton(onClick = onAccept) { Text("OK, summarize") } },
+        dismissButton = { TextButton(onClick = onDecline) { Text("Cancel") } },
+    )
+}

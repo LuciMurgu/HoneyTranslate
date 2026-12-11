@@ -82,7 +82,6 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                 Spacer(Modifier.padding(4.dp))
                 Switch(
                     checked = state.autoEnabled,
-                    enabled = state.consentGiven,
                     onCheckedChange = { on ->
                         if (on) showDisclosure = true else viewModel.setAutoEnabled(false)
                     },

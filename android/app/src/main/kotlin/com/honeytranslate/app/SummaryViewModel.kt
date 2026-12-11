@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 sealed interface Screen {
-    data object Welcome : Screen
+    /** First run: name, a few music taps, connect WhatsApp, first summary. */
+    data object Onboarding : Screen
     data object Home : Screen
     data object Paste : Screen
     data object Settings : Screen
@@ -46,6 +47,9 @@ data class UiState(
     val loading: Boolean = false,
     val error: String? = null,
     val consentGiven: Boolean = false,
+    /** The AI-processing pop-up is showing (asked just before the first summary). */
+    val askConsent: Boolean = false,
+    val onboardingDone: Boolean = false,
     val serverUrl: String = "",
     val appKey: String = "",
     val myName: String = "",
@@ -76,7 +80,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         UiState(
             // First launch is one screen. The music questions are offered later, under
             // the first songs, so nothing stands between a person and their first summary.
-            stack = listOf(if (settings.consentGiven) Screen.Home else Screen.Welcome),
+            stack = listOf(if (settings.onboardingDone) Screen.Home else Screen.Onboarding),
+            onboardingDone = settings.onboardingDone,
             taste = tasteStore.profile.value,
             consentGiven = settings.consentGiven,
             serverUrl = settings.serverUrl,
@@ -113,7 +118,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    private fun home(): List<Screen> = listOf(if (_state.value.consentGiven) Screen.Home else Screen.Welcome)
+    private fun home(): List<Screen> = listOf(if (_state.value.onboardingDone) Screen.Home else Screen.Onboarding)
 
     fun onResume(notificationAccess: Boolean) {
         history.refresh()
@@ -123,13 +128,49 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- consent and input --------------------------------------------------------
 
-    fun giveConsent() {
+    /** "OK" on the AI-processing pop-up: remember it and carry on with the summary that asked. */
+    fun acceptConsent() {
+        markConsent()
+        _state.update { it.copy(askConsent = false) }
+        summarize()
+    }
+
+    fun declineConsent() {
+        pendingLabel = null
+        _state.update { it.copy(askConsent = false) }
+    }
+
+    private fun markConsent() {
         settings.consentGiven = true
-        val pending = _state.value.input.isNotBlank()
-        _state.update {
-            it.copy(consentGiven = true, stack = if (pending) listOf(Screen.Home, Screen.Paste) else listOf(Screen.Home))
-        }
-        if (pending) summarize()
+        _state.update { it.copy(consentGiven = true) }
+    }
+
+    // --- first run ----------------------------------------------------------------
+
+    fun finishOnboarding() {
+        settings.onboardingDone = true
+        _state.update { it.copy(onboardingDone = true, stack = listOf(Screen.Home)) }
+    }
+
+    /** Step 2: the few music taps. Typing artists is left for Settings. */
+    fun saveFirstRunTaste(era: String?, afterGoal: String?) = tasteStore.saveAnswers(era, emptyList(), afterGoal)
+
+    /**
+     * Step 3, after the person agreed to the notification disclosure: watch the picked
+     * apps. The disclosure states where messages go, so it also counts as the AI consent.
+     */
+    fun connectApps(packages: Set<String>) {
+        markConsent()
+        settings.autoPackages = packages
+        settings.autoEnabled = true
+        _state.update { it.copy(autoPackages = packages, autoEnabled = true) }
+    }
+
+    /** Step 4: a clearly labelled sample conversation, for when no real one is at hand. */
+    fun trySample() {
+        finishOnboarding()
+        _state.update { it.copy(input = SAMPLE_CONVERSATION, stack = listOf(Screen.Home, Screen.Paste)) }
+        summarize(label = "Sample conversation")
     }
 
     fun onInputChange(text: String) = _state.update { it.copy(input = text, error = null) }
@@ -143,16 +184,24 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Text arriving from the share sheet: fill it in and summarize right away. */
     fun onSharedText(text: String) {
-        _state.update { it.copy(input = text, error = null) }
-        if (_state.value.consentGiven) {
-            _state.update { it.copy(stack = listOf(Screen.Home, Screen.Paste)) }
-            summarize()
-        }
+        // Sharing is the fastest way in: no first-run steps, only the consent pop-up if needed.
+        if (!settings.onboardingDone) finishOnboarding()
+        _state.update { it.copy(input = text, error = null, stack = listOf(Screen.Home, Screen.Paste)) }
+        summarize()
     }
 
-    fun summarize() {
+    private var pendingLabel: String? = null
+
+    /** [label] names the result in history when the sender is not a real person (the sample). */
+    fun summarize(label: String? = pendingLabel) {
         val s = _state.value
-        if (!s.consentGiven) return
+        if (!s.consentGiven) {
+            // Ask right now, in a small pop-up; accepting comes back here.
+            pendingLabel = label
+            _state.update { it.copy(askConsent = true) }
+            return
+        }
+        pendingLabel = null
         val parsed = ChatTextParser.parse(s.input, s.myName)
         if (parsed.messages.isEmpty()) return
         job?.cancel()
@@ -162,7 +211,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 val result = settings.api().summarize(
                     SummaryRequest(parsed.messages, parsed.senderName, taste = tasteStore.hints())
                 )
-                val entry = history.add(result, parsed.senderName, parsed.messages.size, automatic = false)
+                val entry = history.add(result, label ?: parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
                     it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
                 }
@@ -315,6 +364,8 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     // --- settings ---------------------------------------------------------------
 
     fun setAutoEnabled(enabled: Boolean) {
+        // Turning it on follows the in-app disclosure, which also covers the AI processing.
+        if (enabled) markConsent()
         settings.autoEnabled = enabled
         _state.update { it.copy(autoEnabled = enabled) }
     }
@@ -336,3 +387,12 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(serverUrl = settings.serverUrl, appKey = settings.appKey) }
     }
 }
+
+/** Shown only when the person picks "Try a sample". Clearly fictional. */
+private val SAMPLE_CONVERSATION = """
+Ana: I can't believe you forgot again
+Ana: I told you three times this week that tonight mattered to me
+Ana: and you just said ok and went back to your phone
+Ana: I'm not even angry anymore, I'm just tired
+Ana: it feels like I'm the only one who remembers things about us
+""".trimIndent()

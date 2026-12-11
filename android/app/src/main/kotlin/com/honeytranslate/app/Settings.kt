@@ -26,6 +26,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(KEY_CONSENT, false)
         set(v) = prefs.edit().putBoolean(KEY_CONSENT, v).apply()
 
+    /** The short first-run flow was finished (people from before it existed count as done). */
+    var onboardingDone: Boolean
+        get() = prefs.getBoolean(KEY_ONBOARDING, consentGiven)
+        set(v) = prefs.edit().putBoolean(KEY_ONBOARDING, v).apply()
+
     /** Automatic summaries of incoming messages (needs notification access). */
     var autoEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO, false)
@@ -63,6 +68,7 @@ class Settings(context: Context) {
 
     companion object {
         private const val KEY_TOKEN = "install_token"
+        private const val KEY_ONBOARDING = "onboarding_done"
         private const val KEY_AUTO = "auto_enabled"
         private const val KEY_PULSE = "pulse_enabled"
         private const val KEY_AUTO_PACKAGES = "auto_packages"

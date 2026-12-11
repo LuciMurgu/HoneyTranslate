@@ -76,7 +76,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Button(
-                onClick = viewModel::summarize,
+                onClick = { viewModel.summarize() },
                 enabled = state.input.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Read it for me", style = MaterialTheme.typography.titleMedium) }
