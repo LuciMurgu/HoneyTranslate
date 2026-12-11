@@ -87,7 +87,7 @@ class HoneyNotificationListener : NotificationListenerService() {
         val api = settings.api()
         try {
             val result = api.summarize(
-                SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints())
+                SummaryRequest(burst.messages, burst.senderName, taste = TasteStore.get(this).hints(), songWords = settings.messageWords)
             )
             val history = History.get(this)
             val added = history.add(result, burst.senderName, burst.messages.size, automatic = true)

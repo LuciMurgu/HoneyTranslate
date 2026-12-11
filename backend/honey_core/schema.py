@@ -125,6 +125,13 @@ class SummaryRequest(BaseModel):
     taste: Taste | None = Field(
         default=None, description="Optional on-device music taste, used in memory to pick songs"
     )
+    song_words: bool = Field(
+        default=False,
+        description=(
+            "The reader turned on 'Use words from the message' (personal-use agreement): also "
+            "return up to 2 short de-identified phrases for their made songs"
+        ),
+    )
 
     @model_validator(mode="after")
     def _limit_total_size(self) -> "SummaryRequest":
@@ -205,11 +212,15 @@ class SummaryFields(BaseModel):
         description="True only if the text mentions self-harm, harm to others or danger"
     )
     language: str = Field(description="ISO 639-1 code of the language used in this output")
+    sender_voice: str = Field(
+        default="",
+        description="How the sender writes (rhythm, tone), max 12 words. Describes, never quotes.",
+    )
     song_phrases: list[str] = Field(
         default_factory=list,
         description=(
-            "0-3 short phrases (2-8 words) from the [them] messages that carry the heart of it, "
-            "for an optional song. No names, places, dates, numbers or anything identifying."
+            "Only when the request asks for song phrases: at most 2 short phrases from the [them] "
+            "messages. No names, places, dates, numbers or anything identifying. Otherwise empty."
         ),
     )
 
