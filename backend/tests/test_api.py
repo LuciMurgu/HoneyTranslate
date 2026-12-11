@@ -251,3 +251,58 @@ def test_missing_ai_key_is_a_clear_503(monkeypatch):
         app.dependency_overrides[get_summarizer] = lambda: Summarizer(client=FakeClient())
     assert r.status_code == 503
     assert "not configured" in r.json()["detail"]
+
+
+from app.main import get_lyrics_writer  # noqa: E402
+from honey_core.lyrics import LyricSection, Lyrics  # noqa: E402
+
+STORY = {"summary": "Ana feels forgotten after tonight.", "key_points": ["Plans missed"], "phrases": ["I'm just tired"], "names": ["Ana"]}
+
+
+class FakeWriter:
+    def __init__(self):
+        self.calls = []
+
+    def write(self, **kw):
+        self.calls.append(kw)
+        return Lyrics(sections=[LyricSection(part="verse", lines=["I waited", "the night went slow", "I want to matter", "I want to be seen"])], language="en")
+
+
+@pytest.fixture
+def singer():
+    inst, sing, writer = FakeProvider(), FakeProvider(), FakeWriter()
+    app.dependency_overrides[get_composer] = lambda: SongComposer(inst, singer=sing)
+    app.dependency_overrides[get_lyrics_writer] = lambda: writer
+    yield inst, sing, writer
+    app.dependency_overrides.pop(get_composer, None)
+    app.dependency_overrides.pop(get_lyrics_writer, None)
+
+
+def test_song_with_words(monkeypatch, singer):
+    inst, sing, writer = singer
+    h = auth(monkeypatch)
+    opts = client.post("/v1/song/options", headers=h).json()
+    assert opts["lyrics_available"] and opts["instrumental_available"]
+    r = client.post("/v1/song", json={**SONG, "words": True, "story": STORY}, headers=h).json()
+    assert r["words"] is True and "I want to matter" in r["lyrics"] and "retelling" in r["label"]
+    assert writer.calls[0]["names"] == ["Ana"]
+    # The singer gets lyrics and music words only, never the summary.
+    assert "forgotten" not in sing.prompts[0] and "I want to matter" in sing.prompts[0]
+    assert not inst.prompts
+
+
+def test_words_without_story_falls_back_to_instrumental(monkeypatch, singer):
+    inst, sing, _ = singer
+    h = auth(monkeypatch)
+    r = client.post("/v1/song", json={**SONG, "words": True}, headers=h).json()
+    assert r["words"] is False and r["lyrics"] is None and inst.prompts and not sing.prompts
+
+
+def test_download_switches(monkeypatch, singer):
+    h = auth(monkeypatch)
+    o = client.post("/v1/song/options", headers=h).json()
+    assert o["sell_instrumental"] is True and o["sell_sung"] is False
+    monkeypatch.setenv("HONEY_SELL_SUNG", "1")
+    monkeypatch.setenv("HONEY_SELL_INSTRUMENTAL", "0")
+    o = client.post("/v1/song/options", headers=h).json()
+    assert o["sell_instrumental"] is False and o["sell_sung"] is True

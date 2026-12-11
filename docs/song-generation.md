@@ -39,6 +39,8 @@ Never paste the key in chat or commit it.
 | `HONEY_SONGS_GLOBAL_DAILY` | 30 (Render: 10) | songs per day for the whole server, the cost ceiling ($2.40/day at 30) |
 | `HONEY_SONG_SECONDS` | 60 | length, 10-190 (the price is the same per song) |
 | `HONEY_SONG_MODEL` | `stable-audio-2.5` | Stability model name |
+| `HONEY_GEMINI_API_KEY` | unset (no words) | Gemini API key (paid tier) for songs with words |
+| `HONEY_LYRICS_MODEL` | `lyria-3.5` | Lyria model for songs with words |
 
 ## Experimenting with the mapping (Python)
 
@@ -69,9 +71,44 @@ shows an example. Keep the rule: prompts use fixed vocabulary only, never text f
   and lyrics, SynthID watermark, preview) is the candidate for the optional lyrics version. Suno and
   Udio still have no official public API.
 
-## Not built yet: lyrics
+## Songs with words
 
-Lyrics would need a short description of what the message is about to leave the phone, so this
-version is instrumental only. If added, it should be off by default, use a derived non-identifying
-description (no names, places or quotes), be labelled as an AI interpretation, and the privacy
-policy and Data safety answers must change first.
+Words are the default once the reader agrees in a one-time pop-up ("Sing it with words?"). "No
+words" there, Instrumental under **Change**, or the switch in Settings > Your music keeps songs
+instrumental. Nothing is ever made without a tap.
+
+How it works:
+
+1. When summarizing, Claude also picks up to three short phrases from the sender's own words
+   (`song_phrases`), without names, places, numbers or anything identifying. The server checks
+   them again (drops anything with digits, contacts, advice or the sender's name).
+2. When the reader asks for a song with words, the phone sends the AI summary, key points and
+   those phrases (plus sender and reader names, only so they can be removed).
+3. `backend/honey_core/lyrics.py` asks Claude for 2-4 short sections in the summary's language,
+   sung as the sender's side, faithful to the summary, no advice, no blame, no names, at most two
+   of the phrases. Code then drops any line with a name, number, contact or advice.
+4. `song_maker.Lyria` sends Google's Lyria 3.5 only the fixed-word music description and the
+   finished lyrics (`[Verse]`/`[Chorus]` tags, "sing only these lyrics").
+5. The phone stores the song and its words with the summary (7 days). The app shows the words
+   under the player with the label "AI-made song. The words are an AI retelling…".
+
+### Turn it on (about 5 minutes)
+
+1. Go to https://aistudio.google.com, sign in with a Google account, and click **Get API key**.
+2. Create a key in a Google Cloud project and **turn on billing** for it (Lyria has no free tier,
+   and the paid tier is also what keeps Google from using the requests to improve its products).
+   A song costs $0.08.
+3. Add it to the server as `HONEY_GEMINI_API_KEY` (Render: Environment; Cloud Run: a secret, like
+   the Stability key).
+4. Optional: `HONEY_LYRICS_MODEL` (default `lyria-3.5`; `lyria-3-pro-preview` also works).
+
+With only the Gemini key (no Stability key) every song has words. With both, the reader can choose.
+
+Languages: the lyrics follow the summary's language, and Lyria sings in the language of the
+prompt. English is well tested; **Romanian is not documented by Google**, so listen to the first
+few Romanian songs before relying on it.
+
+Why Lyria 3.5 (checked December 2026): official API, supplied lyrics with section tags, $0.08 a
+song, SynthID watermark, paid-tier data not used for training. ElevenLabs Music (licensed
+catalogue deals, about $0.15 a minute) is the fallback if Lyria's preview terms change. Suno and
+Udio still have no official API.

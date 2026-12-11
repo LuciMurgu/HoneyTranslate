@@ -18,6 +18,12 @@ and 1-2 sentences describing the likely state. Use hedged language \
 - mentions_safety_concern: true only if the text mentions self-harm, \
 suicide, harming others, or being in danger.
 - language: the language you wrote in.
+- song_phrases: 0-3 short phrases (2-8 words each) taken from the [them] \
+messages, in their original language, that carry the heart of what the sender \
+is saying, for an optional song. Light clean-up is fine. Leave out names, \
+nicknames, places, dates, numbers, contact details and anything else that \
+identifies a person, and leave out insults and anything about self-harm or \
+danger. Return an empty list if nothing fits.
 - music_ideas: song ideas the app will check against a music catalog.
   - message_song: 3-4 real, released songs that "translate" the message: \
 what the song's lyrics are about should say what the sender is trying to \

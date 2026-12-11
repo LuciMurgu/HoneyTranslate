@@ -27,9 +27,12 @@ from honey_core.music import MusicBrainzCatalog
 from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
 from honey_core.schema import AfterGoal, Era, ReaderState, Vibe
+from honey_core.lyrics import LyricsError, LyricsWriter
 from honey_core.song_maker import (
     SONG_LABEL,
     SONG_LABEL_RO,
+    SUNG_LABEL,
+    SUNG_LABEL_RO,
     SongComposer,
     SongRefused,
     SongUnavailable,
@@ -308,8 +311,13 @@ def play(
 
 @lru_cache
 def get_composer() -> SongComposer | None:
-    """None when HONEY_STABILITY_API_KEY is unset: the app then hides the feature."""
+    """None when no music key is set: the app then hides the feature."""
     return composer_from_env()
+
+
+@lru_cache
+def get_lyrics_writer() -> LyricsWriter:
+    return LyricsWriter()
 
 
 # Emotion words are only looked up in a fixed table (song_recipe.EMOTION_POINTS);
@@ -322,8 +330,26 @@ class SongPoint(BaseModel):
     arousal: float = Field(ge=-1, le=1)
 
 
+class SongStory(BaseModel):
+    """For a song with words only: the AI summary the phone already has. Never the messages.
+
+    Goes to Claude to write the lyrics; the music provider only gets the finished lyrics.
+    Names are used only to remove them from the lyrics and are sent to no one.
+    """
+
+    summary: str = Field(min_length=1, max_length=2000)
+    key_points: list[str] = Field(default_factory=list, max_length=8)
+    phrases: list[str] = Field(default_factory=list, max_length=5, description="Song phrases from the summary result")
+    names: list[str] = Field(default_factory=list, max_length=4, description="Sender and reader names, to keep out")
+
+    @field_validator("key_points", "phrases", "names")
+    @classmethod
+    def _short(cls, items: list[str]) -> list[str]:
+        return [" ".join(x.split())[:200] for x in items if x and x.strip()]
+
+
 class SongRequest(BaseModel):
-    """What the phone sends to make a song. Numbers and choices only, never messages."""
+    """What the phone sends to make a song. Numbers and choices; with words, also the AI summary."""
 
     intensity: int = Field(ge=0, le=10)
     emotions: list[str] = Field(default_factory=list, max_length=4, description="The summary's emotion words")
@@ -338,6 +364,8 @@ class SongRequest(BaseModel):
         default=None, description="Valence/arousal of the 'song in this message' pick, if any"
     )
     language: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+    words: bool = Field(default=False, description="Sing lyrics that retell the message (needs story)")
+    story: SongStory | None = None
 
     @field_validator("emotions")
     @classmethod
@@ -352,6 +380,13 @@ class SongRequest(BaseModel):
 
 class SongOptions(BaseModel):
     available: bool
+    instrumental_available: bool = False
+    lyrics_available: bool = False
+    # Downloads ("Keep this song", sold through Google Play in the app). Instrumentals
+    # (Stability assigns output rights to us) are on by default; songs with words
+    # (Lyria) stay off until Google's terms for reselling Gemini API output are confirmed.
+    sell_instrumental: bool = False
+    sell_sung: bool = False
     vibes: list[str] = list(VIBES)
     styles: list[str] = list(STYLES)
     label: str = SONG_LABEL
@@ -370,6 +405,8 @@ class SongResponse(BaseModel):
     key: str
     model: str
     seed: int | None = None
+    words: bool = False
+    lyrics: str | None = Field(default=None, description="The sung words, shown with the AI label")
 
 
 @app.post("/v1/song/options", response_model=SongOptions)
@@ -378,7 +415,15 @@ def song_options(
     composer: SongComposer | None = Depends(get_composer),
 ) -> SongOptions:
     """Whether the server can make songs (the app hides the button when not)."""
-    return SongOptions(available=composer is not None)
+    if composer is None:
+        return SongOptions(available=False)
+    return SongOptions(
+        available=True,
+        instrumental_available=composer.provider is not None,
+        lyrics_available=composer.singer is not None,
+        sell_instrumental=composer.provider is not None and os.environ.get("HONEY_SELL_INSTRUMENTAL", "1") == "1",
+        sell_sung=composer.singer is not None and os.environ.get("HONEY_SELL_SUNG", "0") == "1",
+    )
 
 
 @app.post("/v1/song", response_model=SongResponse)
@@ -386,13 +431,18 @@ def make_song(
     body: SongRequest,
     install_id: str = Depends(require_install),
     composer: SongComposer | None = Depends(get_composer),
+    writer: LyricsWriter = Depends(get_lyrics_writer),
 ) -> SongResponse:
-    """Makes a short instrumental from the summary's emotional wave.
+    """Makes a short song from the summary's emotional wave, optionally with words.
 
     Tap-to-create only (each track costs money). The audio is returned and not
-    kept: the server stores nothing, and the provider gets only fixed music words.
+    kept: the server stores nothing. The music provider gets fixed music words,
+    plus, for a song with words, only the finished lyrics.
     """
     if composer is None:
+        raise HTTPException(status_code=404, detail="Songs aren't available on this server.")
+    sung = body.words and body.story is not None and composer.singer is not None
+    if not sung and composer.provider is None:
         raise HTTPException(status_code=404, detail="Songs aren't available on this server.")
     limits = get_limits()
     if wait := limits.songs_global_day.hit("*"):
@@ -408,21 +458,37 @@ def make_song(
         reader_state=body.reader_state,
         song_point=(body.song_point.valence, body.song_point.arousal) if body.song_point else None,
     )
+    lang = (body.language or "en").lower()
+    ro = lang.startswith("ro")
     try:
-        song = composer.compose(wave, body.style, era=body.era)
-    except (SongRefused, SongUnavailable) as exc:
+        if sung:
+            recipe = composer.recipe_for(wave, body.style, era=body.era)
+            story = body.story
+            lyrics = writer.write(
+                summary=story.summary,
+                key_points=story.key_points,
+                phrases=story.phrases,
+                feelings=body.emotions,
+                language=lang,
+                mood=recipe.describe(),
+                names=story.names,
+            )
+            song = composer.compose_sung(recipe, lyrics)
+        else:
+            song = composer.compose(wave, body.style, era=body.era)
+    except (SongRefused, SongUnavailable, LyricsError) as exc:
         # Failed tracks aren't charged by the provider, so they don't count either.
         limits.songs_global_day.refund("*")
         limits.songs_per_day.refund(install_id)
         log.warning("song generation failed: %s", exc)
         raise HTTPException(status_code=502, detail="Couldn't make the song right now. Try again later.") from exc
     r = song.recipe
-    ro = (body.language or "").lower().startswith("ro")
+    label = (SUNG_LABEL_RO if ro else SUNG_LABEL) if song.lyrics else (SONG_LABEL_RO if ro else SONG_LABEL)
     return SongResponse(
         audio_b64=song.audio_b64,
         mime=song.mime,
         duration_s=r.duration_s,
-        label=SONG_LABEL_RO if ro else SONG_LABEL,
+        label=label,
         describe=r.describe(),
         vibe=r.vibe,
         landing_vibe=r.landing_vibe,
@@ -431,4 +497,6 @@ def make_song(
         key=r.key,
         model=song.model,
         seed=song.seed,
+        words=song.lyrics is not None,
+        lyrics=song.lyrics.plain() if song.lyrics else None,
     )

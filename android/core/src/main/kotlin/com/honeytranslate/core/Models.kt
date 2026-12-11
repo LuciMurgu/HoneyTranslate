@@ -112,6 +112,8 @@ data class SummaryResult(
     @SerialName("safety_note") val safetyNote: String? = null,
     val model: String = "",
     val music: MusicPicks? = null,
+    /** Up to 3 short, non-identifying phrases from the sender, for an optional sung song. */
+    @SerialName("song_phrases") val songPhrases: List<String> = emptyList(),
 )
 
 /** Which song to play in the app. Title and artist only, never message text. */

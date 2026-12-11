@@ -56,7 +56,7 @@ class History private constructor(context: Context) {
         songDir.mkdirs()
         val name = "$id.mp3"
         File(songDir, name).writeBytes(Base64.decode(song.audioB64, Base64.DEFAULT))
-        val made = MadeSong(name, song.label, song.describe, song.style, song.vibe, now)
+        val made = MadeSong(name, song.label, song.describe, song.style, song.vibe, now, lyrics = song.lyrics?.take(2000))
         return update(id) { it.copy(madeSong = made) }
     }
 

@@ -161,6 +161,20 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
             }
             Switch(checked = t.enabled && t.askCheckIn, enabled = t.enabled, onCheckedChange = viewModel::setAskCheckIn)
         }
+        // Shown only once the reader has answered the pop-up, so there's something to change.
+        if (state.songMaker.options?.lyricsAvailable == true && state.songMaker.wordsConsent != null) {
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Made songs with words", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "The summary goes to the AI to write the words; only the words go to the music service.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = state.songMaker.wordsConsent == true, onCheckedChange = viewModel::setSongWords)
+            }
+        }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = t.enabled, onClick = { viewModel.navigate(Screen.Taste) }) { Text("Edit") }
             TextButton(enabled = t.hasAnswers || votes > 0 || t.beliefs.isNotEmpty() || t.reactions.isNotEmpty() ||

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,11 +57,15 @@ import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
 import com.honeytranslate.core.SongMaking
+import com.honeytranslate.core.SongSale
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import java.io.File
 
 /**
- * "Hear this message as music": one quiet row under the songs.
+ * "Hear this message as music": one quiet row under the songs. When the server can
+ * sing, songs come with words by default (asked once, in a small pop-up); "Change"
+ * also offers Instrumental.
  *
  * Nothing is made until the reader taps Create (each track costs money). Vibe and
  * style are pre-filled (the message's own vibe; their last style, or one that fits
@@ -75,7 +80,11 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
 
     var vibe by remember(entry.id) { mutableStateOf<String?>(null) }
     var style by remember(entry.id) { mutableStateOf(SongMaking.defaultStyle(state.taste)) }
+    // null = the usual (words when the server sings and the reader said OK).
+    var words by remember(entry.id) { mutableStateOf<Boolean?>(null) }
     var choosing by remember { mutableStateOf(false) }
+    val sings = SongMaking.wantsWords(options, state.songMaker.wordsConsent, words)
+    val canChooseWords = options.lyricsAvailable && options.instrumentalAvailable
     val making = state.songMaker.making == entry.id
     val file = entry.madeSong?.let { viewModel.songFile(entry) }
     val error = state.songMaker.error.takeIf { state.songMaker.errorFor == entry.id }
@@ -83,7 +92,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         val made = entry.madeSong
         if (made != null && file != null && !making) {
-            MadeSongPlayer(file, made.describe, made.label, made.vibe)
+            MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
+            KeepSong(entry, state, viewModel)
             TextButton(
                 onClick = { if (simple) viewModel.makeSong(entry, vibe, style) else choosing = true },
                 enabled = state.songMaker.making == null,
@@ -107,7 +117,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                     Text("Make a song", style = MaterialTheme.typography.titleMedium)
                     if (making) {
                         Text(
-                            "Making your song…",
+                            if (sings) "Writing the words and making your song…" else "Making your song…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -120,12 +130,17 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                         )
                     } else {
                         Text(
-                            "${SongMaking.vibeLabel(vibe)} · ${SongMaking.styleLabel(style)} · Change",
+                            listOfNotNull(
+                                SongMaking.vibeLabel(vibe),
+                                SongMaking.styleLabel(style),
+                                if (canChooseWords) (if (sings) "With words" else "Instrumental") else null,
+                                "Change",
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClickLabel = "Change vibe and style") { choosing = true }
+                                .clickable(onClickLabel = "Change vibe, style and words") { choosing = true }
                                 .heightIn(min = 32.dp)
                                 .padding(vertical = 6.dp),
                         )
@@ -134,11 +149,15 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                 if (making) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 } else {
-                    FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style) }) { Text("Create") }
+                    FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
                 }
             }
             Text(
-                "An AI-made instrumental from this summary's mood. Your messages are not sent for it.",
+                if (sings) {
+                    "An AI-made song that retells this summary. Its words are an AI interpretation."
+                } else {
+                    "An AI-made instrumental from this summary's mood. Your messages are not sent for it."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -152,21 +171,60 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         SongChoices(
             vibe = vibe,
             style = style,
-            onDone = { v, s ->
+            words = if (canChooseWords) sings else null,
+            onDone = { v, s, w ->
                 vibe = v
                 style = s
+                if (w != null) words = w
                 choosing = false
-                if (entry.madeSong != null) viewModel.makeSong(entry, v, s)
+                if (entry.madeSong != null) viewModel.makeSong(entry, v, s, w ?: words)
             },
             onDismiss = { choosing = false },
             remake = entry.madeSong != null,
         )
     }
+
+    if (state.songMaker.askWords?.entryId == entry.id) {
+        WordsConsentDialog(
+            onYes = { viewModel.answerWords(true) },
+            onNo = { viewModel.answerWords(false) },
+            onDismiss = viewModel::dismissWords,
+            canInstrumental = options.instrumentalAvailable,
+        )
+    }
+}
+
+/**
+ * Asked once, just before the first song with words: the summary now reaches a
+ * second AI step and the finished words reach the music service.
+ */
+@Composable
+private fun WordsConsentDialog(onYes: () -> Unit, onNo: () -> Unit, onDismiss: () -> Unit, canInstrumental: Boolean) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sing it with words?") },
+        text = {
+            Text(
+                "To write the words, the AI summary of this message and up to three short phrases " +
+                    "from it (no names or numbers) go to Anthropic's AI. Only the finished words go to " +
+                    "Google's Lyria, which sings them. Nothing is kept on our server, and the song " +
+                    "stays on this phone. The words are an AI interpretation and may be wrong.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = { TextButton(onClick = onYes) { Text("Sing it") } },
+        dismissButton = {
+            TextButton(onClick = if (canInstrumental) onNo else onDismiss) {
+                Text(if (canInstrumental) "No words" else "Not now")
+            }
+        },
+    )
 }
 
 /** A small player for the made song: play/pause, progress, and the AI label. */
 @Composable
-private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: String) {
+private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: String, lyrics: String?) {
+    var showWords by remember(file) { mutableStateOf(false) }
     var playing by remember(file) { mutableStateOf(false) }
     var progress by remember(file) { mutableFloatStateOf(0f) }
     val player = remember(file, file.lastModified()) {
@@ -224,6 +282,17 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
         }
     }
     Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!lyrics.isNullOrBlank()) {
+        TextButton(onClick = { showWords = !showWords }) { Text(if (showWords) "Hide the words" else "Show the words") }
+        if (showWords) {
+            Text(
+                lyrics,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            )
+        }
+    }
     if (player == null) {
         Text("This song can't be played on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
@@ -234,12 +303,15 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
 private fun SongChoices(
     vibe: String?,
     style: String,
+    /** null = the choice isn't offered (the server can only do one kind). */
+    words: Boolean?,
     remake: Boolean,
-    onDone: (String?, String) -> Unit,
+    onDone: (String?, String, Boolean?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var v by remember { mutableStateOf(vibe) }
     var s by remember { mutableStateOf(style) }
+    var w by remember { mutableStateOf(words) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             SectionLabel("Vibe")
@@ -261,13 +333,20 @@ private fun SongChoices(
                     FilterChip(selected = s == option, onClick = { s = option }, label = { Text(SongMaking.styleLabel(option)) })
                 }
             }
+            if (w != null) {
+                SectionLabel("Words", Modifier.padding(top = 16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = w == true, onClick = { w = true }, label = { Text("With words") })
+                    FilterChip(selected = w == false, onClick = { w = false }, label = { Text("Instrumental") })
+                }
+            }
             Text(
                 "The music starts in the message's mood and ends where you like to land.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            Button(onClick = { onDone(v, s) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Button(onClick = { onDone(v, s, w) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Text(if (remake) "Create" else "Done")
             }
         }
@@ -286,4 +365,86 @@ private fun PauseGlyph(modifier: Modifier = Modifier) {
         drawRoundRect(color, Offset(size.width * 0.25f, top), Size(barW, barH), r)
         drawRoundRect(color, Offset(size.width * 0.55f, top), Size(barW, barH), r)
     }
+}
+
+/**
+ * "Keep this song": listening in the app is free; keeping the file costs one Play
+ * purchase. One quiet line under the player, a short sheet that says what you get,
+ * then Google Play's own purchase sheet. After that: "Saved to Music · Share".
+ */
+@Composable
+private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    LaunchedEffect(Unit) { viewModel.loadSale() }
+    val made = entry.madeSong ?: return
+    val sale = state.sale
+    val context = LocalContext.current
+    val saved = made.savedUri
+    if (saved != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Saved to your Music folder",
+                style = MaterialTheme.typography.bodySmall,
+                color = Deep.Calm,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = {
+                viewModel.shareSong(entry)?.let { runCatching { context.startActivity(it) } }
+            }) { Text("Share") }
+        }
+        return
+    }
+    val price = sale.price ?: return
+    if (!SongSale.canSell(made, state.songMaker.options)) return
+    val busy = sale.busy == entry.id
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(enabled = sale.busy == null, onClick = { viewModel.askKeep(entry) }) {
+            Text(if (busy) "Saving…" else "Keep this song · $price" + if (sale.test) " (test, no charge)" else "")
+        }
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+    }
+    sale.message?.takeIf { sale.messageFor == entry.id }?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (sale.confirm == entry.id) {
+        AlertDialog(
+            onDismissRequest = viewModel::closeKeep,
+            title = { Text("Keep this song") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Saves it to your phone's Music folder as an MP3, yours to keep and share after " +
+                            "the summary is gone. Listening here stays free.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (!made.lyrics.isNullOrBlank()) {
+                        Text(
+                            "Its words retell the message and may include a short phrase from it, so " +
+                                "anyone you share it with will hear them.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Text(
+                        "It's AI-made, and the file says so.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { context.findActivity()?.let { viewModel.buyKeep(it, entry) } }) {
+                    Text(if (sale.test) "Keep it (test)" else "Buy · $price")
+                }
+            },
+            dismissButton = { TextButton(onClick = viewModel::closeKeep) { Text("Not now") } },
+        )
+    }
+}
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is android.app.Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
