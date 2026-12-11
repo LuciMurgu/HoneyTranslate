@@ -224,6 +224,13 @@ def quick_shot(name: str, rec: dict) -> None:
     rec["shots"].append(fname)
 
 
+def activity_stack() -> str:
+    """Tasks and their activities, top first (to spot extra copies of the main screen)."""
+    lines = sh("dumpsys activity activities").splitlines()
+    keep = [l.strip() for l in lines if ("* Task{" in l or "Hist  #" in l or "Hist #" in l)]
+    return "\n".join("    " + l[:160] for l in keep)
+
+
 def app_pid() -> str:
     return sh(f"pidof {PKG}").strip()
 
@@ -302,6 +309,9 @@ def step(name: str, critical: bool = False):
                 rec["crash"] = c[-3000:]
                 adb("logcat", "-b", "crash", "-c")
                 print("CRASH:\n" + c[-3000:], flush=True)
+            stack = activity_stack()
+            n_main = stack.count(f"{PKG}/.MainActivity")
+            print(f"  main screens open: {n_main}\n{stack}", flush=True)
             rec["seconds"] = round(time.time() - t0, 1)
             print(("PASS" if rec["ok"] else "FAIL") + f" ({rec['seconds']}s) {rec.get('error', '')}", flush=True)
             if critical and not rec["ok"]:
@@ -705,7 +715,7 @@ def main() -> int:
         tap("Settings", exact=True)
         back()
         assert wait_for("Messages", timeout=5, exact=True), "Back from Settings didn't return to the list"
-        hist = sh("dumpsys activity activities | grep -E 'Hist #|Task{'")
+        hist = activity_stack()
         print("  activity stack before Back:\n" + hist, flush=True)
         instances = hist.count(f"{PKG}/.MainActivity")
         if instances > 1:
