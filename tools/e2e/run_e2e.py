@@ -240,7 +240,8 @@ def burst(who: str, msgs: list[str], **kw) -> None:
 
 
 def share_from_fake(kind: str, chat: str = "Alex") -> None:
-    sh(f"am start -n {FAKE}/com.honeytranslate.fakechat.ShareActivity --es kind {kind} --es chat {chat}")
+    # A fresh chat-app task each time, as when the person shares from WhatsApp again.
+    sh(f"am start --activity-clear-task -n {FAKE}/com.honeytranslate.fakechat.ShareActivity --es kind {kind} --es chat {chat}")
     time.sleep(2)
 
 
@@ -295,16 +296,19 @@ def note(rec: dict, msg: str) -> None:
 
 
 def ensure_home() -> None:
-    """Back to the message list from wherever we are."""
-    for _ in range(5):
+    """Back to the message list (in the app's own task) from wherever we are."""
+    sh(f"am start -n {ACTIVITY}")
+    time.sleep(1.5)
+    for _ in range(6):
+        nodes = dump()
+        if find(nodes, "More", exact=True) and find(nodes, "Messages", exact=True) and not find(nodes, "Back", exact=True):
+            return
         if foreground_pkg() != PKG:
             sh(f"am start -n {ACTIVITY}")
-            time.sleep(2)
-        if find(dump(), "Messages", exact=True) and not find(dump(), "Back"):
-            return
+            time.sleep(1.5)
+            continue
+        print("  ensure_home: on " + " / ".join(texts(nodes)[-4:]), flush=True)
         back()
-    sh(f"am start -n {ACTIVITY}")
-    time.sleep(2)
 
 
 ALEX_BURST = [
@@ -630,9 +634,9 @@ def main() -> int:
 
     @step("Back behaviour: Settings -> list -> leaves the app")
     def back_behaviour(rec):
-        if not find(dump(), "Settings"):
-            tap("More", exact=True)
-            tap("Settings", exact=True)
+        ensure_home()
+        tap("More", exact=True)
+        tap("Settings", exact=True)
         back()
         assert wait_for("Messages", timeout=5, exact=True), "Back from Settings didn't return to the list"
         back()

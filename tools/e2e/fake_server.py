@@ -23,9 +23,10 @@ BACKEND = Path(__file__).resolve().parents[2] / "backend"
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BACKEND / "tests"))
 
-os.environ.setdefault("HONEY_APP_KEY", "e2e-test-key")
-os.environ.setdefault("HONEY_TOKEN_SECRET", "e2e-token-secret-for-the-emulator-test-only-0123456789")
-os.environ.setdefault("HONEY_REPORTS_PATH", "-")
+# Fixed test values (the CI job may export empty HONEY_* variables when secrets are unset).
+os.environ["HONEY_APP_KEY"] = "e2e-test-key"
+os.environ["HONEY_TOKEN_SECRET"] = "e2e-token-secret-for-the-emulator-test-only-0123456789"
+os.environ["HONEY_REPORTS_PATH"] = "-"
 
 from fakes import FakeCatalog, make_output  # noqa: E402
 
