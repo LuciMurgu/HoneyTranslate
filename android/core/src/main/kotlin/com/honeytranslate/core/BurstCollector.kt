@@ -60,9 +60,21 @@ class BurstCollector(
      * returns the burst and forgets it. Otherwise returns null.
      */
     @Synchronized
-    fun takeIfReady(conversationKey: String, nowMillis: Long): Burst? {
+    fun takeIfReady(conversationKey: String, nowMillis: Long): Burst? = take(conversationKey, nowMillis, minChars, minMessages)
+
+    /**
+     * For the one-time catch-up when access is first granted: whatever the chosen people
+     * already sent that is still waiting in the notification shade, with a lower bar
+     * ([CATCH_UP_CHARS] characters or [CATCH_UP_MESSAGES] messages), so the list starts
+     * with the person's own messages. No quiet period: those messages already arrived.
+     */
+    @Synchronized
+    fun takeCatchUp(conversationKey: String): Burst? =
+        take(conversationKey, Long.MAX_VALUE, CATCH_UP_CHARS, CATCH_UP_MESSAGES)
+
+    private fun take(conversationKey: String, nowMillis: Long, minChars: Int, minMessages: Int): Burst? {
         val conv = conversations[conversationKey] ?: return null
-        if (nowMillis - conv.lastArrival < quietMillis) return null
+        if (nowMillis != Long.MAX_VALUE && nowMillis - conv.lastArrival < quietMillis) return null
         val theirs = conv.messages.filter { it.sender == THEM }
         val chars = theirs.sumOf { it.text.length }
         if (chars < minChars && theirs.size < minMessages) {
@@ -86,5 +98,7 @@ class BurstCollector(
         const val THEM = "them"
         const val ME = "me"
         private const val MAX_SEEN = 500
+        const val CATCH_UP_CHARS = 150
+        const val CATCH_UP_MESSAGES = 2
     }
 }

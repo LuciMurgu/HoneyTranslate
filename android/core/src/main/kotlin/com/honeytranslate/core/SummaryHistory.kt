@@ -26,6 +26,8 @@ data class HistoryEntry(
     val sourceApp: String? = null,
     /** A message was at Android's notification length limit, so the text may have been cut off. */
     val maybeCut: Boolean = false,
+    /** For a past message brought in from an exported chat: when it was sent. */
+    val sentAt: Long? = null,
 )
 
 /**
