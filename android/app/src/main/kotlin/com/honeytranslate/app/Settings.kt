@@ -2,17 +2,19 @@ package com.honeytranslate.app
 
 import android.content.Context
 import com.honeytranslate.app.auto.KnownApps
+import com.honeytranslate.core.HoneyApi
+import com.honeytranslate.core.TokenStore
 
 /** Small user settings. Message text is never stored. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("honey_settings", Context.MODE_PRIVATE)
 
     var serverUrl: String
-        get() = prefs.getString(KEY_URL, DEFAULT_URL) ?: DEFAULT_URL
+        get() = prefs.getString(KEY_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_URL
         set(v) = prefs.edit().putString(KEY_URL, v.trim()).apply()
 
     var appKey: String
-        get() = prefs.getString(KEY_APP_KEY, "") ?: ""
+        get() = prefs.getString(KEY_APP_KEY, null)?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_APP_KEY
         set(v) = prefs.edit().putString(KEY_APP_KEY, v.trim()).apply()
 
     /** Your own name as it appears in chats, so your messages are marked as yours. */
@@ -34,11 +36,33 @@ class Settings(context: Context) {
         get() = prefs.getStringSet(KEY_AUTO_PACKAGES, null)?.toSet() ?: KnownApps.defaults
         set(v) = prefs.edit().putStringSet(KEY_AUTO_PACKAGES, v).apply()
 
+    /**
+     * The anonymous install token from the server, remembered per server address so
+     * switching servers gets a fresh one. Never leaves the device except to that server.
+     */
+    val tokenStore: TokenStore = object : TokenStore {
+        override fun load(): String? {
+            val saved = prefs.getString(KEY_TOKEN, null) ?: return null
+            val (server, token) = saved.split("\n", limit = 2).takeIf { it.size == 2 } ?: return null
+            return token.takeIf { server == serverUrl }
+        }
+
+        override fun save(token: String?) {
+            prefs.edit().apply {
+                if (token == null) remove(KEY_TOKEN) else putString(KEY_TOKEN, serverUrl + "\n" + token)
+            }.apply()
+        }
+    }
+
+    fun api(): HoneyApi = HoneyApi(serverUrl, appKey, tokenStore)
+
     companion object {
+        private const val KEY_TOKEN = "install_token"
         private const val KEY_AUTO = "auto_enabled"
         private const val KEY_AUTO_PACKAGES = "auto_packages"
         // The Android emulator reaches the computer's localhost at 10.0.2.2.
-        const val DEFAULT_URL = "http://10.0.2.2:8000"
+        // Release builds bake in the deployed server (honey.serverUrl in gradle.properties).
+        val DEFAULT_URL: String = BuildConfig.DEFAULT_SERVER_URL
         private const val KEY_URL = "server_url"
         private const val KEY_APP_KEY = "app_key"
         private const val KEY_MY_NAME = "my_name"

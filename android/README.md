@@ -8,7 +8,12 @@ Kotlin + Jetpack Compose. Step 2 of the roadmap: the share-sheet version.
    (or select text and pick **Summarize with Honey Translate** from the text menu).
 2. Choose **Honey Translate**. The app parses the text, sends it to the backend and shows:
    intensity (0-10), how the sender may be feeling, a summary, key points and the AI disclaimer.
-3. Nothing is stored. Only the server address, optional app key and your chat name are saved.
+3. Messages are never stored. Summaries stay on the phone for 7 days. The server address, app key,
+   your chat name and an anonymous install token (used for fair-use limits) are saved in app settings.
+
+Release builds get the server address, app key and privacy-policy link from Gradle properties
+(`honey.serverUrl`, `honey.appKey`, `honey.privacyPolicyUrl`, set in `~/.gradle/gradle.properties`).
+See `../docs/deploy.md`.
 
 ### Automatic summaries (optional, step 3)
 

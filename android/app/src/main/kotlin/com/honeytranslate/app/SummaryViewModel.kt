@@ -130,7 +130,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(loading = true, error = null) }
         job = viewModelScope.launch {
             try {
-                val result = HoneyApi(s.serverUrl, s.appKey).summarize(SummaryRequest(parsed.messages, parsed.senderName))
+                val result = settings.api().summarize(SummaryRequest(parsed.messages, parsed.senderName))
                 val entry = history.add(result, parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
                     it.copy(loading = false, input = "", stack = listOf(Screen.Home, Screen.Result(entry.id)))
@@ -162,7 +162,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(report = ReportStatus.Sending) }
         viewModelScope.launch {
             val status = try {
-                HoneyApi(s.serverUrl, s.appKey).report(
+                settings.api().report(
                     SummaryReport(
                         reason = reason,
                         note = note.take(500),

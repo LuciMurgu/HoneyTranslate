@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.FALLBACK_DISCLAIMER
@@ -73,6 +75,13 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
             DeepCard {
                 SectionLabel("About")
                 Text(FALLBACK_DISCLAIMER, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) {
+                    val uriHandler = LocalUriHandler.current
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri(BuildConfig.PRIVACY_POLICY_URL) } },
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) { Text("Privacy policy") }
+                }
                 Text(
                     "Headings use the Fraunces typeface (SIL Open Font License).",
                     style = MaterialTheme.typography.bodySmall,

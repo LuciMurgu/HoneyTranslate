@@ -67,7 +67,7 @@ class HoneyNotificationListener : NotificationListenerService() {
 
     private suspend fun summarize(key: String) {
         val burst = collector.takeIfReady(key, System.currentTimeMillis()) ?: return
-        val api = HoneyApi(settings.serverUrl, settings.appKey)
+        val api = settings.api()
         try {
             val result = api.summarize(SummaryRequest(burst.messages, burst.senderName))
             val entry = History.get(this).add(result, burst.senderName, burst.messages.size, automatic = true)

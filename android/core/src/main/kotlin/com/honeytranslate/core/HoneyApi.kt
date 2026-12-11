@@ -2,6 +2,7 @@ package com.honeytranslate.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -10,12 +11,33 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class HoneyApiException(message: String, val httpCode: Int? = null) : Exception(message)
+class HoneyApiException(
+    message: String,
+    val httpCode: Int? = null,
+    /** True when the server rejected the install token (it then needs a new one). */
+    val tokenRejected: Boolean = false,
+) : Exception(message)
 
-/** Talks to the Honey Translate backend (POST /v1/summarize). */
+/** Where the app keeps its anonymous install token between launches. */
+interface TokenStore {
+    fun load(): String?
+    fun save(token: String?)
+}
+
+@Serializable
+private data class RegisterResponse(val token: String)
+
+/**
+ * Talks to the Honey Translate backend.
+ *
+ * Each install registers once (POST /v1/register) and gets an anonymous signed token,
+ * which the server uses for per-install rate limits. If the server stops accepting the
+ * token (for example, after a secret rotation), the client registers again once.
+ */
 class HoneyApi(
     private val baseUrl: String,
     private val appKey: String? = null,
+    private val tokenStore: TokenStore? = null,
     private val timeoutMs: Int = 60_000,
 ) {
     companion object {
@@ -23,16 +45,33 @@ class HoneyApi(
     }
 
     suspend fun summarize(request: SummaryRequest): SummaryResult =
-        post("/v1/summarize", json.encodeToString(SummaryRequest.serializer(), request)) { body ->
+        authed("/v1/summarize", json.encodeToString(SummaryRequest.serializer(), request)) { body ->
             json.decodeFromString(SummaryResult.serializer(), body)
         }
 
     /** Sends a user's report about a summary (the summary only, never the messages). */
     suspend fun report(report: SummaryReport) {
-        post("/v1/report", json.encodeToString(SummaryReport.serializer(), report)) { }
+        authed("/v1/report", json.encodeToString(SummaryReport.serializer(), report)) { }
     }
 
-    private suspend fun <T> post(path: String, payload: String, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+    /** Gets a fresh anonymous install token from the server. */
+    suspend fun register(): String =
+        post("/v1/register", "{}", bearer = null) { json.decodeFromString(RegisterResponse.serializer(), it).token }
+
+    private suspend fun <T> authed(path: String, payload: String, parse: (String) -> T): T {
+        val store = tokenStore ?: return post(path, payload, bearer = null, parse = parse)
+        val token = store.load() ?: register().also(store::save)
+        return try {
+            post(path, payload, token, parse)
+        } catch (e: HoneyApiException) {
+            if (!e.tokenRejected) throw e
+            store.save(null)
+            val fresh = register().also(store::save)
+            post(path, payload, fresh, parse)
+        }
+    }
+
+    private suspend fun <T> post(path: String, payload: String, bearer: String?, parse: (String) -> T): T = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             // Inside the try: a malformed server address must become a friendly error,
@@ -46,6 +85,7 @@ class HoneyApi(
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
                 appKey?.takeIf { it.isNotBlank() }?.let { setRequestProperty("X-Honey-Key", it) }
+                bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
             }
             conn = c
             c.outputStream.use { it.write(payload.toByteArray()) }
@@ -55,7 +95,9 @@ class HoneyApi(
                 parse(body)
             } else {
                 val body = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw HoneyApiException(errorMessage(code, body), code)
+                val tokenRejected = code == 401 &&
+                    c.getHeaderField("WWW-Authenticate")?.startsWith("Bearer") == true
+                throw HoneyApiException(errorMessage(code, body, tokenRejected), code, tokenRejected)
             }
         } catch (e: HoneyApiException) {
             throw e
@@ -72,13 +114,15 @@ class HoneyApi(
         }
     }
 
-    internal fun errorMessage(code: Int, body: String): String {
+    internal fun errorMessage(code: Int, body: String, tokenRejected: Boolean = false): String {
         val detail = runCatching {
             json.parseToJsonElement(body).jsonObject["detail"]?.jsonPrimitive?.content
         }.getOrNull()
         return when (code) {
-            401 -> "The app key doesn't match the server. Check Settings."
-            429 -> "The AI service is busy. Try again in a moment."
+            401 -> if (tokenRejected) "The server didn't accept this install. Try again later."
+            else "The app key doesn't match the server. Check Settings."
+            403 -> detail ?: "This install has been blocked by the server."
+            429 -> detail ?: "The AI service is busy. Try again in a moment."
             413 -> "These messages are too long to summarize at once. Try sharing fewer."
             422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
             else -> detail ?: "Something went wrong (error $code)."

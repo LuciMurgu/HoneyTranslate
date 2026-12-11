@@ -10,7 +10,9 @@ It **never gives advice** and every result is labelled as an AI summary that may
 1. **AI core (this folder: `backend/`)**: Python + FastAPI + Claude API, strict JSON output, no-advice guardrail, eval set.
 2. **Android app, share-sheet version**: Kotlin + Jetpack Compose. Share a message from any chat app to Honey Translate.
 3. **Automatic intake with consent**: optional notification access for chat apps the user picks.
-4. **Privacy and Play Store readiness**: no message storage, consent screen, privacy policy, optional on-device model.
+4. **Privacy and Play Store readiness**: anonymous per-install tokens and rate limits, Cloud Run deployment,
+   privacy policy and Play Console answers. See [`docs/`](docs/): `deploy.md`, `privacy-policy.md`,
+   `play-store-checklist.md`.
 
 ## Backend quick start
 
@@ -53,7 +55,16 @@ Message text is processed in memory and never logged or stored by the backend.
 It is sent to Anthropic's API to be summarized and handled under Anthropic's API data
 retention policy, so the app's consent screen says so.
 
-The API refuses requests unless `HONEY_APP_KEY` is set (or `HONEY_DEV_NO_KEY=1` for local
-development). A key built into an app can be extracted, so before a public release put real
-per-user auth and rate limiting in front of `/v1/summarize` (roadmap step 4).
-Requests are capped at 200 messages and 60,000 characters.
+## Access control and limits
+
+- `HONEY_APP_KEY` (the `X-Honey-Key` header) is a first gate. The API refuses requests without it,
+  unless `HONEY_DEV_NO_KEY=1` is set for local development.
+- Each install calls `POST /v1/register` once and gets an anonymous HMAC-signed token
+  (`HONEY_TOKEN_SECRET`). Summaries and reports need `Authorization: Bearer <token>`. No accounts,
+  and nothing about the install is stored on the server.
+- Limits (env-configurable): 20 summaries/hour and 60/day per install, 2,000/day for the whole
+  server (a cost ceiling), and 10 registrations/hour per IP. Over a limit, the API returns 429 with `Retry-After`.
+- Block an abusive install with `HONEY_BLOCKED_INSTALLS`.
+- Requests are capped at 200 messages and 60,000 characters.
+
+Deploying: see [`docs/deploy.md`](docs/deploy.md) (Google Cloud Run, Dockerfile in `backend/`).
