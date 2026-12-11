@@ -330,13 +330,18 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
         Hint("Each one waits in your list with a short gist. Tap it to read it, then pick Calm me, Feel it or Lift me for songs that fit.")
     } else {
         Title("That's it.", "Your list is ready.")
-        Hint("Connect WhatsApp anytime from the list. Until then, see how a message looks with an example.")
+        Hint("Connect WhatsApp anytime from the list. Until then, try it with a message you already got: a few taps in WhatsApp.")
     }
     PrimaryButton("Go to my messages") { viewModel.finishOnboarding() }
+    // Their own past message says more than any sample: a few taps in WhatsApp.
     OutlinedButton(
-        onClick = viewModel::trySample,
+        onClick = viewModel::openPast,
         modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
-    ) { Text("See an example") }
+    ) { Text("Try it with a past message") }
+    TextButton(
+        onClick = viewModel::trySample,
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
+    ) { Text("See an example", color = Deep.TextDim) }
 }
 
 @Composable

@@ -26,6 +26,8 @@ data class HistoryEntry(
     val sourceApp: String? = null,
     /** A message was at Android's notification length limit, so the text may have been cut off. */
     val maybeCut: Boolean = false,
+    /** For a past message brought in from an exported chat: when it was sent. */
+    val sentAt: Long? = null,
 )
 
 /**
@@ -54,8 +56,9 @@ class SummaryHistory(
     fun get(id: String): HistoryEntry? = all().firstOrNull { it.id == id }
 
     @Synchronized
-    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean): HistoryEntry {
-        val entry = HistoryEntry(UUID.randomUUID().toString(), clock(), senderName, messageCount, automatic, result)
+    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean, createdAt: Long? = null): HistoryEntry {
+        // [createdAt] lets a batch keep its order (newest message on top); never later than now.
+        val entry = HistoryEntry(UUID.randomUUID().toString(), minOf(createdAt ?: clock(), clock()), senderName, messageCount, automatic, result)
         save(fresh(listOf(entry) + entries).take(maxEntries))
         return entry
     }

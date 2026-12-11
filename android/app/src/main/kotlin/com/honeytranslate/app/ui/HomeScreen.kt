@@ -131,6 +131,10 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                             onClick = { menu = false; viewModel.openPaste(readClipboard(context)) },
                         )
                         DropdownMenuItem(
+                            text = { Text("A past message") },
+                            onClick = { menu = false; viewModel.openPast() },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Settings") },
                             onClick = { menu = false; viewModel.navigate(Screen.Settings) },
                         )
@@ -140,7 +144,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             )
         },
     ) { padding ->
-        if (visible.isEmpty() && state.failed.isEmpty()) {
+        if (visible.isEmpty() && state.failed.isEmpty() && state.past.waiting.isEmpty()) {
             EmptyHome(connected, Modifier.padding(padding), viewModel)
             return@Scaffold
         }
@@ -155,6 +159,9 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             ),
         ) {
             item {
+                if (state.past.waiting.isNotEmpty()) {
+                    PastMomentsHint(state.past, viewModel)
+                }
                 if (!connected) ConnectHint { viewModel.navigate(Screen.Settings) }
                 // Once they've had a couple of summaries and caught their breath, offer the extras once.
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
@@ -239,7 +246,9 @@ private fun MessageRow(entry: HistoryEntry, open: Boolean, state: UiState, viewM
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
-                        DateUtils.getRelativeTimeSpanString(entry.createdAt).toString(),
+                        // A past message brought in from an export shows when it was sent.
+                        entry.sentAt?.let { DateUtils.formatDateTime(LocalContext.current, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH) }
+                            ?: DateUtils.getRelativeTimeSpanString(entry.createdAt).toString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),
@@ -323,7 +332,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         // The only step away from this page: the original lives in the chat app,
         // because Honey Translate never keeps message text.
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (entry.automatic) {
+            if (entry.automatic || entry.sourceApp != null) {
                 TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }) {
                     Text("Read the original", color = MaterialTheme.colorScheme.primary)
                 }
@@ -424,7 +433,8 @@ private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: Summary
         )
         if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
         Row(horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste a message") }
+            // Something they already lived through says more than a sample.
+            TextButton(onClick = viewModel::openPast) { Text("Try it with a past message") }
             TextButton(onClick = { viewModel.trySample() }) { Text("See an example") }
         }
     }

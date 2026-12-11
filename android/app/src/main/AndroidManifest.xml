@@ -46,6 +46,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- An exported WhatsApp chat ("Export chat" > Without media): a .txt, or a .zip
+                 holding _chat.txt on newer versions. Read on the phone, never stored. -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+            <!-- Screenshots of a chat from any messenger: read once on our server, never stored. -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
             <!-- Also offered when the user selects text and opens the text menu. -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />

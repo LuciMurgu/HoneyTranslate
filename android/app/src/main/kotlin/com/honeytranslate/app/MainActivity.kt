@@ -55,11 +55,45 @@ class MainActivity : ComponentActivity() {
             viewModel.openEntry(it)
             return
         }
+        // Screenshots of a chat, from any messenger or the gallery.
+        if (intent != null && intent.type?.startsWith("image/") == true &&
+            (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE)
+        ) {
+            viewModel.onSharedImages(sharedImages(intent))
+            return
+        }
+        if (intent?.action == Intent.ACTION_SEND) {
+            // An exported chat ("Export chat" > Without media) arrives as a file, not as text.
+            sharedFile(intent)?.let {
+                viewModel.onSharedExport(it, intent.getStringExtra(Intent.EXTRA_SUBJECT))
+                return
+            }
+        }
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             else -> null
         }
         if (!text.isNullOrBlank()) viewModel.onSharedText(text)
+    }
+
+    private fun sharedImages(intent: Intent): List<android.net.Uri> {
+        val list: List<android.net.Uri>? = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        } else {
+            listOfNotNull(sharedFile(intent))
+        }
+        val fromClip = intent.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }
+        return (list?.takeIf { it.isNotEmpty() } ?: fromClip.orEmpty()).distinct()
+    }
+
+    private fun sharedFile(intent: Intent): android.net.Uri? {
+        val uri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        return uri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
     }
 }
