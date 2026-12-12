@@ -1,0 +1,129 @@
+name: Honey Test APK (install from file)
+
+# The separate TEST app that installs from an APK file, next to the Play app:
+# app id com.honeytranslate.app.test, name "Honey Test", blue icon, versionName ending in
+# -test. Built from the "sideload" build type (android/app/build.gradle.kts): no notification
+# listener (Play Protect blocks file installs of apps declaring one), so no automatic WhatsApp
+# reading; messages come in by share, paste, exported chats and screenshots. No song purchase.
+# This workflow never builds or touches the Play bundle (play-release.yml).
+#
+# Output: private draft release "honey-test-apk" holding HoneyTest-sideload-<N>.apk (it carries
+# the app key, so it stays a draft). Then the same APK is checked on an emulator against the
+# live server; screenshots + report go to the draft release "honey-test-e2e".
+
+on:
+  workflow_dispatch:
+    inputs:
+      sung:
+        description: "Also make one song with words in the emulator check (costs a little)"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/project-thread-qaxx4s]
+    paths: ["android/**", "tools/e2e/**", ".github/workflows/sideload-apk.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sideload-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+  HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+  PRIVACY_POLICY_URL: https://lucimurgu.github.io/HoneyTranslate/privacy-policy.html
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check the server secrets
+        run: |
+          if [ -z "$HONEY_SERVER_URL" ] || [ -z "$HONEY_APP_KEY" ]; then
+            echo "::error::HONEY_SERVER_URL and HONEY_APP_KEY secrets are needed"; exit 1
+          fi
+          echo "VERSION_NAME=0.9.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "APK_NAME=HoneyTest-sideload-$GITHUB_RUN_NUMBER.apk" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the test APK (and the fake chat app for the emulator check)
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleSideload :fakechat:assembleDebug \
+            "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY" \
+            "-Phoney.privacyPolicyUrl=$PRIVACY_POLICY_URL" \
+            "-Phoney.versionCode=$GITHUB_RUN_NUMBER" "-Phoney.versionName=$VERSION_NAME"
+          apk=$(ls app/build/outputs/apk/sideload/*.apk | head -1)
+          cp "$apk" "$RUNNER_TEMP/$APK_NAME"
+          echo "Merged manifest of the test APK:"
+          m=$(find app/build/intermediates -path '*ideload*' -name AndroidManifest.xml | grep merged_manifest | head -1)
+          grep -oE 'package="[^"]*"|uses-permission[^>]*android:name="[^"]*"|android:permission="[^"]*"' "$m" | sort -u
+          if grep -qE 'BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_SMS|READ_SMS|BIND_ACCESSIBILITY_SERVICE' "$m"; then
+            echo "::error::The test APK declares something Play Protect blocks on file installs"; exit 1
+          fi
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$RUNNER_TEMP/$APK_NAME" | head -3 || true
+
+      - name: Keep the APK in the private draft release "honey-test-apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="honey-test-apk") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create honey-test-apk "$RUNNER_TEMP/$APK_NAME" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Honey Test APK $VERSION_NAME-test (install from file, NOT the Play app)" \
+            --notes "Separate test app com.honeytranslate.app.test from ${GITHUB_SHA::7}. No automatic WhatsApp reading. Private draft: it carries the app key."
+
+      - name: Wake the live server
+        run: |
+          for i in $(seq 1 18); do curl -fs --max-time 20 "$HONEY_SERVER_URL/health" > /dev/null && exit 0; sleep 10; done
+          echo "Server did not answer /health"; exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check the APK on an emulator (live server)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/e2e/sideload_e2e.py --out sideload-out --apk "$RUNNER_TEMP/$APK_NAME" ${{ (github.event_name != 'workflow_dispatch' || inputs.sung) && '--sung' || '' }}
+
+      - name: Print the report and screen texts
+        if: always()
+        run: |
+          cat sideload-out/report.md 2>/dev/null || true
+          echo "----- screen texts"; cat sideload-out/ui-texts.log 2>/dev/null || true
+          echo "----- app log (tail)"; grep -i honey sideload-out/logcat.txt 2>/dev/null | tail -n 200 || true
+
+      - name: Put the report in the private draft release "honey-test-e2e"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d sideload-out ] || exit 0
+          (cd sideload-out && zip -qr ../honey-test-e2e.zip .)
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="honey-test-e2e") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+          gh release create honey-test-e2e honey-test-e2e.zip --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Honey Test emulator check (${GITHUB_SHA::7})" \
+            --notes "Screenshots and report. Made-up messages only."

@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.Screen
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.ReportStatus
@@ -162,7 +163,7 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                 if (state.past.waiting.isNotEmpty()) {
                     PastMomentsHint(state.past, viewModel)
                 }
-                if (!connected) ConnectHint { viewModel.navigate(Screen.Settings) }
+                if (!connected && BuildConfig.AUTO_READ) ConnectHint { viewModel.navigate(Screen.Settings) }
                 // Once they've had a couple of summaries and caught their breath, offer the extras once.
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
                 state.failed.forEach { f -> FailedRow(f, state.retrying == f.id, viewModel) }
@@ -442,13 +443,15 @@ private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: Summary
         )
         Text(
             if (connected) "When someone sends you a long message, its gist and vibe will wait for you here."
+            else if (!BuildConfig.AUTO_READ) "Share a long message here from WhatsApp (press and hold it, then Share), or paste it. Its gist and vibe will wait for you here."
             else "Connect WhatsApp and long messages will wait for you here, with their gist and vibe.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )
-        if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
+        if (!BuildConfig.AUTO_READ) Button(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste a message") }
+        else if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
         Row(horizontalArrangement = Arrangement.Center) {
             // Something they already lived through says more than a sample.
             TextButton(onClick = viewModel::openPast) { Text("Try it with a past message") }
@@ -481,6 +484,8 @@ private fun ConnectHint(onClick: () -> Unit) {
 
 
 /** Text on the clipboard, if any. Android only lets the app read it while it is in front. */
+internal fun readClipboardText(context: Context): String? = readClipboard(context)
+
 private fun readClipboard(context: Context): String? {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
     val clip = cm.primaryClip ?: return null

@@ -37,6 +37,10 @@ android {
         val youtubeConnect = providers.gradleProperty("honey.youtubeConnect").orElse("false").get().toBoolean()
         buildConfigField("boolean", "YOUTUBE_CONNECT", youtubeConnect.toString())
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyUrl.replace("\"", "")}\"")
+        // Automatic reading of chat notifications. Off only in the "sideload" test build.
+        buildConfigField("boolean", "AUTO_READ", "true")
+        // "Keep this song" (a paid download). Off only in the "sideload" test build.
+        buildConfigField("boolean", "SELL_SONGS", "true")
     }
 
     // A fixed debug key, so every CI test build installs over the previous one without
@@ -77,6 +81,22 @@ android {
             signingConfigs.findByName("upload")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // A separate test app installed from an APK file, NOT from Google Play
+        // (.github/workflows/sideload-apk.yml). Own app id and name, so it sits next to the
+        // Play app. No notification listener (src/sideload/AndroidManifest.xml): Play Protect
+        // blocks file installs of apps that declare one. Messages come in by share, paste,
+        // exported chats and screenshots. No "Keep this song" (Play Billing needs Play).
+        // Adding this build type changes nothing in the release bundle or APK.
+        create("sideload") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "PLAY_BILLING", "false")
+            buildConfigField("boolean", "AUTO_READ", "false")
+            buildConfigField("boolean", "SELL_SONGS", "false")
         }
     }
 

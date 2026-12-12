@@ -75,7 +75,19 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AutoSummariesCard(state, viewModel)
+            if (BuildConfig.AUTO_READ) AutoSummariesCard(state, viewModel)
+            else DeepCard {
+                // Test build installed from a file: no automatic reading of chat apps.
+                SectionLabel("Bring in messages")
+                Text(
+                    "This test version doesn't read WhatsApp by itself. Share a message to Honey Test " +
+                        "(press and hold it in WhatsApp, then Share), paste it, or bring in an exported " +
+                        "chat or a screenshot from the menu.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             // Always reachable here, even after "No thanks" on the invite in the list.
             DeepCard {
                 Row(
@@ -94,7 +106,7 @@ fun SettingsScreen(state: UiState, viewModel: SummaryViewModel) {
                 }
             }
             MusicTasteCard(state, viewModel)
-            ListeningCard(state, viewModel)
+            if (BuildConfig.AUTO_READ) ListeningCard(state, viewModel)
             PulseCard(state, viewModel)
             NameCard(state.myName, viewModel::saveMyName)
             HistoryCard(state.history.size, viewModel::clearHistory)

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "sideload" test build: installed from an APK file, not from Google Play.
+     Google Play Protect blocks file installs of apps that declare a notification listener
+     (also SMS and accessibility access), so this build has none: no automatic reading of
+     WhatsApp. Pulse (Health Connect) is left out as in the Play release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" tools:node="remove" />
+
+    <application>
+        <service android:name="com.honeytranslate.app.auto.HoneyNotificationListener" tools:node="remove" />
+        <activity-alias android:name="ViewPermissionUsageActivity" tools:node="remove" />
+    </application>
+</manifest>

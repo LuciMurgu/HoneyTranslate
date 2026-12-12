@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
@@ -404,6 +405,8 @@ private fun PauseGlyph(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    // The file-installed test build has no Google Play, so nothing to buy: listen in the app.
+    if (!BuildConfig.SELL_SONGS) return
     LaunchedEffect(Unit) { viewModel.loadSale() }
     val made = entry.madeSong ?: return
     val sale = state.sale
