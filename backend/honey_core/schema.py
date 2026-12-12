@@ -125,6 +125,13 @@ class SummaryRequest(BaseModel):
     taste: Taste | None = Field(
         default=None, description="Optional on-device music taste, used in memory to pick songs"
     )
+    whose: Literal["theirs", "mine"] = Field(
+        default="theirs",
+        description=(
+            "'mine' = the reader pasted a message they wrote themself, to see how it reads. "
+            "It is sent as a 'them' message; the result describes it, never suggests changes."
+        ),
+    )
     song_words: bool = Field(
         default=False,
         description=(

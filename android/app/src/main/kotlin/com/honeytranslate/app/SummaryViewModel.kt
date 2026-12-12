@@ -10,6 +10,7 @@ import com.honeytranslate.app.auto.People
 import com.honeytranslate.app.listen.YouTubeConnect
 import com.honeytranslate.app.pulse.HealthPulse
 import com.honeytranslate.core.ChatExport
+import com.honeytranslate.core.ChatMessage
 import com.honeytranslate.core.ChatTextParser
 import com.honeytranslate.app.past.ExportReader
 import com.honeytranslate.app.past.ScreenshotReader
@@ -74,6 +75,8 @@ sealed interface ReportStatus {
 data class UiState(
     val stack: List<Screen> = listOf(Screen.Home),
     val input: String = "",
+    /** The paste box holds the reader's own message ("Get the vibe of my message"). */
+    val pasteMine: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
     val consentGiven: Boolean = false,
@@ -347,17 +350,20 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     fun onInputChange(text: String) = _state.update { it.copy(input = text, error = null) }
 
     /** Opens the paste screen, optionally pre-filled (for example from the clipboard). */
-    fun openPaste(prefill: String? = null) {
+    fun openPaste(prefill: String? = null, mine: Boolean = false) {
         _state.update {
-            it.copy(input = prefill ?: it.input, error = null, stack = home() + Screen.Paste)
+            it.copy(input = prefill ?: it.input, pasteMine = mine, error = null, stack = home() + Screen.Paste)
         }
     }
+
+    /** Switches the paste box between someone else's messages and the reader's own. */
+    fun setPasteMine(mine: Boolean) = _state.update { it.copy(pasteMine = mine, error = null) }
 
     /** Text arriving from the share sheet: fill it in and summarize right away. */
     fun onSharedText(text: String) {
         // Sharing is the fastest way in: no first-run steps, only the consent pop-up if needed.
         if (!settings.onboardingDone) finishOnboarding()
-        _state.update { it.copy(input = text, error = null, stack = listOf(Screen.Home, Screen.Paste)) }
+        _state.update { it.copy(input = text, pasteMine = false, error = null, stack = listOf(Screen.Home, Screen.Paste)) }
         summarize()
     }
 
@@ -373,6 +379,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         pendingLabel = null
+        if (s.pasteMine) return summarizeMine(s.input)
         val parsed = ChatTextParser.parse(s.input, s.myName)
         if (parsed.messages.isEmpty()) return
         job?.cancel()
@@ -385,6 +392,40 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 val entry = history.add(result, label ?: parsed.senderName, parsed.messages.size, automatic = false)
                 _state.update {
                     it.copy(loading = false, input = "", stack = listOf(Screen.Home), expanded = entry.id)
+                }
+            } catch (e: HoneyApiException) {
+                _state.update { it.copy(loading = false, error = e.message ?: "Something went wrong.") }
+            }
+        }
+    }
+
+    /**
+     * The reader's own message, read as one piece of text (no speaker lines to split).
+     * The server describes how it reads and never suggests changes; the original text
+     * is not kept, only the AI reading, like every other summary.
+     */
+    private fun summarizeMine(input: String) {
+        val text = input.trim()
+        if (text.isEmpty()) return
+        if (text.length > MAX_OWN_CHARS) {
+            _state.update { it.copy(error = "That's too long to read in one go. Try a shorter part of it.") }
+            return
+        }
+        job?.cancel()
+        _state.update { it.copy(loading = true, error = null) }
+        job = viewModelScope.launch {
+            try {
+                val result = settings.api().summarize(
+                    SummaryRequest(
+                        listOf(ChatMessage("them", text)),
+                        taste = tasteStore.hints(),
+                        songWords = settings.messageWords,
+                        whose = "mine",
+                    )
+                )
+                val entry = history.add(result, null, 1, automatic = false, mine = true)
+                _state.update {
+                    it.copy(loading = false, input = "", pasteMine = false, stack = listOf(Screen.Home), expanded = entry.id)
                 }
             } catch (e: HoneyApiException) {
                 _state.update { it.copy(loading = false, error = e.message ?: "Something went wrong.") }
@@ -1062,3 +1103,6 @@ Ana: and you just said ok and went back to your phone
 Ana: I'm not even angry anymore, I'm just tired
 Ana: it feels like I'm the only one who remembers things about us
 """.trimIndent()
+
+/** The server takes up to 20,000 characters per message. */
+private const val MAX_OWN_CHARS = 20_000
