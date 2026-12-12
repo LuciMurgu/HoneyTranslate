@@ -526,7 +526,7 @@ def main() -> int:
         n = wait_for("Alex", timeout=5)
         # Tap our notification (the one mentioning intensity) to open the summary.
         nodes = dump()
-        target = next((x for x in nodes if "intensity" in x.label.lower()), None) or n
+        target = next((x for x in nodes if "/10" in x.label or "intensity" in x.label.lower() or "AI summary" in x.label), None) or n
         assert target, "notification not visible in the shade"
         tap_node(target)
         time.sleep(2)
