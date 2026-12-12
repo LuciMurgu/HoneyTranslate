@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import PlayButton from '../components/PlayButton.astro';
-import PhoneMock from '../components/PhoneMock.astro';
+import HoneyCanvas from '../components/HoneyCanvas.astro';
+import Storm from '../components/Storm.astro';
 import WaitlistForm from '../components/WaitlistForm.astro';
 import { BRAND } from '../config';
 import { pathFor, type Lang } from '../i18n/ui';
@@ -99,84 +100,137 @@ const c = {
     finalText: 'Descarcă Honey Translate pentru Android. Configurarea durează un minut.',
   },
 }[lang];
+
+const x = {
+  en: {
+    stir: 'Move through the honey',
+    stirTouch: 'Touch the honey',
+    scroll: 'Scroll, and let it settle',
+    neverKicker: 'What it will never give you',
+    neverWords: ['Advice.', 'Labels.', 'Judgement.', 'Replies written for you.', 'A fake human voice.'],
+    neverOutro: 'Only understanding. What you say next is yours.',
+    days: 'days',
+    daysText: 'Then every summary melts away from your phone. Messages are never stored at all.',
+    stepsKicker: 'How it goes',
+  },
+  ro: {
+    stir: 'Mișcă-te prin miere',
+    stirTouch: 'Atinge mierea',
+    scroll: 'Derulează și lasă totul să se așeze',
+    neverKicker: 'Ce nu îți va da niciodată',
+    neverWords: ['Sfaturi.', 'Etichete.', 'Judecăți.', 'Răspunsuri scrise în locul tău.', 'O voce falsă de om.'],
+    neverOutro: 'Doar înțelegere. Ce spui mai departe e alegerea ta.',
+    days: 'zile',
+    daysText: 'Apoi fiecare rezumat se topește de pe telefonul tău. Mesajele nu sunt stocate deloc.',
+    stepsKicker: 'Cum decurge',
+  },
+}[lang];
+const h1Words = c.h1.split(' ');
+const goldIdx = h1Words.findIndex((w) => /heart|inima/i.test(w));
 ---
 <Base lang={lang} slug="" title={c.title} description={c.description}>
-  <!-- Hero -->
-  <section class="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 sm:pt-20 lg:grid-cols-[1.15fr_1fr]">
-    <div>
-      <p class="text-sm font-semibold uppercase tracking-wider text-accent-text">{c.eyebrow}</p>
-      <h1 class="mt-3 text-4xl sm:text-5xl lg:text-[3.6rem]">{c.h1}</h1>
-      <p class="mt-6 max-w-xl text-lg text-muted">{c.sub}</p>
-      <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+  <!-- Hero: live honey -->
+  <section class="hero relative isolate flex min-h-[calc(100svh-4.5rem)] items-center overflow-hidden">
+    <HoneyCanvas />
+    <div class="pointer-events-none absolute inset-0 -z-[5] bg-gradient-to-r from-bg/90 via-bg/45 to-transparent" aria-hidden="true"></div>
+    <div class="mx-auto w-full max-w-6xl px-5 pb-32 pt-16 sm:py-24">
+      <p class="drip text-sm font-semibold uppercase tracking-[0.2em] text-accent-text" style="--d:0ms">{c.eyebrow}</p>
+      <h1 class="mt-5 max-w-4xl text-[clamp(2.8rem,8vw,6.6rem)] leading-[0.98] font-[520]">
+        {h1Words.map((w, i) => (
+          <span class={`drip inline-block ${i === goldIdx ? 'honey-text italic' : ''}`} style={`--d:${150 + i * 85}ms`}>{w}&nbsp;</span>
+        ))}
+      </h1>
+      <p class="drip mt-8 max-w-xl text-lg text-ink/85" style={`--d:${300 + h1Words.length * 85}ms`}>{c.sub}</p>
+      <div class="drip mt-10 flex flex-wrap items-center gap-x-6 gap-y-4" style={`--d:${450 + h1Words.length * 85}ms`}>
         <PlayButton lang={lang} placement="hero" size="lg" />
         <a href="#iphone" class="text-accent-text underline">{c.iphone}</a>
       </div>
-      <p class="mt-4 text-sm text-muted">{c.free}</p>
+      <p class="drip mt-5 text-sm text-muted" style={`--d:${550 + h1Words.length * 85}ms`}>{c.free}</p>
     </div>
-    <PhoneMock lang={lang} />
+    <div class="pointer-events-none absolute bottom-6 inset-x-0 flex flex-col items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted" aria-hidden="true">
+      <span class="hidden [@media(hover:hover)]:inline">{x.stir}</span>
+      <span class="[@media(hover:hover)]:hidden">{x.stirTouch}</span>
+      <span class="scroll-cue mt-1 h-10 w-px bg-gradient-to-b from-accent to-transparent"></span>
+    </div>
   </section>
 
-  <!-- Problem -->
-  <section class="bg-surface/70 py-14">
-    <p class="mx-auto max-w-3xl px-5 text-center font-display text-2xl leading-snug sm:text-3xl">{c.problem}</p>
+  <!-- The problem, then the storm that settles -->
+  <section class="mx-auto max-w-4xl px-5 pt-28 text-center">
+    <p data-reveal class="font-display text-[clamp(1.7rem,3.6vw,2.8rem)] leading-tight">{c.problem}</p>
+    <p data-reveal style="--d:200ms" class="mt-8 text-sm uppercase tracking-[0.2em] text-accent-text">{x.scroll} ↓</p>
   </section>
+  <Storm lang={lang} />
 
   <!-- Steps -->
-  <section class="mx-auto max-w-6xl px-5 py-20" aria-labelledby="steps">
-    <h2 id="steps" class="text-3xl sm:text-4xl">{c.stepsTitle}</h2>
-    <ol class="mt-10 grid gap-6 md:grid-cols-3">
+  <section class="mx-auto max-w-6xl px-5 pt-16" aria-labelledby="steps">
+    <p data-reveal class="text-sm uppercase tracking-[0.2em] text-accent-text">{x.stepsKicker}</p>
+    <h2 data-reveal id="steps" class="mt-3 text-[clamp(2.2rem,5vw,4rem)]">{c.stepsTitle}</h2>
+    <ol class="mt-14 grid gap-12 md:grid-cols-3 md:gap-8">
       {c.steps.map((s, i) => (
-        <li class="rounded-3xl border border-line bg-surface p-6">
-          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-accent font-semibold text-on-accent">{i + 1}</span>
-          <h3 class="mt-4 text-xl">{s.h}</h3>
-          <p class="mt-2 text-muted">{s.p}</p>
+        <li data-reveal style={`--d:${i * 150}ms`} class="relative">
+          <span class="step-num block font-display text-[7rem] leading-none" aria-hidden="true">0{i + 1}</span>
+          <h3 class="-mt-6 text-2xl">{s.h}</h3>
+          <p class="mt-3 text-muted">{s.p}</p>
         </li>
       ))}
     </ol>
   </section>
 
-  <!-- Never + Privacy -->
-  <section class="mx-auto grid max-w-6xl gap-6 px-5 lg:grid-cols-2">
-    <div class="rounded-3xl bg-[#2B2233] p-8 text-[#F3ECDF] sm:p-10">
-      <h2 class="text-3xl">{c.neverTitle}</h2>
-      <ul class="mt-6 space-y-4">
-        {c.never.map((n) => (
-          <li class="flex gap-3"><span aria-hidden="true" class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F2B85B]"></span><span>{n}</span></li>
-        ))}
-      </ul>
+  <!-- Never: giant words, struck through as they arrive -->
+  <section class="mx-auto mt-36 max-w-6xl px-5" aria-labelledby="never">
+    <h2 data-reveal id="never" class="font-sans text-sm font-normal uppercase tracking-[0.2em] text-accent-text">{x.neverKicker}</h2>
+    <ul class="mt-8 space-y-2">
+      {x.neverWords.map((w, i) => (
+        <li data-reveal style={`--d:${i * 90}ms`} class="strike font-display text-[clamp(2.4rem,7.5vw,6rem)] leading-[1.05] text-ink/90"><s>{w}</s></li>
+      ))}
+    </ul>
+    <p data-reveal class="mt-12 max-w-xl text-xl"><span class="honey-text font-semibold">{x.neverOutro}</span></p>
+  </section>
+
+  <!-- Privacy -->
+  <section class="mx-auto mt-36 grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[auto_1fr]">
+    <div data-reveal class="text-center lg:text-left">
+      <span class="honey-text block font-display text-[clamp(9rem,22vw,16rem)] leading-[0.8]">7</span>
+      <span class="font-display text-3xl">{x.days}</span>
+      <p class="mx-auto mt-4 max-w-xs text-muted lg:mx-0">{x.daysText}</p>
     </div>
-    <div class="rounded-3xl border border-line bg-surface p-8 sm:p-10">
-      <h2 class="text-3xl">{c.privacyTitle}</h2>
-      <dl class="mt-6 grid gap-5 sm:grid-cols-2">
-        {c.privacy.map(([h, p]) => (
-          <div><dt class="font-semibold text-calm">{h}</dt><dd class="mt-1 text-sm text-muted">{p}</dd></div>
+    <div>
+      <h2 data-reveal class="text-[clamp(2rem,4.5vw,3.4rem)]">{c.privacyTitle}</h2>
+      <dl class="mt-8 grid gap-4 sm:grid-cols-2">
+        {c.privacy.map(([h, p], i) => (
+          <div data-reveal style={`--d:${i * 100}ms`} class="glass rounded-2xl p-5"><dt class="font-semibold text-calm">{h}</dt><dd class="mt-1 text-sm text-muted">{p}</dd></div>
         ))}
       </dl>
-      <a class="mt-6 inline-block text-accent-text underline" href={pathFor(lang, 'privacy')}>{c.privacyLink}</a>
+      <a data-reveal class="mt-6 inline-block text-accent-text underline" href={pathFor(lang, 'privacy')}>{c.privacyLink}</a>
     </div>
   </section>
 
-  <!-- Songs -->
-  <section class="mx-auto max-w-6xl px-5 py-20">
-    <div class="grid items-center gap-8 rounded-3xl border border-line p-8 sm:p-10 md:grid-cols-[1fr_auto]" style="background: linear-gradient(135deg, color-mix(in oklab, var(--c-dusk) 14%, var(--c-surface)), var(--c-surface));">
+  <!-- Songs: three moods, three tempos -->
+  <section class="mx-auto mt-36 max-w-6xl px-5">
+    <div class="grid items-center gap-14 lg:grid-cols-2">
       <div>
-        <h2 class="text-3xl">{c.songsTitle}</h2>
-        <p class="mt-3 max-w-2xl text-muted">{c.songs}</p>
+        <h2 data-reveal class="text-[clamp(2rem,4.5vw,3.4rem)]">{c.songsTitle}</h2>
+        <p data-reveal class="mt-5 max-w-xl text-lg text-muted">{c.songs}</p>
       </div>
-      <ul class="flex flex-wrap gap-2 md:flex-col">
-        {c.songsTags.map((tag) => <li class="rounded-full border border-line bg-bg px-4 py-2 text-sm font-semibold">{tag}</li>)}
+      <ul class="flex items-end justify-center gap-6 sm:gap-10">
+        {c.songsTags.map((tag, i) => (
+          <li data-reveal style={`--d:${i * 150}ms`} class="flex flex-col items-center gap-4">
+            <span class={`orb orb-${i}`} aria-hidden="true"></span>
+            <span class="text-sm font-semibold">{tag}</span>
+          </li>
+        ))}
       </ul>
     </div>
   </section>
 
   <!-- FAQ -->
-  <section class="mx-auto max-w-3xl px-5" aria-labelledby="faq">
-    <h2 id="faq" class="text-3xl sm:text-4xl">{c.faqTitle}</h2>
+  <section class="mx-auto mt-36 max-w-3xl px-5" aria-labelledby="faq">
+    <h2 data-reveal id="faq" class="text-[clamp(2rem,4.5vw,3.4rem)]">{c.faqTitle}</h2>
     <div class="mt-8 divide-y divide-line border-y border-line">
       {c.faq.map(([q, a]) => (
-        <details class="group py-4">
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
-            {q}<span aria-hidden="true" class="text-accent-text transition group-open:rotate-45">+</span>
+        <details class="group py-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold">
+            {q}<span aria-hidden="true" class="text-2xl text-accent-text transition group-open:rotate-45">+</span>
           </summary>
           <p class="mt-3 text-muted">{a}</p>
         </details>
@@ -184,13 +238,50 @@ const c = {
     </div>
   </section>
 
-  <!-- Final CTA + waitlist -->
-  <section class="mx-auto mt-20 grid max-w-6xl gap-6 px-5 lg:grid-cols-2">
-    <div class="rounded-3xl bg-accent/90 p-8 text-on-accent sm:p-10">
-      <h2 class="text-3xl">{c.finalTitle}</h2>
-      <p class="mt-3">{c.finalText}</p>
-      <div class="mt-6"><PlayButton lang={lang} placement="footer-cta" size="lg" /></div>
-    </div>
-    <WaitlistForm lang={lang} />
+  <!-- Final CTA -->
+  <section class="relative isolate mt-36 overflow-hidden px-5 py-28 text-center">
+    <div class="final-glow absolute inset-0 -z-10" aria-hidden="true"></div>
+    <h2 data-reveal class="mx-auto max-w-4xl text-[clamp(2.6rem,7vw,5.6rem)] leading-[1]">{c.finalTitle}</h2>
+    <p data-reveal class="mt-6 text-lg text-ink/85">{c.finalText}</p>
+    <div data-reveal class="mt-10 flex justify-center"><PlayButton lang={lang} placement="footer-cta" size="lg" /></div>
   </section>
+  <div class="mx-auto max-w-3xl px-5"><WaitlistForm lang={lang} /></div>
 </Base>
+
+<style>
+  .drip { animation: drip 1.4s cubic-bezier(.2,.7,.1,1) both; animation-delay: var(--d, 0ms); }
+  @keyframes drip {
+    from { opacity: 0; transform: translateY(.45em) skewY(4deg); filter: blur(14px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  .scroll-cue { animation: cue 2.4s ease-in-out infinite; transform-origin: top; }
+  @keyframes cue { 0%, 100% { transform: scaleY(.3); opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }
+
+  .step-num { color: transparent; -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-accent) 70%, transparent); }
+
+  .strike s { text-decoration: none; position: relative; }
+  .strike s::after {
+    content: ""; position: absolute; left: -2%; right: -2%; top: 55%; height: .07em; border-radius: 1em;
+    background: linear-gradient(90deg, #D98A1E, var(--c-accent));
+    transform: scaleX(0); transform-origin: left; transition: transform 1s cubic-bezier(.7,0,.2,1) .45s;
+    transition-delay: calc(var(--d, 0ms) + 450ms);
+  }
+  .strike.in s::after, html:not(.js) .strike s::after { transform: scaleX(1); }
+  .strike.in { color: color-mix(in oklab, var(--c-text) 55%, transparent); transition: color 1s, opacity 1s, transform 1.2s, filter 1s; }
+
+  .orb { display: block; border-radius: 9999px; filter: blur(.5px); }
+  .orb-0 { width: 6rem; height: 6rem; background: radial-gradient(circle at 35% 30%, #DDEBE1, #6F9A80 55%, #24382C); animation: breathe 7s ease-in-out infinite; box-shadow: 0 0 60px rgba(165,196,176,.35); }
+  .orb-1 { width: 7.5rem; height: 7.5rem; background: radial-gradient(circle at 35% 30%, #EDE6FF, #8C7BC8 55%, #2C2445); animation: breathe 3.6s ease-in-out infinite; box-shadow: 0 0 70px rgba(187,174,230,.35); }
+  .orb-2 { width: 6.5rem; height: 6.5rem; background: radial-gradient(circle at 35% 30%, #FFF0CC, #F2B85B 55%, #7A4A0C); animation: bounce 1.5s cubic-bezier(.3,0,.3,1) infinite; box-shadow: 0 0 70px rgba(242,184,91,.45); }
+  @keyframes breathe { 0%, 100% { transform: scale(.88); } 50% { transform: scale(1.06); } }
+  @keyframes bounce { 0%, 100% { transform: translateY(0) scale(1, 1); } 45% { transform: translateY(-18px) scale(.97, 1.03); } 90% { transform: translateY(0) scale(1.06, .94); } }
+
+  .final-glow {
+    background: radial-gradient(45% 55% at 50% 60%, rgba(242,184,91,.30), transparent 70%),
+                conic-gradient(from var(--spin, 0deg) at 50% 60%, rgba(217,138,30,.0), rgba(217,138,30,.18), rgba(187,174,230,.10), rgba(217,138,30,.0));
+    filter: blur(40px);
+    animation: spin 18s linear infinite;
+  }
+  @property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes spin { to { --spin: 360deg; } }
+</style>

@@ -2,34 +2,19 @@
 @import "@fontsource-variable/fraunces/wght.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
-/* Brand tokens (proposed brand, Dec 2026). Light is the default; dark follows the system. */
+/* Brand tokens: "Liquid honey night". The site is dark by design. */
 :root {
-  --c-bg: #FBF6EC;
-  --c-surface: #FFFDF8;
-  --c-text: #2B2233;
-  --c-muted: #5E5466;
-  --c-accent: #E8A33D;      /* fills and marks only, never text on cream */
-  --c-accent-text: #8A5A12; /* amber that passes contrast as text */
-  --c-on-accent: #2B2233;
-  --c-calm: #4E6858;
-  --c-dusk: #6B5B95;
-  --c-line: #E9DFCC;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #1C1722;
-    --c-surface: #262030;
-    --c-text: #F3ECDF;
-    --c-muted: #C9BFB3;
-    --c-accent: #F2B85B;
-    --c-accent-text: #F2B85B;
-    --c-on-accent: #1C1722;
-    --c-calm: #9DBBA8;
-    --c-dusk: #B7A8E0;
-    --c-line: #3A3244;
-    color-scheme: dark;
-  }
+  --c-bg: #110D15;
+  --c-surface: #1C1622;
+  --c-text: #F6EEDF;
+  --c-muted: #BDB1A4;
+  --c-accent: #F2B85B;
+  --c-accent-text: #F6C772;
+  --c-on-accent: #1A1206;
+  --c-calm: #A5C4B0;
+  --c-dusk: #BBAEE6;
+  --c-line: rgba(255, 238, 214, 0.13);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -48,8 +33,26 @@
 }
 
 html { background: var(--c-bg); color: var(--c-text); }
-body { font-family: var(--font-sans); line-height: 1.6; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; }
+::selection { background: var(--c-accent); color: var(--c-on-accent); }
+/* Film grain over everything, very faint. */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.glass { background: color-mix(in oklab, var(--c-surface) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--c-line); }
+.honey-text { background: linear-gradient(100deg, #FFE2A3 0%, #F2B85B 35%, #D98A1E 70%, #FFD58A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Scroll reveal. Only hidden when JS runs, and never with reduced motion. */
+.js [data-reveal] { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1.2s cubic-bezier(.2,.7,.2,1), filter 1s; transition-delay: var(--d, 0ms); }
+.js [data-reveal].in { opacity: 1; transform: none; filter: none; }
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] { opacity: 1; transform: none; filter: none; transition: none; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+@layer base {
+  body { font-family: var(--font-sans); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; }
+}
 :focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; border-radius: 6px; }
 a { text-underline-offset: 3px; }
 
