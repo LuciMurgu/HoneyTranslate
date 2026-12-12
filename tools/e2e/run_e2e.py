@@ -882,7 +882,7 @@ def main() -> int:
         assert wait_for("Alex", timeout=5), "history lost after relaunch"
 
     for fn in (install, first_run, connect, empty_list, sample, listener, open_in_place, make_song,
-               sung_song, report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
+               sung_song, report, delete_undo, share_text, own_message, export_en, export_ro, export_group, screenshot, catch_up,
                pick_people, settings, back_behaviour, rotate):
         try:
             fn()
