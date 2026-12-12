@@ -1,0 +1,71 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+
+/* Brand tokens (proposed brand, Dec 2026). Light is the default; dark follows the system. */
+:root {
+  --c-bg: #FBF6EC;
+  --c-surface: #FFFDF8;
+  --c-text: #2B2233;
+  --c-muted: #5E5466;
+  --c-accent: #E8A33D;      /* fills and marks only, never text on cream */
+  --c-accent-text: #8A5A12; /* amber that passes contrast as text */
+  --c-on-accent: #2B2233;
+  --c-calm: #4E6858;
+  --c-dusk: #6B5B95;
+  --c-line: #E9DFCC;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #1C1722;
+    --c-surface: #262030;
+    --c-text: #F3ECDF;
+    --c-muted: #C9BFB3;
+    --c-accent: #F2B85B;
+    --c-accent-text: #F2B85B;
+    --c-on-accent: #1C1722;
+    --c-calm: #9DBBA8;
+    --c-dusk: #B7A8E0;
+    --c-line: #3A3244;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-text: var(--c-accent-text);
+  --color-on-accent: var(--c-on-accent);
+  --color-calm: var(--c-calm);
+  --color-dusk: var(--c-dusk);
+  --color-line: var(--c-line);
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}
+
+html { background: var(--c-bg); color: var(--c-text); }
+body { font-family: var(--font-sans); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.01em; line-height: 1.15; text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; border-radius: 6px; }
+a { text-underline-offset: 3px; }
+
+/* Long-form legal text (privacy, terms). */
+.prose-honey { max-width: 70ch; }
+.prose-honey h1 { font-size: 2rem; margin: 0 0 1rem; }
+.prose-honey h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem; }
+.prose-honey h3 { font-size: 1.15rem; margin: 1.75rem 0 .5rem; }
+.prose-honey p, .prose-honey ul, .prose-honey ol, .prose-honey table { margin: 0 0 1rem; }
+.prose-honey ul { list-style: disc; padding-left: 1.25rem; }
+.prose-honey ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-honey li { margin: .35rem 0; }
+.prose-honey a { color: var(--c-accent-text); text-decoration: underline; }
+.prose-honey code { font-size: .9em; background: var(--c-surface); padding: .1em .3em; border-radius: 4px; }
+.prose-honey .table-wrap { overflow-x: auto; }
+.prose-honey table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9rem; }
+.prose-honey td { min-width: 10rem; }
+.prose-honey th, .prose-honey td { border: 1px solid var(--c-line); padding: .5rem .6rem; vertical-align: top; text-align: left; }
+.prose-honey th { background: var(--c-surface); }

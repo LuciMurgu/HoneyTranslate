@@ -1,0 +1,196 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayButton from '../components/PlayButton.astro';
+import PhoneMock from '../components/PhoneMock.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
+import { BRAND } from '../config';
+import { pathFor, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const c = {
+  en: {
+    title: `${BRAND}: read the heart of a long message before you reply`,
+    description: 'A short, calm AI summary of long, emotional messages from someone close: what they are saying, how intense it is, and how they may be feeling. No advice. No account.',
+    eyebrow: 'For long, emotional messages',
+    h1: 'Read the heart of a long message before you reply.',
+    sub: `${BRAND} writes a short AI summary of long, emotional messages: what they're saying, how intense it is, and how they may be feeling. No advice. No account. Your messages aren't stored.`,
+    free: 'Free on Android. Summaries are AI-made and can be wrong.',
+    iphone: 'On iPhone? Join the waitlist',
+    problem: 'A wall of messages arrives from someone you care about. Your heart speeds up, and the reply you write first is rarely the one you mean.',
+    stepsTitle: 'Three calm steps',
+    steps: [
+      { h: 'Share', p: 'Select the messages in WhatsApp, Messages or any chat app and share them to HoneyTranslate. Or let it pick up long bursts from people you choose.' },
+      { h: 'Read', p: 'In a few seconds you see the main point, the key details, an intensity from 0 to 10 and how they may be feeling.' },
+      { h: 'Reply calmly', p: 'The original is one tap away. You decide what to say, in your own words, when you are ready.' },
+    ],
+    neverTitle: 'What it never does',
+    never: [
+      'It never tells you what to reply or what to do.',
+      'It never labels or judges the person who wrote to you.',
+      'It never writes messages for you.',
+      'It never pretends to be a person: every summary is marked as AI.',
+    ],
+    privacyTitle: 'Private by design',
+    privacy: [
+      ['No account', 'Nothing to sign up for. The app uses a random install ID, not your name or number.'],
+      ['Messages not stored', 'Messages are sent securely to be summarized, then discarded. They are never written to our server.'],
+      ['Gone in 7 days', 'Summaries stay on your phone and delete themselves after 7 days. You can delete them sooner.'],
+      ['No ads', 'We do not sell data and do not show ads.'],
+    ],
+    privacyLink: 'Read the privacy summary',
+    songsTitle: 'Something to listen to afterwards',
+    songs: 'Pick Calm me, Feel it or Lift me and get a few songs that fit the moment. You can also have a short song made by AI from the summary. Listening is free; keeping a made song costs $2.99, once.',
+    songsTags: ['Calm me', 'Feel it', 'Lift me'],
+    faqTitle: 'Questions',
+    faq: [
+      ['Is it free?', 'Yes. Summaries are free. The only paid item is keeping an AI-made song as a download, for $2.99.'],
+      ['Which languages does it understand?', 'English and Romanian work best today. Other languages often work too, but the summary may be less accurate.'],
+      ['Does it tell me what to reply?', 'No, never. It helps you understand the message. What you answer is up to you.'],
+      ['Can the summary be wrong?', 'Yes. It is written by AI and can miss context or tone. The original messages are always one tap away, and you can report a summary that looks wrong.'],
+      ['Who can read my messages?', 'Messages go to our server and to Anthropic\'s Claude AI only to write the summary, and are not stored. Anthropic does not train on them.'],
+    ],
+    finalTitle: 'Understand them. Then answer.',
+    finalText: 'Get HoneyTranslate for Android. It takes a minute to set up.',
+  },
+  ro: {
+    title: `${BRAND}: înțelege inima unui mesaj lung înainte să răspunzi`,
+    description: 'Un rezumat AI scurt și calm al mesajelor lungi și emoționale de la cineva apropiat: ce spune, cât de intens e și cum se poate simți. Fără sfaturi. Fără cont.',
+    eyebrow: 'Pentru mesaje lungi și emoționale',
+    h1: 'Înțelege inima unui mesaj lung înainte să răspunzi.',
+    sub: `${BRAND} scrie un rezumat scurt, făcut de AI, al mesajelor lungi și emoționale: ce spun, cât de intense sunt și cum se poate simți cel care le-a scris. Fără sfaturi. Fără cont. Mesajele tale nu sunt stocate.`,
+    free: 'Gratuit pe Android. Rezumatele sunt făcute de AI și pot greși.',
+    iphone: 'Ai iPhone? Intră pe lista de așteptare',
+    problem: 'Primești un șir lung de mesaje de la cineva drag. Inima o ia la goană, iar primul răspuns pe care îl scrii rareori e cel pe care îl vrei de fapt.',
+    stepsTitle: 'Trei pași, în liniște',
+    steps: [
+      { h: 'Trimite', p: 'Selectează mesajele în WhatsApp, Messages sau orice aplicație de chat și trimite-le către HoneyTranslate. Sau las-o să preia singură mesajele lungi de la persoanele alese de tine.' },
+      { h: 'Citește', p: 'În câteva secunde vezi ideea principală, detaliile importante, o intensitate de la 0 la 10 și cum s-ar putea simți persoana.' },
+      { h: 'Răspunde calm', p: 'Mesajele originale sunt la o atingere distanță. Tu decizi ce spui, cu cuvintele tale, când ești pregătit.' },
+    ],
+    neverTitle: 'Ce nu face niciodată',
+    never: [
+      'Nu îți spune niciodată ce să răspunzi sau ce să faci.',
+      'Nu pune etichete și nu judecă persoana care ți-a scris.',
+      'Nu scrie mesaje în locul tău.',
+      'Nu se dă drept om: fiecare rezumat este marcat ca fiind făcut de AI.',
+    ],
+    privacyTitle: 'Confidențialitate din construcție',
+    privacy: [
+      ['Fără cont', 'Nu te înregistrezi nicăieri. Aplicația folosește un ID aleator de instalare, nu numele sau numărul tău.'],
+      ['Mesajele nu sunt stocate', 'Mesajele sunt trimise securizat pentru rezumat, apoi șterse. Nu sunt salvate niciodată pe serverul nostru.'],
+      ['Dispar în 7 zile', 'Rezumatele rămân pe telefonul tău și se șterg singure după 7 zile. Le poți șterge și mai devreme.'],
+      ['Fără reclame', 'Nu vindem date și nu afișăm reclame.'],
+    ],
+    privacyLink: 'Citește rezumatul despre confidențialitate',
+    songsTitle: 'Ceva de ascultat după',
+    songs: 'Alege Calmează-mă, Simte sau Ridică-mă și primești câteva melodii potrivite momentului. Poți cere și o melodie scurtă, făcută de AI din rezumat. Ascultarea e gratuită; păstrarea unei melodii create costă 2,99 $, o singură dată.',
+    songsTags: ['Calmează-mă', 'Simte', 'Ridică-mă'],
+    faqTitle: 'Întrebări',
+    faq: [
+      ['E gratuită?', 'Da. Rezumatele sunt gratuite. Singurul lucru plătit este păstrarea unei melodii create de AI, la 2,99 $.'],
+      ['Ce limbi înțelege?', 'Engleza și româna merg cel mai bine acum. Alte limbi funcționează adesea, dar rezumatul poate fi mai puțin exact.'],
+      ['Îmi spune ce să răspund?', 'Nu, niciodată. Te ajută să înțelegi mesajul. Ce răspunzi depinde doar de tine.'],
+      ['Poate greși rezumatul?', 'Da. Este scris de AI și poate scăpa context sau ton. Mesajele originale sunt mereu la o atingere distanță și poți raporta un rezumat greșit.'],
+      ['Cine îmi poate citi mesajele?', 'Mesajele ajung la serverul nostru și la Claude AI de la Anthropic doar pentru a scrie rezumatul și nu sunt stocate. Anthropic nu se antrenează pe ele.'],
+    ],
+    finalTitle: 'Înțelege-i. Apoi răspunde.',
+    finalText: 'Descarcă HoneyTranslate pentru Android. Configurarea durează un minut.',
+  },
+}[lang];
+---
+<Base lang={lang} slug="" title={c.title} description={c.description}>
+  <!-- Hero -->
+  <section class="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 sm:pt-20 lg:grid-cols-[1.15fr_1fr]">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wider text-accent-text">{c.eyebrow}</p>
+      <h1 class="mt-3 text-4xl sm:text-5xl lg:text-[3.6rem]">{c.h1}</h1>
+      <p class="mt-6 max-w-xl text-lg text-muted">{c.sub}</p>
+      <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <PlayButton lang={lang} placement="hero" size="lg" />
+        <a href="#iphone" class="text-accent-text underline">{c.iphone}</a>
+      </div>
+      <p class="mt-4 text-sm text-muted">{c.free}</p>
+    </div>
+    <PhoneMock lang={lang} />
+  </section>
+
+  <!-- Problem -->
+  <section class="bg-surface/70 py-14">
+    <p class="mx-auto max-w-3xl px-5 text-center font-display text-2xl leading-snug sm:text-3xl">{c.problem}</p>
+  </section>
+
+  <!-- Steps -->
+  <section class="mx-auto max-w-6xl px-5 py-20" aria-labelledby="steps">
+    <h2 id="steps" class="text-3xl sm:text-4xl">{c.stepsTitle}</h2>
+    <ol class="mt-10 grid gap-6 md:grid-cols-3">
+      {c.steps.map((s, i) => (
+        <li class="rounded-3xl border border-line bg-surface p-6">
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-accent font-semibold text-on-accent">{i + 1}</span>
+          <h3 class="mt-4 text-xl">{s.h}</h3>
+          <p class="mt-2 text-muted">{s.p}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- Never + Privacy -->
+  <section class="mx-auto grid max-w-6xl gap-6 px-5 lg:grid-cols-2">
+    <div class="rounded-3xl bg-[#2B2233] p-8 text-[#F3ECDF] sm:p-10">
+      <h2 class="text-3xl">{c.neverTitle}</h2>
+      <ul class="mt-6 space-y-4">
+        {c.never.map((n) => (
+          <li class="flex gap-3"><span aria-hidden="true" class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F2B85B]"></span><span>{n}</span></li>
+        ))}
+      </ul>
+    </div>
+    <div class="rounded-3xl border border-line bg-surface p-8 sm:p-10">
+      <h2 class="text-3xl">{c.privacyTitle}</h2>
+      <dl class="mt-6 grid gap-5 sm:grid-cols-2">
+        {c.privacy.map(([h, p]) => (
+          <div><dt class="font-semibold text-calm">{h}</dt><dd class="mt-1 text-sm text-muted">{p}</dd></div>
+        ))}
+      </dl>
+      <a class="mt-6 inline-block text-accent-text underline" href={pathFor(lang, 'privacy')}>{c.privacyLink}</a>
+    </div>
+  </section>
+
+  <!-- Songs -->
+  <section class="mx-auto max-w-6xl px-5 py-20">
+    <div class="grid items-center gap-8 rounded-3xl border border-line p-8 sm:p-10 md:grid-cols-[1fr_auto]" style="background: linear-gradient(135deg, color-mix(in oklab, var(--c-dusk) 14%, var(--c-surface)), var(--c-surface));">
+      <div>
+        <h2 class="text-3xl">{c.songsTitle}</h2>
+        <p class="mt-3 max-w-2xl text-muted">{c.songs}</p>
+      </div>
+      <ul class="flex flex-wrap gap-2 md:flex-col">
+        {c.songsTags.map((tag) => <li class="rounded-full border border-line bg-bg px-4 py-2 text-sm font-semibold">{tag}</li>)}
+      </ul>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="mx-auto max-w-3xl px-5" aria-labelledby="faq">
+    <h2 id="faq" class="text-3xl sm:text-4xl">{c.faqTitle}</h2>
+    <div class="mt-8 divide-y divide-line border-y border-line">
+      {c.faq.map(([q, a]) => (
+        <details class="group py-4">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+            {q}<span aria-hidden="true" class="text-accent-text transition group-open:rotate-45">+</span>
+          </summary>
+          <p class="mt-3 text-muted">{a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <!-- Final CTA + waitlist -->
+  <section class="mx-auto mt-20 grid max-w-6xl gap-6 px-5 lg:grid-cols-2">
+    <div class="rounded-3xl bg-accent/90 p-8 text-on-accent sm:p-10">
+      <h2 class="text-3xl">{c.finalTitle}</h2>
+      <p class="mt-3">{c.finalText}</p>
+      <div class="mt-6"><PlayButton lang={lang} placement="footer-cta" size="lg" /></div>
+    </div>
+    <WaitlistForm lang={lang} />
+  </section>
+</Base>
