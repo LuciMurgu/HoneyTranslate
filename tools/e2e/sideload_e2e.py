@@ -87,7 +87,9 @@ def main() -> int:
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))
         tap("Continue", exact=True)
-        assert wait_for("Share it or paste it here", timeout=10), "share/paste step not shown"
+        assert wait_for("Bring it here in a few taps", timeout=10), "share/paste step not shown"
+        body = " ".join(r.texts())
+        assert "Press and hold the message" in body and "Open WhatsApp" in body, "share steps not shown first"
         rec["shots"].append(shot("first-run-share-paste"))
         body = " ".join(r.texts())
         assert "Connect WhatsApp" not in body and "Whose long messages" not in body, "still asks to connect WhatsApp"
@@ -95,12 +97,12 @@ def main() -> int:
         assert wait_for("Messages", timeout=8, exact=True), "list not shown"
         rec["shots"].append(shot("empty-list"))
         body = " ".join(r.texts())
-        assert "Paste a message" in body, "empty list has no Paste a message"
+        assert "Got a long message?" in body and "Paste" in body and "Open WhatsApp" in body, "empty list doesn't show how to bring a message in"
         assert "Connect WhatsApp" not in body, "empty list still says Connect WhatsApp"
 
     @step("Paste a message")
     def paste(rec):
-        tap("Paste a message", exact=True)
+        tap("Paste", exact=True)  # nothing copied on the emulator: opens the paste box
         field = next((n for n in dump() if n.cls.endswith("EditText")), None)
         assert field, "no message field"
         r.tap_node(field)

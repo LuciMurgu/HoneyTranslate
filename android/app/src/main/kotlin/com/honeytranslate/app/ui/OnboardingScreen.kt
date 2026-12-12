@@ -352,32 +352,24 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
     ) { Text("See an example", color = Deep.TextDim) }
 }
 
-/** Test build (installed from a file): messages come in by sharing, pasting, chats and screenshots. */
+/** Test build (installed from a file): led straight to sharing from WhatsApp, or pasting. */
 @Composable
 private fun ColumnScope.ShareFirstStep(viewModel: SummaryViewModel) {
-    val context = LocalContext.current
-    Title("Got a long message?", "Share it or paste it here.")
-    Hint(
-        "In WhatsApp, press and hold the message, tap Share, then pick Honey Test. " +
-            "Or copy it and tap Paste a message. Several messages, a whole chat or a screenshot " +
-            "work too.\n\nThis test version doesn't read WhatsApp by itself."
-    )
-    PrimaryButton("Paste a message") {
-        viewModel.finishOnboarding()
-        viewModel.openPaste(readClipboardText(context))
-    }
-    OutlinedButton(
+    Title("Got a long message?", "Bring it here in a few taps.")
+    BringInFirstRun(viewModel)
+    TextButton(
         onClick = viewModel::openPast,
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
-    ) { Text("Bring in a chat or screenshot") }
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp),
+    ) { Text("A whole chat or screenshots") }
     TextButton(
         onClick = viewModel::trySample,
-        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
-    ) { Text("See an example", color = Deep.TextDim) }
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    ) { Text("See an example first", color = Deep.TextDim) }
     TextButton(
         onClick = viewModel::finishOnboarding,
         modifier = Modifier.align(Alignment.CenterHorizontally),
     ) { Text("Go to my messages", color = Deep.TextDim) }
+    Hint("This test version doesn't read WhatsApp by itself: you choose each message you bring in.")
 }
 
 @Composable

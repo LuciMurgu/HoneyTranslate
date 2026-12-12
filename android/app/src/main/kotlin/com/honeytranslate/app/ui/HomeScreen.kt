@@ -115,6 +115,8 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
         }
     }
     val connected = state.autoEnabled && state.notificationAccess
+    // Test build: offer newly copied text when the person comes back (read only on their tap).
+    val (freshCopy, dismissCopy) = rememberFreshCopy()
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -150,6 +152,18 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
         },
     ) { padding ->
         if (visible.isEmpty() && state.failed.isEmpty() && state.past.waiting.isEmpty()) {
+            if (!BuildConfig.AUTO_READ) {
+                Column(
+                    Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                ) {
+                    if (freshCopy) CopiedOffer(viewModel, dismissCopy)
+                    BringInCard(viewModel)
+                    TextButton(onClick = { viewModel.trySample() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("See an example")
+                    }
+                }
+                return@Scaffold
+            }
             EmptyHome(connected, Modifier.padding(padding), viewModel)
             return@Scaffold
         }
@@ -168,6 +182,10 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                     PastMomentsHint(state.past, viewModel)
                 }
                 if (!connected && BuildConfig.AUTO_READ) ConnectHint { viewModel.navigate(Screen.Settings) }
+                if (!BuildConfig.AUTO_READ) {
+                    if (freshCopy) CopiedOffer(viewModel, dismissCopy)
+                    BringInCard(viewModel)
+                }
                 // Once they've had a couple of summaries and caught their breath, offer the extras once.
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
                 state.failed.forEach { f -> FailedRow(f, state.retrying == f.id, viewModel) }

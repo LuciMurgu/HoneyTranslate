@@ -161,7 +161,7 @@ private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, choos
     val person = state.people.singleOrNull { it.trim().startsWith("+") || it.trim().startsWith("00") }
     // Set when we send the person to WhatsApp to copy: back here, pasting is the one big button.
     var wentToCopy by rememberSaveable { mutableStateOf(false) }
-    val paste = { viewModel.openPaste(readClip(context)) } // the clipboard is read only on this tap
+    val paste = { pasteNow(context, viewModel) } // the clipboard is read only on this tap
 
     Text(
         "Bring in messages",
