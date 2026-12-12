@@ -242,6 +242,8 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
     var showWords by remember(file) { mutableStateOf(false) }
     var playing by remember(file) { mutableStateOf(false) }
     var progress by remember(file) { mutableFloatStateOf(0f) }
+    // One song at a time: this player's own key for OnePlayer.
+    val me = remember(file) { Any() }
     val player = remember(file, file.lastModified()) {
         runCatching {
             MediaPlayer().apply {
@@ -253,11 +255,16 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
                 )
                 setDataSource(file.path)
                 prepare()
-                setOnCompletionListener { playing = false; progress = 0f }
+                setOnCompletionListener { playing = false; progress = 0f; OnePlayer.release(me) }
             }
         }.getOrNull()
     }
-    DisposableEffect(player) { onDispose { player?.release() } }
+    DisposableEffect(player) {
+        onDispose {
+            OnePlayer.release(me)
+            player?.release()
+        }
+    }
     LaunchedEffect(player, playing) {
         while (playing && player != null) {
             progress = runCatching { player.currentPosition.toFloat() / player.duration.coerceAtLeast(1) }.getOrDefault(0f)
@@ -270,7 +277,14 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
             enabled = player != null,
             onClick = {
                 val p = player ?: return@FilledTonalIconButton
-                if (playing) p.pause() else p.start()
+                if (playing) {
+                    p.pause()
+                    OnePlayer.release(me)
+                } else {
+                    // Stops a pick or another made song that is still playing.
+                    OnePlayer.claim(me) { runCatching { p.pause() }; playing = false }
+                    p.start()
+                }
                 playing = !playing
             },
         ) {

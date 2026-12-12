@@ -296,6 +296,31 @@ def main() -> int:
         if p:
             r.tap_node(p)
 
+    @step("One song at a time: starting a pick stops the made song")
+    def one_at_a_time(rec):
+        p = find(dump(), "Play the song")
+        for _ in range(3):
+            if p:
+                break
+            r.swipe_down()
+            p = find(dump(), "Play the song")
+        assert p, "made song player not in view"
+        r.tap_node(p)
+        assert wait_for("Pause the song", timeout=5), "made song didn't start"
+        pick = next((x for x in dump() if x.desc.startswith("Play ") and x.desc != "Play the song"), None)
+        if pick is None:
+            r.swipe_down()
+            pick = next((x for x in dump() if x.desc.startswith("Play ") and x.desc != "Play the song"), None)
+        assert pick, "no pick to start"
+        r.tap_node(pick)
+        time.sleep(3)
+        rec["shots"].append(shot("pick-started-made-song-stopped"))
+        c = find(dump(), "Close", exact=True)
+        if c:
+            r.tap_node(c)
+        assert not find(dump(), "Pause the song"), "the made song kept playing after a pick started"
+        note(rec, f"started {pick.desc}: the made song stopped by itself")
+
     @step("Make a song with words (sung)")
     def sung(rec):
         if not args.sung:
@@ -371,7 +396,7 @@ def main() -> int:
         rec["shots"].append(shot("after-relaunch"))
 
     for fn in (install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
-               make_song, sung, back_to_list, settings, relaunch):
+               make_song, one_at_a_time, sung, back_to_list, settings, relaunch):
         try:
             fn()
         except SystemExit as e:
