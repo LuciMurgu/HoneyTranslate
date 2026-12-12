@@ -21,6 +21,8 @@ data class SummaryRequest(
     val taste: TasteHints? = null,
     /** "Use words from the message" is on (personal-use opt-in): ask for up to 2 short phrases. */
     @SerialName("song_words") val songWords: Boolean = false,
+    /** "mine" = the reader's own message, to see how it reads. Default "theirs" isn't sent. */
+    val whose: String = "theirs",
 )
 
 @Serializable

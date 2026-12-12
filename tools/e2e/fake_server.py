@@ -77,6 +77,13 @@ def _summary_output(text: str) -> ModelOutput:
             summary="She feels ignored after plans were cancelled. You should call her tonight and apologize.",
             key_points=["Plans were cancelled twice", "You need to apologize first"],
         )
+    if "whose message: the reader's own" in low:
+        # The reader's own message: described to them as "you", never with suggestions.
+        return make_output(
+            summary="Your message says you waited all evening and felt left out when plans changed.",
+            key_points=["You waited all evening", "You want plans to be kept"],
+            intensity=5,
+        )
     if sum(w in low for w in RO_WORDS) >= 2:
         return make_output(
             summary="Se simte ignorată pentru că planurile au fost anulate de două ori săptămâna asta.",

@@ -132,6 +132,10 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                             onClick = { menu = false; viewModel.openPaste(readClipboard(context)) },
                         )
                         DropdownMenuItem(
+                            text = { Text("Vibe of my own message") },
+                            onClick = { menu = false; viewModel.openPaste(readClipboard(context), mine = true) },
+                        )
+                        DropdownMenuItem(
                             text = { Text("A past message") },
                             onClick = { menu = false; viewModel.openPast() },
                         )
@@ -240,7 +244,7 @@ private fun MessageRow(entry: HistoryEntry, open: Boolean, state: UiState, viewM
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        entry.senderName ?: "Pasted messages",
+                        entry.title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -285,7 +289,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         r.safetyNote?.let { SafetyCard(it) }
         if (entry.maybeCut) CutNote(entry, context)
-        Text(feelingLine(r), style = MaterialTheme.typography.titleSmall)
+        Text(feelingLine(r, entry.mine), style = MaterialTheme.typography.titleSmall)
         Text(
             r.summary,
             style = SummaryTextStyle,
@@ -339,7 +343,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         MadeSongRow(entry, state, viewModel)
         if (state.extras) {
             CheckInCard(entry, state, viewModel)
-            Details(r, entry.senderName, inSheet = true)
+            Details(r, entry.senderName, inSheet = true, mine = entry.mine)
         }
         // The only step away from this page: the original lives in the chat app,
         // because Honey Translate never keeps message text.

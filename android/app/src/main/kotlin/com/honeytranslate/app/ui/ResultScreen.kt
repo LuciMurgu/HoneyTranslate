@@ -88,7 +88,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, f
             TopAppBar(
                 title = {
                     Text(
-                        entry?.senderName ?: "Pasted messages",
+                        entry?.title ?: "Pasted messages",
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -182,7 +182,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, f
             }
             MessageWave(r)
             Text(
-                feelingLine(r),
+                feelingLine(r, entry.mine),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 20.dp).semantics { heading() },
             )
@@ -207,7 +207,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, f
             if (focus != "song") MadeSongRow(entry, state, viewModel)
             // Optional "How did this land?" question; it stays out of the way once answered.
             CheckInCard(entry, state, viewModel)
-            Details(r, entry.senderName)
+            Details(r, entry.senderName, mine = entry.mine)
             if (state.report == ReportStatus.Sent) {
                 Text(
                     "Thanks. Your report was sent.",
@@ -253,7 +253,7 @@ private fun TasteInvite(viewModel: SummaryViewModel) {
 }
 
 /** One humble line: what they may be feeling, never what they "are". */
-internal fun feelingLine(r: SummaryResult): String {
+internal fun feelingLine(r: SummaryResult, mine: Boolean = false): String {
     val feelings = (listOf(r.emotionalState.primary) + r.emotionalState.secondary)
         .map { it.trim().lowercase() }
         .filter { it.isNotBlank() }
@@ -261,6 +261,20 @@ internal fun feelingLine(r: SummaryResult): String {
         .take(2)
     // The feeling words come in the message's language, so the sentence around them must too.
     val lang = r.language.lowercase()
+    if (mine) return when {
+        lang.startsWith("ro") -> when (feelings.size) {
+            0 -> "Mesajul tău are multă emoție în el."
+            1 -> "Mesajul tău poate suna ${feelings[0]}."
+            else -> "Mesajul tău poate suna ${feelings[0]} și ${feelings[1]}."
+        }
+        !lang.startsWith("en") && feelings.isNotEmpty() ->
+            feelings.joinToString(" · ").replaceFirstChar { it.uppercase() }
+        else -> when (feelings.size) {
+            0 -> "Your message has feeling in it."
+            1 -> "You may come across as ${feelings[0]}."
+            else -> "You may come across as ${feelings[0]} and ${feelings[1]}."
+        }
+    }
     return when {
         lang.startsWith("ro") -> when (feelings.size) {
             0 -> "Un mesaj cu multă emoție în el."
@@ -314,7 +328,7 @@ private fun MessageWave(r: SummaryResult) {
 /** Key points, feelings and the reason for the score, folded away until asked for. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = false) {
+internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = false, mine: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier
@@ -337,21 +351,21 @@ internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = f
         if (open) {
             ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Deep.Night) {
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-                    DetailsCard(r, senderName)
+                    DetailsCard(r, senderName, mine)
                 }
             }
         }
     } else {
-        AnimatedVisibility(open) { DetailsCard(r, senderName) }
+        AnimatedVisibility(open) { DetailsCard(r, senderName, mine) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsCard(r: SummaryResult, senderName: String?) {
+private fun DetailsCard(r: SummaryResult, senderName: String?, mine: Boolean = false) {
     DeepCard {
         if (r.keyPoints.isNotEmpty()) {
-            SectionLabel(if (senderName != null) "What $senderName said" else "Key points")
+            SectionLabel(if (mine) "What you said" else if (senderName != null) "What $senderName said" else "Key points")
             r.keyPoints.forEach { point ->
                 Row(Modifier.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Spacer(
@@ -366,7 +380,7 @@ private fun DetailsCard(r: SummaryResult, senderName: String?) {
             }
             Spacer(Modifier.height(14.dp))
         }
-        SectionLabel("How they may be feeling")
+        SectionLabel(if (mine) "How you may come across" else "How they may be feeling")
         val emotions = (listOf(r.emotionalState.primary) + r.emotionalState.secondary).filter { it.isNotBlank() }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             emotions.forEachIndexed { i, e -> Chip(e, EmotionColors[i % EmotionColors.size]) }

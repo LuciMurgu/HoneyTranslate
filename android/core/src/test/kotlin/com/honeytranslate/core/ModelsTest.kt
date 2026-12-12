@@ -56,6 +56,10 @@ class ModelsTest {
         val s = HoneyApi.json.encodeToString(SummaryRequest.serializer(), req)
         assertTrue(s.contains("\"sender_name\":\"Ana\""))
         assertTrue(!s.contains("output_language"))
+        // Someone else's message is the default and isn't sent, so older servers see no change.
+        assertTrue(!s.contains("whose"))
+        val mine = HoneyApi.json.encodeToString(SummaryRequest.serializer(), req.copy(whose = "mine"))
+        assertTrue(mine.contains("\"whose\":\"mine\""))
     }
 
     @Test
