@@ -60,7 +60,10 @@ def post(path: str, body: dict, token: str | None = None, timeout: int = 180) ->
 
 
 def songs(lst) -> str:
-    return "; ".join(f"{s['title']} — {s['artist']}" for s in (lst or [])) or "**(none)**"
+    def one(s):
+        pop = s.get("popularity")
+        return f"{s['title']} — {s['artist']}" + (f" ({pop // 10000}%)" if pop is not None else "")
+    return "; ".join(one(s) for s in (lst or [])) or "**(none)**"
 
 
 def main() -> int:

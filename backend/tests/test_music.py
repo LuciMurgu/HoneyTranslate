@@ -310,3 +310,36 @@ def test_chain_asks_the_next_catalog_only_when_one_fails():
     # Deezer saying "not found" is an answer, not a failure: the next catalog isn't asked.
     empty = _deezer(lambda r: httpx.Response(200, json={"data": []}))
     assert ChainCatalog(empty, FakeCatalog()).find("Holocene", "Bon Iver") is None
+
+
+def test_deezer_keeps_the_version_listeners_play_most():
+    import httpx
+
+    def handler(request):
+        return httpx.Response(200, json={"data": [
+            {"id": 1, "title": "Supermarket Flowers (live at Taratata)", "title_short": "Supermarket Flowers",
+             "rank": 90000, "artist": {"name": "Ed Sheeran"}},
+            {"id": 2, "title": "Supermarket Flowers", "title_short": "Supermarket Flowers",
+             "rank": 780000, "artist": {"name": "Ed Sheeran"}}]})
+
+    m = _deezer(handler).find("Supermarket Flowers", "Ed Sheeran")
+    assert m.popularity == 780000 and m.source_url.endswith("/2")
+
+
+def test_well_loved_songs_come_before_ones_few_people_play():
+    from honey_core.music import CatalogMatch
+
+    class Ranked:
+        ranks = {"deep cut": 20000, "classic": 800000, "hit": 650000, "another": 500000}
+
+        def find(self, title, artist):
+            return CatalogMatch(title, artist, None, "https://dz/x", popularity=self.ranks[title.lower()])
+
+    ideas = MusicIdeas(
+        message_song=[idea(title="Deep Cut", artist="A"), idea(title="Classic", artist="B"),
+                      idea(title="Hit", artist="C"), idea(title="Another", artist="D")],
+        after_song=[],
+    )
+    picks = pick_songs(Ranked(), ideas)
+    assert [p.title for p in picks.message_songs] == ["Classic", "Hit", "Another"]
+    assert picks.message_songs[0].popularity == 800000
