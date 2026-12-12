@@ -104,3 +104,27 @@ def test_song_phrases_only_when_opted_in():
     out2 = make_output(song_phrases=["I'm just tired", "it felt like I was alone", "third one"])
     on = Summarizer(client=FakeClient(output=out2)).summarize(SummaryRequest(messages=msgs, include_music=False, song_words=True))
     assert on.song_phrases == ["I'm just tired", "it felt like I was alone"]
+
+
+def test_own_message_is_marked_and_rules_hold():
+    from honey_core.prompt import SYSTEM_PROMPT
+
+    client = FakeClient()
+    msgs = [Message(sender="them", text="I'm done waiting for you to notice me.")]
+    result = Summarizer(client=client).summarize(SummaryRequest(messages=msgs, whose="mine"))
+    user = client.calls[0]["messages"][0]["content"]
+    assert "Whose message: the reader's own" in user
+    # Still labelled as an AI reading, and the no-advice rule covers rewording.
+    assert result.is_ai_generated is True and result.disclaimer == DISCLAIMER
+    assert "Never suggest changes, softer wording, a rewrite" in SYSTEM_PROMPT
+
+
+def test_someone_elses_message_is_not_marked_as_own():
+    client = FakeClient()
+    Summarizer(client=client).summarize(_request())
+    assert "Whose message" not in client.calls[0]["messages"][0]["content"]
+
+
+def test_whose_rejects_other_values():
+    with pytest.raises(ValueError):
+        SummaryRequest(messages=[Message(text="hi")], whose="partner")

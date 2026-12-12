@@ -79,6 +79,7 @@ class Summarizer:
             taste=taste if request.include_music else None,
             mirror_floor=mirror_floor(taste),
             song_words=request.song_words,
+            whose=request.whose,
         )
         response = self.client.beta.messages.parse(
             model=self.model,
