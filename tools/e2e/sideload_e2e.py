@@ -202,7 +202,7 @@ def main() -> int:
             r.tap_node(more)  # the export's other moments are waiting: go to the how-to
         assert wait_for("Open WhatsApp to copy", timeout=6), "no 'Open WhatsApp to copy'"
         body = " ".join(r.texts())
-        assert "tap Copy" in body and "Paste what I copied" in body, "copy steps not explained"
+        assert "tap copy" in body.lower() and "Paste what I copied" in body, "copy steps not explained"
         assert "Honey Test" in body, "steps don't name Honey Test"
         rec["shots"].append(shot("bring-in-howto"))
         tap("Open WhatsApp to copy", exact=True)
@@ -244,25 +244,28 @@ def main() -> int:
             r.tap_node(nxt)
             n = wait_for("Playing from YouTube", "doesn't let it play", "can't be played", timeout=25)
             if n and "Playing from YouTube" in n.label:
-                played = nxt.desc
-                break
+                time.sleep(8)  # YouTube may still refuse the video a moment later
+                c = find(dump(), "Close", exact=True)
+                if c and find(dump(), "Playing from YouTube"):
+                    played = nxt.desc
+                    rec["shots"].append(shot("song-playing-in-app"))
+                    r.tap_node(c)  # a visible way out, no swipe needed
+                    time.sleep(1)
+                    assert not find(dump(), "Playing from YouTube"), "Close didn't close the player"
+                    break
+                n = wait_for("doesn't let it play", "can't be played", timeout=3)
             note(rec, f"{nxt.desc}: {n.label if n else 'nothing happened'}")
             c = find(dump(), "Close", exact=True)
             if c:
                 r.tap_node(c)
-        time.sleep(4)
         rec.pop("tried", None)
-        rec["shots"].append(shot("song-playing-in-app"))
-        assert played, "no song opened in the app's player"
-        note(rec, f"{played}: opened in the in-app YouTube player (the emulator shows no video picture)")
-        stop = find(dump(), "Stop ")
-        if stop:
-            r.tap_node(stop)
-        c = find(dump(), "Close", exact=True)
-        assert c, "the player has no Close button"
-        r.tap_node(c)  # a visible way out, no swipe needed
-        time.sleep(1)
-        assert not find(dump(), "Playing from YouTube"), "player sheet didn't close"
+        if played:
+            note(rec, f"{played}: kept playing in the in-app player; closed with its Close button")
+        else:
+            # YouTube refused every pick for playing inside apps: the app must say so.
+            rec["shots"].append(shot("songs-refused-by-youtube"))
+            assert find(dump(), "doesn't let it play") or find(dump(), "can't be played"), "no song played and the app said nothing"
+            note(rec, "YouTube refused every pick inside the app here; the app said so and pointed to Spotify/YouTube")
 
     @step("Make a song (instrumental) and play it; no 'Keep this song'")
     def make_song(rec):
