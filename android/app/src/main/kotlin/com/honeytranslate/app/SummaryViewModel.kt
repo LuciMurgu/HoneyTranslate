@@ -629,7 +629,13 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissFailed(id: String) = FailedBursts.remove(id)
 
-    fun clearHistory() = history.clear()
+    /** "Delete all summaries": also the failed ones waiting for Retry and any moments waiting from an export. */
+    fun clearHistory() {
+        history.clear()
+        FailedBursts.clear()
+        pastJob?.cancel()
+        _state.update { it.copy(past = PastState()) }
+    }
 
     fun report(entry: HistoryEntry, reason: String, note: String) {
         val s = _state.value
@@ -656,6 +662,14 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Finds a video for the in-app player. Sends the song's title and artist only. */
     suspend fun findVideo(song: SongPick): PlayResponse = settings.api().findVideo(song.title, song.artist)
+
+    /**
+     * YouTube's player refused this video; the server stops offering it to anyone.
+     * Sends the video id and the player's error code only.
+     */
+    fun reportRefusedVideo(videoId: String, error: Int) {
+        viewModelScope.launch { runCatching { settings.api().reportRefusedVideo(videoId, error) } }
+    }
 
     fun resetReport() = _state.update { it.copy(report = ReportStatus.Idle) }
 

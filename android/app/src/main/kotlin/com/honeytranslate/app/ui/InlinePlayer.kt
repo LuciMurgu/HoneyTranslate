@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -37,7 +39,10 @@ import com.honeytranslate.core.SongPick
 sealed interface PlayState {
     data object Idle : PlayState
     data object Finding : PlayState
-    data class Playing(val videoId: String) : PlayState
+    /** Plays the first of [videoIds]; the player moves on to the next if YouTube refuses one. */
+    data class Playing(val videoIds: List<String>) : PlayState {
+        val videoId: String get() = videoIds.first()
+    }
     data class Unavailable(val message: String) : PlayState
 }
 
@@ -50,7 +55,11 @@ sealed interface PlayState {
  * how the player looks or works. Spotify / YouTube buttons stay as the fallback.
  */
 @Stable
-class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
+class SongPlayback(
+    private val lookup: suspend (SongPick) -> PlayResponse,
+    /** Tells the server a video won't play in the app, so no one is offered it again. */
+    private val reportRefused: (videoId: String, error: Int) -> Unit = { _, _ -> },
+) {
     private val states = mutableStateMapOf<String, PlayState>()
     var nowPlaying by mutableStateOf<String?>(null)
         private set
@@ -64,7 +73,7 @@ class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
         states[k] = PlayState.Finding
         val next = try {
             val r = lookup(song)
-            r.safeVideoId?.let { PlayState.Playing(it) } ?: PlayState.Unavailable(
+            r.safeVideoIds.takeIf { it.isNotEmpty() }?.let { PlayState.Playing(it) } ?: PlayState.Unavailable(
                 if (r.reason == "not_found") "Couldn't find this song to play here. Try Spotify or YouTube."
                 else "Playing here isn't available right now. Try Spotify or YouTube."
             )
@@ -73,6 +82,15 @@ class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
         }
         // The listener may have started another song meanwhile.
         if (nowPlaying == k) states[k] = next
+    }
+
+    /** YouTube's player refused one video (it moves on to the next by itself). */
+    fun refused(videoId: String, error: Int) = reportRefused(videoId, error)
+
+    /** YouTube's player refused every video found for this song. */
+    fun cantPlayHere(song: SongPick) {
+        val k = key(song)
+        if (states[k] is PlayState.Playing) states[k] = PlayState.Unavailable(CANT_PLAY_HERE)
     }
 
     fun stop(song: SongPick) {
@@ -84,9 +102,11 @@ class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
     private fun key(song: SongPick) = song.recordingId ?: "${song.title}\u0000${song.artist}"
 }
 
+const val CANT_PLAY_HERE = "This song's owner doesn't let it play inside other apps. Open it in Spotify or YouTube."
+
 val LocalSongPlayback = staticCompositionLocalOf<SongPlayback?> { null }
 
-private fun playerPage(videoId: String, origin: String): String = """
+private fun playerPage(videoIds: List<String>, origin: String): String = """
 <!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -94,14 +114,26 @@ private fun playerPage(videoId: String, origin: String): String = """
 </head><body>
 <div id="p"></div>
 <script>
+var ids = [${videoIds.joinToString(",") { "'$it'" }}];
+var at = 0;
 var player;
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('p', {
     width: '100%', height: '100%',
     host: 'https://www.youtube-nocookie.com',
-    videoId: '$videoId',
+    videoId: ids[0],
     playerVars: { playsinline: 1, rel: 0, fs: 0, origin: '$origin' },
-    events: { onReady: function (e) { e.target.playVideo(); } }
+    events: {
+      onReady: function (e) { e.target.playVideo(); },
+      // 2 bad id, 5 can't play in this player, 100 removed or private,
+      // 101/150 owner blocks embedded playback, 152/153 player setup refused.
+      onError: function (e) {
+        if (window.HoneyPlayer) { HoneyPlayer.refused(ids[at], Number(e.data) || 0); }
+        at += 1;
+        if (at < ids.length) { player.loadVideoById(ids[at]); }
+        else if (window.HoneyPlayer) { HoneyPlayer.cantPlay(); }
+      }
+    }
   });
 }
 function pausePlayer() { if (player && player.pauseVideo) player.pauseVideo(); }
@@ -117,12 +149,20 @@ function pausePlayer() { if (player && player.pauseVideo) player.pauseVideo(); }
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun InlineYouTubePlayer(videoId: String, songTitle: String, modifier: Modifier = Modifier) {
+fun InlineYouTubePlayer(
+    videoIds: List<String>,
+    songTitle: String,
+    modifier: Modifier = Modifier,
+    onCantPlay: () -> Unit = {},
+    onRefused: (videoId: String, error: Int) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     // YouTube needs to know which app embeds the player: an https origin named
     // after the app id is sent as the Referer (see YouTube's Required Minimum Functionality).
     val origin = "https://${context.packageName}"
-    val webView = remember(videoId) {
+    val latestOnCantPlay by rememberUpdatedState(onCantPlay)
+    val latestOnRefused by rememberUpdatedState(onRefused)
+    val webView = remember(videoIds) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -140,7 +180,22 @@ fun InlineYouTubePlayer(videoId: String, songTitle: String, modifier: Modifier =
                     return true
                 }
             }
-            loadDataWithBaseURL("$origin/", playerPage(videoId, origin), "text/html", "utf-8", null)
+            // Tells the app which videos YouTube refused; only ids from our own list are passed on.
+            addJavascriptInterface(
+                object {
+                    @JavascriptInterface
+                    fun cantPlay() {
+                        post { latestOnCantPlay() }
+                    }
+
+                    @JavascriptInterface
+                    fun refused(videoId: String?, error: Int) {
+                        if (videoId != null && videoId in videoIds) post { latestOnRefused(videoId, error) }
+                    }
+                },
+                "HoneyPlayer",
+            )
+            loadDataWithBaseURL("$origin/", playerPage(videoIds, origin), "text/html", "utf-8", null)
         }
     }
 
@@ -167,7 +222,7 @@ fun InlineYouTubePlayer(videoId: String, songTitle: String, modifier: Modifier =
         }
     }
 
-    var wasVisible by remember(videoId) { mutableStateOf(true) }
+    var wasVisible by remember(videoIds) { mutableStateOf(true) }
     AndroidView(
         factory = { webView },
         modifier = modifier

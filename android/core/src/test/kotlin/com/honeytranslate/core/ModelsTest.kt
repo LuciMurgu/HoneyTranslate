@@ -7,6 +7,16 @@ import org.junit.Test
 class ModelsTest {
 
     @Test
+    fun screenshotRequestAlwaysSendsMediaType() {
+        // The server requires media_type; a default value here would be left out of the JSON.
+        val body = HoneyApi.json.encodeToString(
+            ScreenshotRequest.serializer(),
+            ScreenshotRequest(listOf(ScreenshotImage("image/jpeg", "QUJD"))),
+        )
+        assertTrue(body, body.contains("\"media_type\":\"image/jpeg\""))
+    }
+
+    @Test
     fun decodesBackendResponse() {
         val body = """
         {"summary":"She feels ignored.","key_points":["Plans cancelled twice"],"intensity":7,
@@ -53,6 +63,14 @@ class ModelsTest {
         val api = HoneyApi("http://x")
         assertEquals("Honey Translate couldn't connect to its server. Try updating the app.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
+        assertEquals(
+            "Honey Translate's server is having trouble right now. Try again in a few minutes.",
+            api.errorMessage(503, """{"detail":"Server is not configured (HONEY_APP_KEY)"}"""),
+        )
+        assertEquals(
+            "This isn't available on Honey Translate's server yet. Try again later.",
+            api.errorMessage(404, """{"detail":"Not Found"}"""),
+        )
     }
 
     @Test
@@ -106,6 +124,12 @@ class ModelsTest {
         assertEquals(null, bad.safeVideoId)
         val none = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"video_id":null,"reason":"unavailable"}""")
         assertEquals(null, none.safeVideoId)
+        val many = HoneyApi.json.decodeFromString(
+            PlayResponse.serializer(),
+            """{"video_id":"dQw4w9WgXcQ","backup_ids":["aaaaaaaaaaa","bad id!","dQw4w9WgXcQ"]}""",
+        )
+        assertEquals(listOf("dQw4w9WgXcQ", "aaaaaaaaaaa"), many.safeVideoIds)
+        assertEquals(listOf("dQw4w9WgXcQ"), ok.safeVideoIds)
         assertEquals("unavailable", none.reason)
     }
 }

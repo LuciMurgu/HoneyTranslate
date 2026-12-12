@@ -70,6 +70,19 @@ def test_screenshots_are_read_then_summarized(monkeypatch):
         restore()
 
 
+def test_media_type_defaults_to_jpeg(monkeypatch):
+    # App builds up to 0.1.4 left media_type out of the JSON; those requests must still work.
+    fake = use(chat())
+    try:
+        r = TestClient(app).post(
+            "/v1/summarize/screenshots", json={"images": [{"data": IMG["data"]}]}, headers=auth(monkeypatch)
+        )
+        assert r.status_code == 200, r.text
+        assert fake.calls[0]["messages"][0]["content"][0]["source"]["media_type"] == "image/jpeg"
+    finally:
+        restore()
+
+
 def test_group_and_unreadable_are_refused(monkeypatch):
     h = auth(monkeypatch)
     for t in (chat(is_group=True), chat(readable=False), chat(messages=[TranscribedMessage(sender="me", text="hi")])):

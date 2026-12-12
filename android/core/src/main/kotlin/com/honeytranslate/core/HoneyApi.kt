@@ -40,9 +40,13 @@ class HoneyApi(
     private val tokenStore: TokenStore? = null,
     // Long enough for a free-tier server that has to wake up first (about a minute).
     private val timeoutMs: Int = 120_000,
+    /** False when the phone has no network: fail at once instead of waiting on DNS/connect. */
+    private val isOnline: () -> Boolean = { true },
 ) {
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        private val REGION = Regex("^[A-Z]{2}$")
+        const val OFFLINE = "Can't reach Honey Translate right now. Check your internet connection and try again."
     }
 
     suspend fun summarize(request: SummaryRequest): SummaryResult =
@@ -62,10 +66,21 @@ class HoneyApi(
     }
 
     /** Finds a video of the song for the in-app player (title and artist are sent). */
-    suspend fun findVideo(title: String, artist: String): PlayResponse =
-        authed("/v1/play", json.encodeToString(PlayRequest.serializer(), PlayRequest(title.take(200), artist.take(200)))) { body ->
+    suspend fun findVideo(title: String, artist: String, region: String? = null): PlayResponse =
+        authed(
+            "/v1/play",
+            json.encodeToString(
+                PlayRequest.serializer(),
+                PlayRequest(title.take(200), artist.take(200), region?.uppercase()?.takeIf { REGION.matches(it) }),
+            ),
+        ) { body ->
             json.decodeFromString(PlayResponse.serializer(), body)
         }
+
+    /** Tells the server its video wouldn't play in the app (video id and player error code only). */
+    suspend fun reportRefusedVideo(videoId: String, error: Int) {
+        authed("/v1/play/refused", json.encodeToString(PlayRefused.serializer(), PlayRefused(listOf(videoId), error))) { }
+    }
 
     /** Whether this server can make songs from a message (the app hides the button if not). */
     suspend fun songOptions(): SongOptions =
@@ -120,6 +135,7 @@ class HoneyApi(
         readTimeoutMs: Int = timeoutMs,
         parse: (String) -> T,
     ): T = withContext(Dispatchers.IO) {
+        if (!isOnline()) throw HoneyApiException(OFFLINE)
         var conn: HttpURLConnection? = null
         try {
             // Inside the try: a malformed server address must become a friendly error,
@@ -150,7 +166,7 @@ class HoneyApi(
         } catch (e: HoneyApiException) {
             throw e
         } catch (e: IOException) {
-            throw HoneyApiException("Can't reach Honey Translate right now. Check your internet connection and try again.")
+            throw HoneyApiException(OFFLINE)
         } catch (e: SerializationException) {
             throw HoneyApiException("The server sent an answer the app doesn't understand. Is the server address right?")
         } catch (e: IllegalArgumentException) {
@@ -173,6 +189,11 @@ class HoneyApi(
             429 -> detail ?: "The AI service is busy. Try again in a moment."
             413 -> "These messages are too long to summarize at once. Try sharing fewer."
             422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
+            // Server-side problems: the server's own wording ("Server is not configured
+            // (HONEY_APP_KEY)", "AI service error") is meant for whoever runs it, not the reader.
+            // An older server without this feature answers 404 "Not Found".
+            404 -> "This isn't available on Honey Translate's server yet. Try again later."
+            in 500..599 -> "Honey Translate's server is having trouble right now. Try again in a few minutes."
             else -> detail ?: "Something went wrong (error $code)."
         }
     }

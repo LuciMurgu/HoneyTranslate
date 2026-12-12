@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -70,7 +71,9 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
 
     DeepCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.switchRow(checked = state.autoEnabled, onChange = { on ->
+                        if (on) showDisclosure = true else viewModel.setAutoEnabled(false)
+                    }), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Connect WhatsApp", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -80,12 +83,7 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                     )
                 }
                 Spacer(Modifier.padding(4.dp))
-                Switch(
-                    checked = state.autoEnabled,
-                    onCheckedChange = { on ->
-                        if (on) showDisclosure = true else viewModel.setAutoEnabled(false)
-                    },
-                )
+                Switch(checked = state.autoEnabled, onCheckedChange = null)
             }
 
             if (state.autoEnabled) {
@@ -118,11 +116,8 @@ fun AutoSummariesCard(state: UiState, viewModel: SummaryViewModel) {
                 PeoplePicker(state, viewModel)
                 Text("Also read from", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 KnownApps.all.forEach { app ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = app.packageName in state.autoPackages,
-                            onCheckedChange = { viewModel.toggleAutoPackage(app.packageName) },
-                        )
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).checkboxRow(checked = app.packageName in state.autoPackages, onChange = { _ -> viewModel.toggleAutoPackage(app.packageName) }), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = app.packageName in state.autoPackages, onCheckedChange = null)
                         Text(app.label)
                     }
                 }

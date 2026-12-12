@@ -86,6 +86,23 @@ class ChatExportTest {
     }
 
     @Test
+    fun smallGroupWhereMostWroteOnceIsStillAGroup() {
+        val withNote = ChatExport.parse(
+            "10/12/26, 18:00 - Mum created group \"Family\"\n10/12/26, 18:01 - Mum: Dinner on Sunday?\n" +
+                "10/12/26, 18:02 - Dan: Yes!\n10/12/26, 18:04 - Mum: See you at one"
+        )
+        assertEquals(ChatExport.Who.Group, ChatExport.whoIsOther(withNote, "WhatsApp Chat with Ana", null))
+        val ro = ChatExport.parse("10.12.2026, 18:00 - Mama a adăugat-o pe Ioana\n10.12.2026, 18:01 - Mama: Duminică?\n10.12.2026, 18:02 - Dan: Da")
+        assertEquals(ChatExport.Who.Group, ChatExport.whoIsOther(ro, null, null))
+        // No notes, but three people and the chat's name is none of them.
+        val named = ChatExport.parse("10/12/26, 18:01 - Mum: a\n10/12/26, 18:02 - Mum: b\n10/12/26, 18:03 - Dan: c\n10/12/26, 18:04 - Ioana: d")
+        assertEquals(ChatExport.Who.Group, ChatExport.whoIsOther(named, "WhatsApp Chat with Family", null))
+        // A one-to-one chat with a stray "sender" stays one-to-one.
+        val oneToOne = ChatExport.parse("10/12/26, 18:01 - Ana: a\n10/12/26, 18:02 - Ana: b\n10/12/26, 18:03 - Sam: c\n10/12/26, 18:04 - Note: d")
+        assertEquals(ChatExport.Who.Known("Ana"), ChatExport.whoIsOther(oneToOne, "WhatsApp Chat with Ana", "Sam"))
+    }
+
+    @Test
     fun findsLongMessagesAndBurstsNewestFirst() {
         val text = buildString {
             appendLine("01/12/26, 09:00 - Ana: $long")              // long message (moment 1)

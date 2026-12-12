@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "HoneyTranslate"
 include(":core", ":app")
+// Test-only helper for the emulator end-to-end run (tools/e2e). Never shipped.
+include(":fakechat")

@@ -190,7 +190,7 @@ private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, choos
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Button(
-        onClick = { OpenChat.openPerson(context, person) },
+        onClick = { OpenChat.openOrSay(context, null, person ?: "") },
         modifier = Modifier.fillMaxWidth().height(52.dp),
     ) { Text(if (person != null) "Open the chat in WhatsApp" else "Open WhatsApp", style = MaterialTheme.typography.titleMedium) }
     OutlinedButton(onClick = chooseFile, modifier = Modifier.fillMaxWidth().height(48.dp)) {
