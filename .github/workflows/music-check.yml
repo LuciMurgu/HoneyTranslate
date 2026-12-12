@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-d8244a]
-    paths: ["tools/music/**", ".github/workflows/music-check.yml"]
+    paths: [".github/workflows/music-check.yml"]
 
 permissions:
   contents: write

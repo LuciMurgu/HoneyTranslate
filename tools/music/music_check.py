@@ -154,6 +154,10 @@ def main() -> int:
                 lines += ["", "Words:", "", "```", song.get("lyrics") or "", "```"]
     else:
         lines += ["", "Songs with words: not available on the server (lyrics_available=false)."]
+    try:
+        lines += ["", "Server /health: " + urllib.request.urlopen(URL + "/health", timeout=20).read().decode()[:600]]
+    except Exception as e:  # noqa: BLE001
+        lines += ["", f"Server /health: {e}"]
     out = "\n".join(lines)
     print(out)
     open("music-report.md", "w").write(out + "\n")
