@@ -54,6 +54,20 @@ def song_labels() -> list[str]:
     return [t for t in r.texts() if " · " in t and not t.startswith(("Intensity", "Ana"))]
 
 
+def open_row(name: str) -> None:
+    """Opens a message in the list by its sender, scrolling down to it if needed."""
+    for _ in range(5):
+        nodes = r.dump()
+        if r.find(nodes, "Calm me"):
+            return
+        row = r.find(nodes, name, exact=True)
+        if row:
+            r.tap_node(row)
+            time.sleep(1.5)
+            return
+        r.swipe_up()
+
+
 def gesture_back() -> None:
     """Back as a Pixel with gesture navigation does it: a swipe in from the left edge."""
     w, h = r.screen_size()
@@ -257,10 +271,7 @@ def main() -> int:
     @step("Song picks: Calm me / Feel it / Lift me, play one in the app")
     def picks(rec):
         r.ensure_home()
-        nodes = dump()
-        row = find(nodes, "Jordan", exact=True)
-        if row and not find(nodes, "Calm me"):
-            r.tap_node(row)
+        open_row("Jordan")
         assert wait_for("Calm me", "Feel it", timeout=8), "message did not open with song choices"
         for label in ("Feel it", "Lift me", "Calm me"):
             n = wait_for(label, timeout=5, exact=True)
@@ -414,15 +425,13 @@ def main() -> int:
         time.sleep(1.5)
         assert not find(dump(), "Calm me"), "the message didn't close"
         rec["shots"].append(shot("back-on-all-messages"))
-        assert find(dump(), "Jordan") and find(dump(), "Riley"), "the other messages aren't in view"
+        names = [n for n in ("Riley", "Alex", "Ava", "Jordan") if find(dump(), n, exact=True)]
+        assert len(names) >= 2, "the other messages aren't in view"
 
     @step("See how my reply may come across, from under a message")
     def reply_vibe(rec):
         r.ensure_home()
-        nodes = dump()
-        row = find(nodes, "Jordan", exact=True)
-        if row and not find(nodes, "Calm me"):
-            r.tap_node(row)
+        open_row("Jordan")
         n = None
         for _ in range(6):
             n = wait_for("See how my reply may come across", timeout=2)
