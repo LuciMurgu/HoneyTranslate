@@ -149,6 +149,19 @@ class EmotionalState(BaseModel):
     primary: str = Field(description="One word or short phrase, e.g. 'hurt', 'frustrated'")
     secondary: list[str] = Field(description="Up to 3 other emotions that may be present")
     description: str = Field(description="1-2 neutral sentences describing the likely state")
+    # Where the message sits on the plane the songs use. Read from the whole text, so
+    # it works in every language (the emotion-word table is only a fallback).
+    valence: float | None = Field(
+        default=None, description="How the message feels, -1 hurt/hostile to 1 warm/loving, 0 neutral"
+    )
+    arousal: float | None = Field(
+        default=None, description="Its energy, -1 drained/still to 1 heated/agitated, 0 even"
+    )
+
+    @field_validator("valence", "arousal")
+    @classmethod
+    def _clamp_point(cls, v: float | None) -> float | None:
+        return None if v is None else max(-1.0, min(1.0, float(v)))
 
 
 class ArcPoint(BaseModel):

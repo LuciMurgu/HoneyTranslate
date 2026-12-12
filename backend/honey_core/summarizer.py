@@ -41,6 +41,13 @@ SAFETY_NOTE_RO = (
 )
 
 
+def _point(state) -> tuple[float, float] | None:
+    """The message's own valence/arousal, when the model gave both."""
+    if state.valence is None or state.arousal is None:
+        return None
+    return state.valence, state.arousal
+
+
 class SummarizerError(RuntimeError):
     """Raised when Claude declines or returns something unusable."""
 
@@ -125,6 +132,7 @@ class Summarizer:
                 secondary_emotions=tuple(result.emotional_state.secondary),
                 language=lang,
                 taste=taste,
+                message_point=_point(result.emotional_state),
             )
             # A custom ranker (e.g. wave matching) wins; otherwise taste orders the
             # songs when the listener shared it, and Claude's order decides when not.

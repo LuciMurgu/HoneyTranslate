@@ -440,6 +440,9 @@ class SongRequest(BaseModel):
     song_point: SongPoint | None = Field(
         default=None, description="Valence/arousal of the 'song in this message' pick, if any"
     )
+    message_point: SongPoint | None = Field(
+        default=None, description="The summary's own valence/arousal for the message; leads when present"
+    )
     language: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
     words: bool = Field(default=False, description="Sing lyrics that retell the message (needs story)")
     story: SongStory | None = None
@@ -537,6 +540,7 @@ def make_song(
         after_goal=body.after_goal,
         reader_state=body.reader_state,
         song_point=(body.song_point.valence, body.song_point.arousal) if body.song_point else None,
+        message_point=(body.message_point.valence, body.message_point.arousal) if body.message_point else None,
     )
     lang = (body.language or "en").lower()
     ro = lang.startswith("ro")

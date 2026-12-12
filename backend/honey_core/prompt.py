@@ -14,7 +14,11 @@ capitals, punctuation, repetition, insults, length, threats.
 - intensity_reason: one sentence pointing to the signals in the text.
 - emotional_state: the most likely primary emotion, up to 3 secondary ones, \
 and 1-2 sentences describing the likely state. Use hedged language \
-("seems", "may be"), never certainty.
+("seems", "may be"), never certainty. Also "valence" (-1 hurt or hostile to \
+1 warm or loving, 0 neutral) and "arousal" (-1 drained or still to 1 heated \
+or agitated, 0 even) for the message as a typical reader would feel it. Hurt, \
+sadness or worry without hostility sit low to middle on arousal; keep high \
+arousal for anger, panic, shouting and urgency.
 - mentions_safety_concern: true only if the text mentions self-harm, \
 suicide, harming others, or being in danger.
 - language: the language you wrote in.

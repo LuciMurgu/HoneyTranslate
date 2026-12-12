@@ -119,3 +119,22 @@ def test_stable_audio_errors():
         stable(403, content=b'{"name":"content_moderation"}').generate("x", 10)
     with pytest.raises(SongUnavailable):
         stable(500, content=b"{}").generate("x", 10)
+
+
+def test_the_summarys_own_reading_leads_the_wave():
+    from honey_core.song_recipe import message_wave
+
+    # The message's own valence/arousal wins over the emotion words and the song.
+    w = message_wave(5, ["angry"], song_point=(0.6, 0.1), message_point=(-0.6, -0.2))
+    assert w.start.valence == -0.6
+    # Without it, the words lead as before.
+    assert message_wave(5, ["angry"], song_point=(0.6, 0.1)).start.valence == -0.7
+
+
+def test_romanian_emotion_nouns_are_placed_like_their_adjectives():
+    from honey_core.song_recipe import emotion_point
+
+    for noun, adjective in [("tristețe", "tristă"), ("furie", "furios"), ("teamă", "speriat"),
+                            ("bucurie", "fericit"), ("îngrijorare", "îngrijorat"), ("singurătate", "singur")]:
+        n, a = emotion_point([noun]), emotion_point([adjective])
+        assert n is not None and abs(n[0] - a[0]) < 0.15 and abs(n[1] - a[1]) < 0.15, noun

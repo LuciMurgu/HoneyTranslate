@@ -73,6 +73,8 @@ class MatchContext:
     language: str
     # The listener's on-device taste, if they shared it with this request.
     taste: Taste | None = None
+    # The summary's own valence/arousal for the message, when it gave one.
+    message_point: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -560,6 +562,23 @@ def fallback_picks(
     return picks
 
 
+def _message_vibe(ideas: MusicIdeas, context: MatchContext | None) -> str:
+    """The vibe the backup "Feel it" songs should carry: the message's own reading first
+    (its valence/arousal, else its emotion words), and only then Claude's first song idea,
+    which may be one the catalog could not confirm or the care floor dropped."""
+    if context is not None:
+        point = context.message_point
+        if point is None:
+            # Imported here: song_recipe imports this module.
+            from .song_recipe import emotion_point
+
+            point = emotion_point([context.primary_emotion, *context.secondary_emotions])
+        if point is not None:
+            return vibe_profile(*point)[0]
+    first = ideas.message_song[0] if ideas.message_song else None
+    return vibe_profile(first.valence, first.arousal)[0] if first else "ache"
+
+
 def pick_songs(
     catalog: MusicCatalog,
     ideas: MusicIdeas,
@@ -595,8 +614,7 @@ def pick_songs(
     # catalog was slow or rate-limited. Then a known song, checked by hand, fills it.
     used = [p.title for p in message_songs + gentle_songs + calm_songs]
     if fill and not message_songs:
-        first = ideas.message_song[0] if ideas.message_song else None
-        vibe = vibe_profile(first.valence, first.arousal)[0] if first else "ache"
+        vibe = _message_vibe(ideas, context)
         message_songs = fallback_picks("message_song", vibe, language, used, keep)
         used += [p.title for p in message_songs]
     if fill and not gentle_songs:

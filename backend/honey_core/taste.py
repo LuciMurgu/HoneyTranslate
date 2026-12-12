@@ -22,6 +22,11 @@ Scoring, per verified candidate (higher is better):
                  meet the listener where they are, then move them gently)
     model order  small bonus for the order Claude proposed, so ties keep its pick
 
+Calm limit: a "Calm me" song must actually be settled. Songs darker than -0.3
+valence (-0.5 for listeners who chose "let me feel it first") or with energy above 0.2
+(0.4 for "lift me gently") are dropped, for every listener. The evaluation of Dec 12 2026 found sad songs served
+there (The Night We Met, Breathe Me) because the calm target only applied with taste.
+
 Care limit: the message song mirrors the sender's mood. Sad music can deepen a
 low mood for people who ruminate, so message songs darker than the listener's
 floor (default -0.6 valence) are dropped. The floor is never below -0.85, even
@@ -38,6 +43,12 @@ from .schema import Band, SongIdea, Taste
 DEFAULT_MIRROR_FLOOR = -0.6
 FEEL_MIRROR_FLOOR = -0.85
 MIN_MIRROR_FLOOR = -0.85
+
+# "Calm me" must be settled: not darker than this, and not more energetic than CALM_MAX_AROUSAL.
+CALM_MIN_VALENCE = -0.3
+CALM_FEEL_MIN_VALENCE = -0.5
+CALM_MAX_AROUSAL = 0.2
+CALM_LIFT_MAX_AROUSAL = 0.4  # "lift me gently" may carry a little more energy
 
 # Where each after-goal sits on the valence/arousal plane.
 GOAL_TARGETS: dict[str, tuple[float, float]] = {
@@ -135,8 +146,14 @@ def score(candidate: Candidate, slot: Slot, taste: Taste, order: int, intensity:
 
 def allowed(slot: Slot, idea: SongIdea, taste: Taste | None) -> bool:
     """Checked before the catalog lookup, for every listener (with or without taste):
-    too-dark message songs and artists the listener keeps turning down are skipped."""
-    if slot != "after_song" and idea.valence < mirror_floor(taste):
+    too-dark message songs, calm songs that aren't settled, and artists the listener
+    keeps turning down are skipped."""
+    if slot == "after_song":
+        floor = CALM_FEEL_MIN_VALENCE if taste and taste.after_goal == "feel" else CALM_MIN_VALENCE
+        ceiling = CALM_LIFT_MAX_AROUSAL if taste and taste.after_goal == "lift" else CALM_MAX_AROUSAL
+        if idea.valence < floor or idea.arousal > ceiling:
+            return False
+    elif idea.valence < mirror_floor(taste):
         return False
     return not (taste and _artist_hit(taste.avoid_artists, idea.artist))
 

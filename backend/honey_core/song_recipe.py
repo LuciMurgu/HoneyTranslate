@@ -82,6 +82,28 @@ EMOTION_POINTS: dict[str, tuple[float, float]] = {
     "iubitor": (0.8, 0.2), "iubitoare": (0.8, 0.2), "recunoscator": (0.7, 0.0), "recunoscător": (0.7, 0.0),
     "recunoscatoare": (0.7, 0.0), "recunoscătoare": (0.7, 0.0), "fericit": (0.8, 0.4), "fericita": (0.8, 0.4),
     "fericită": (0.8, 0.4), "plin de speranta": (0.5, 0.2), "dor": (-0.2, -0.1), "nostalgic": (0.1, -0.4),
+    # Romanian nouns: summaries written in Romanian usually name the emotion as a noun
+    # ("tristețe", not "trist"). Same placements as the matching words above.
+    "furie": (-0.7, 0.8), "nervozitate": (-0.6, 0.6), "frustrare": (-0.6, 0.6), "iritare": (-0.5, 0.5),
+    "indignare": (-0.6, 0.55), "revoltă": (-0.65, 0.65), "revolta": (-0.65, 0.65), "resentiment": (-0.6, 0.4),
+    "gelozie": (-0.6, 0.6), "supărare": (-0.6, 0.5), "suparare": (-0.6, 0.5), "trădare": (-0.8, 0.6),
+    "tradare": (-0.8, 0.6), "exasperare": (-0.6, 0.65),
+    "teamă": (-0.7, 0.7), "teama": (-0.7, 0.7), "frică": (-0.7, 0.7), "frica": (-0.7, 0.7),
+    "îngrijorare": (-0.45, 0.5), "ingrijorare": (-0.45, 0.5), "anxietate": (-0.5, 0.7), "neliniște": (-0.45, 0.5),
+    "neliniste": (-0.45, 0.5), "panică": (-0.7, 0.9), "panica": (-0.7, 0.9), "stres": (-0.5, 0.65),
+    "tristețe": (-0.7, -0.4), "tristete": (-0.7, -0.4), "durere": (-0.7, 0.1), "suferință": (-0.7, 0.0),
+    "suferinta": (-0.7, 0.0), "singurătate": (-0.6, -0.4), "singuratate": (-0.6, -0.4),
+    "dezamăgire": (-0.6, -0.1), "dezamagire": (-0.6, -0.1), "oboseală": (-0.4, -0.7), "oboseala": (-0.4, -0.7),
+    "epuizare": (-0.5, -0.8), "disperare": (-0.8, 0.3), "resemnare": (-0.5, -0.6), "rușine": (-0.6, 0.1),
+    "rusine": (-0.6, 0.1), "vinovăție": (-0.55, 0.1), "vinovatie": (-0.55, 0.1), "confuzie": (-0.3, 0.3),
+    "vulnerabilitate": (-0.4, 0.1), "respingere": (-0.7, 0.1), "neputință": (-0.6, -0.2), "neputinta": (-0.6, -0.2),
+    "iubire": (0.8, 0.2), "dragoste": (0.8, 0.2), "afecțiune": (0.75, 0.1), "afectiune": (0.75, 0.1),
+    "tandrețe": (0.7, -0.2), "tandrete": (0.7, -0.2), "grijă": (0.65, 0.0), "grija": (0.65, 0.0),
+    "recunoștință": (0.7, 0.0), "recunostinta": (0.7, 0.0), "speranță": (0.5, 0.2), "speranta": (0.5, 0.2),
+    "bucurie": (0.8, 0.4), "fericire": (0.8, 0.4), "entuziasm": (0.7, 0.75), "ușurare": (0.5, -0.4),
+    "usurare": (0.5, -0.4), "nostalgie": (0.1, -0.4), "liniște": (0.4, -0.6), "liniste": (0.4, -0.6),
+    "încredere": (0.5, 0.0), "incredere": (0.5, 0.0), "mândrie": (0.6, 0.4),
+    "mandrie": (0.6, 0.4), "admirație": (0.7, 0.3), "admiratie": (0.7, 0.3),
     # calm
     "calm": (0.3, -0.6), "content": (0.6, -0.4), "peaceful": (0.5, -0.7), "neutral": (0.0, -0.3),
     "linistit": (0.4, -0.6), "liniștit": (0.4, -0.6), "linistita": (0.4, -0.6), "liniștită": (0.4, -0.6),
@@ -156,6 +178,7 @@ def message_wave(
     after_goal: str | None = None,
     reader_state: ReaderState | None = None,
     song_point: tuple[float, float] | None = None,
+    message_point: tuple[float, float] | None = None,
 ) -> MessageWave:
     """Builds the start -> peak -> landing path for one message.
 
@@ -167,10 +190,13 @@ def message_wave(
                 when known, the landing sits halfway between it and the goal.
     song_point  valence/arousal of the "song in this message" pick, used when no
                 emotion word is known.
+    message_point the summary's own valence/arousal for the whole message. Read
+                from the text itself, so it works in any language; when present it
+                leads, and the emotion words are only a fallback.
     """
     intensity = int(_clamp(intensity, 0, 10))
     heat = intensity / 10.0
-    start = emotion_point(emotions) or song_point or (-0.3, -0.6 + 1.2 * heat)
+    start = message_point or emotion_point(emotions) or song_point or (-0.3, -0.6 + 1.2 * heat)
     if vibe in VIBE_ANCHORS:
         # The reader's choice leads, the message colours it.
         start = _lerp(start, VIBE_ANCHORS[vibe], 0.7)

@@ -39,7 +39,7 @@ def test_mirror_floor_has_a_hard_limit_even_for_feel_it():
 def test_too_dark_message_songs_and_avoided_artists_are_skipped():
     dark = idea(title="Hurt", artist="Johnny Cash", valence=-0.9)
     assert not allowed("message_song", dark, None)
-    assert allowed("after_song", dark, None)  # the floor is for the mirror slot only
+    assert not allowed("after_song", dark, None)  # "Calm me" has its own, lighter floor
     assert not allowed("after_song", idea(title="Yellow", artist="Coldplay"), Taste(avoid_artists=["coldplay"]))
 
 
@@ -151,3 +151,33 @@ def test_listened_artists_reach_claude_as_data():
 
     block = render_taste(Taste(listens_to=["Massive Attack", "Sade"]), -0.6)
     assert "Artists they often listen to: Massive Attack; Sade" in block
+
+
+def test_calm_me_must_be_settled_for_every_listener():
+    from honey_core.taste import CALM_MIN_VALENCE
+
+    settled = idea(title="Holocene", artist="Bon Iver", valence=0.1, arousal=-0.7)
+    sad = idea(title="The Night We Met", artist="Lord Huron", valence=-0.6, arousal=-0.3)
+    loud = idea(title="Fix You", artist="Coldplay", valence=0.0, arousal=0.5)
+    assert allowed("after_song", settled, None)
+    assert not allowed("after_song", sad, None)
+    assert not allowed("after_song", loud, None)
+    # "Let me feel it first" accepts a little more darkness, "lift me" a little more energy.
+    wistful = idea(title="Wistful", artist="X", valence=-0.45, arousal=-0.4)
+    assert -0.45 < CALM_MIN_VALENCE and not allowed("after_song", wistful, None)
+    assert allowed("after_song", wistful, Taste(after_goal="feel"))
+    warm = idea(title="Warm", artist="Y", valence=0.6, arousal=0.3)
+    assert not allowed("after_song", warm, None)
+    assert allowed("after_song", warm, Taste(after_goal="lift"))
+    # The mirror slot keeps its own floor and no energy limit.
+    assert allowed("message_song", loud, None)
+
+
+def test_unsettled_calm_ideas_fall_back_to_the_hand_checked_list():
+    ideas = MusicIdeas(
+        message_song=[idea(title="Someone Like You", artist="Adele", valence=-0.5)],
+        after_song=[idea(title="The Night We Met", artist="Lord Huron", valence=-0.6, arousal=-0.3)],
+    )
+    picks = pick_songs(FakeCatalog(), ideas, keep=lambda s, i: allowed(s, i, None), fill=True)
+    assert picks.after_song.title != "The Night We Met"
+    assert picks.after_song.valence >= -0.3 and picks.after_song.arousal <= 0.2

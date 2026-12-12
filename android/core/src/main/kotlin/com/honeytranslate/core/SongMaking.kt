@@ -21,6 +21,8 @@ data class SongRequest(
     @SerialName("after_goal") val afterGoal: String? = null,
     @SerialName("reader_state") val readerState: ReaderState? = null,
     @SerialName("song_point") val songPoint: SongPoint? = null,
+    /** The summary's own reading of the message; the song starts here when present. */
+    @SerialName("message_point") val messagePoint: SongPoint? = null,
     val language: String? = null,
     /** Sing words that retell the message (needs [story] and the reader's OK). */
     val words: Boolean = false,
@@ -174,6 +176,11 @@ object SongMaking {
             afterGoal = if (personal) taste.afterGoal else null,
             readerState = if (personal) CheckIns.readerStates(taste)[CheckIns.band(intensity)] else null,
             songPoint = song?.let { SongPoint(it.valence, it.arousal) },
+            messagePoint = result.emotionalState.let { s ->
+                val v = s.valence
+                val a = s.arousal
+                if (v != null && a != null) SongPoint(v.coerceIn(-1f, 1f), a.coerceIn(-1f, 1f)) else null
+            },
             language = result.language.takeIf { it.isNotBlank() },
             words = words,
             story = if (words) {

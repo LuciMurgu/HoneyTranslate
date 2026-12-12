@@ -224,7 +224,7 @@ def test_too_dark_gentle_songs_are_skipped():
     from honey_core.taste import allowed
 
     assert not allowed("gentle_song", idea("Dark", "X", valence=-0.95), None)
-    assert allowed("after_song", idea("Dark", "X", valence=-0.95), None)
+    assert not allowed("after_song", idea("Dark", "X", valence=-0.95), None)
 
 
 def test_fill_gives_every_choice_a_song_when_the_catalog_is_down():
@@ -343,3 +343,32 @@ def test_well_loved_songs_come_before_ones_few_people_play():
     picks = pick_songs(Ranked(), ideas)
     assert [p.title for p in picks.message_songs] == ["Classic", "Hit", "Another"]
     assert picks.message_songs[0].popularity == 800000
+
+
+def test_feel_it_backup_follows_the_message_not_an_unconfirmed_song():
+    # A hurt message whose first song idea was a warm one the catalog could not confirm.
+    ideas = MusicIdeas(
+        message_song=[idea(title="Unknown Love Song", artist="Nobody", valence=0.8, arousal=0.0)],
+        after_song=[],
+    )
+    hurt = MatchContext(intensity=6, primary_emotion="hurt", secondary_emotions=("lonely",), language="en",
+                        message_point=(-0.6, -0.2))
+    picks = pick_songs(FakeCatalog(), ideas, context=hurt, fill=True)
+    assert picks.message_song.vibe == "ache"
+    # The emotion words alone are enough when the summary gave no numbers.
+    words = MatchContext(intensity=6, primary_emotion="tristețe", secondary_emotions=(), language="ro")
+    assert pick_songs(FakeCatalog(), ideas, context=words, fill=True).message_song.vibe == "ache"
+    # With nothing known about the message, Claude's first idea still decides.
+    assert pick_songs(FakeCatalog(), ideas, fill=True).message_song.vibe == "love"
+
+
+def test_summarizer_hands_the_messages_own_reading_to_the_ranker():
+    from honey_core.schema import EmotionalState
+
+    ranker = CalmestLast()
+    out = make_output(emotional_state=EmotionalState(primary="hurt", secondary=[], description="Seems hurt.",
+                                                     valence=-0.6, arousal=-0.1))
+    Summarizer(client=FakeClient(output=out), music_catalog=FakeCatalog(), song_ranker=ranker).summarize(REQ)
+    assert all(ctx.message_point == (-0.6, -0.1) for _, _, ctx in ranker.seen)
+    # Out-of-range numbers from the model are clamped.
+    assert EmotionalState(primary="x", secondary=[], description="", valence=3, arousal=-2).valence == 1.0

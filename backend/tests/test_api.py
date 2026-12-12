@@ -306,3 +306,10 @@ def test_download_switches(monkeypatch, singer):
     monkeypatch.setenv("HONEY_SELL_INSTRUMENTAL", "0")
     o = client.post("/v1/song/options", headers=h).json()
     assert o["sell_instrumental"] is False and o["sell_sung"] is True
+
+
+def test_song_starts_from_the_messages_own_reading(monkeypatch, composer):
+    h = auth(monkeypatch)
+    # The words say "angry", but the summary read the message as quiet hurt.
+    r = client.post("/v1/song", json={**SONG, "message_point": {"valence": -0.6, "arousal": -0.3}}, headers=h)
+    assert r.status_code == 200 and r.json()["vibe"] == "ache"

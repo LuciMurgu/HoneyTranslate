@@ -40,6 +40,19 @@ class SongMakingTest {
         assertFalse(text.contains("let down"))
     }
 
+    @Test fun `the summary's own reading of the message travels with the request`() {
+        assertNull(SongMaking.request(result(), TasteProfile(), null, "piano").messagePoint)
+        val read = result().copy(
+            emotionalState = EmotionalState("hurt", emptyList(), "Hurt.", valence = -0.6f, arousal = 1.4f),
+        )
+        assertEquals(SongPoint(-0.6f, 1f), SongMaking.request(read, TasteProfile(), null, "piano").messagePoint)
+        val parsed = HoneyApi.json.decodeFromString(
+            EmotionalState.serializer(),
+            """{"primary":"hurt","description":"Hurt.","valence":-0.5,"arousal":0.1}""",
+        )
+        assertEquals(-0.5f, parsed.valence)
+    }
+
     @Test fun `taste stays home while personalization is off`() {
         val r = SongMaking.request(result(), TasteProfile(era = "1990s", afterGoal = "calm", enabled = false), "love", "piano")
         assertNull(r.era)

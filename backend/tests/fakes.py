@@ -37,7 +37,7 @@ def make_output(**overrides) -> ModelOutput:
                 idea(title="Someone Like You", artist="Adele", why="A song about longing."),
             ],
             after_song=[
-                idea(title="Holocene", artist="Bon Iver", why="A slow, reflective song."),
+                idea(title="Holocene", artist="Bon Iver", why="A slow, reflective song.", valence=0.1, arousal=-0.7),
             ],
         ),
     )
