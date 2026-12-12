@@ -252,7 +252,7 @@ private fun ColumnScope.ConnectStep(state: UiState, viewModel: SummaryViewModel,
     LaunchedEffect(state.notificationAccess, asked) { if (asked && state.notificationAccess) onNext() }
 
     Title("Whose long messages?", "Then connect WhatsApp.")
-    Hint("Type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored. Muted chats send no notification, so they aren't seen.")
+    Hint("Choose them from your phone contacts, or type their name as it shows in WhatsApp, or their number. Messages from anyone else are ignored. Muted chats send no notification, so they aren't seen.")
     Spacer(Modifier.height(12.dp))
     PeoplePicker(state, viewModel)
     FlowRow(

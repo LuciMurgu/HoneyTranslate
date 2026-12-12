@@ -751,6 +751,51 @@ def main() -> int:
         rec["shots"].append(shot("catch-up-maria"))
         assert n, "Maria's waiting messages were not read after choosing her"
 
+    @step("Pick people: WhatsApp names dropdown and the phone's contact picker")
+    def pick_people(rec):
+        # A saved phone contact, made the way the Contacts app stores one.
+        sh("content insert --uri content://com.android.contacts/raw_contacts "
+           "--bind account_type:n: --bind account_name:n:")
+        ids = re.findall(r"_id=(\d+)", sh("content query --uri content://com.android.contacts/raw_contacts --projection _id"))
+        assert ids, "couldn't make a test contact"
+        rid = max(int(i) for i in ids)
+        sh(f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
+           "--bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'Ioana Pop'")
+        # Someone not chosen writes on WhatsApp: only the name is noted, for the dropdown.
+        post_chat("Dana", ["hi"])
+        time.sleep(2)
+        ensure_home()
+        tap("More", exact=True)
+        tap("Settings", exact=True)
+        tap("Show people to choose from", scroll=3)
+        rec["shots"].append(shot("people-dropdown"))
+        assert wait_for("Choose from phone contacts", timeout=4), "dropdown didn't open"
+        tap("Dana", exact=True)
+        assert wait_for("Remove Dana", timeout=4), "Dana not added from the dropdown"
+        note(rec, "Dana added from the WhatsApp names dropdown")
+        tap("Choose from phone contacts", exact=True)
+        time.sleep(2)
+        rec["shots"].append(shot("phone-contact-picker"))
+        pick = wait_for("Ioana Pop", timeout=10)
+        if pick is None:
+            for label in ("Allow", "OK", "Skip", "Close"):  # first-run prompts of the Contacts app
+                n = find(dump(), label, exact=True)
+                if n:
+                    tap_node(n)
+            pick = wait_for("Ioana Pop", timeout=8)
+        assert pick, "test contact not shown in the contact picker"
+        tap_node(pick)
+        assert wait_for("Remove Ioana Pop", timeout=8), "picked contact not added"
+        rec["shots"].append(shot("people-picked"))
+        note(rec, "Ioana Pop added from the phone's contact picker, no Contacts permission asked")
+        perms = sh(f"dumpsys package {PKG} | grep -i READ_CONTACTS")
+        assert "READ_CONTACTS" not in perms, "app holds READ_CONTACTS"
+        for who in ("Dana", "Ioana Pop"):
+            n = find(dump(), f"Remove {who}", exact=True)
+            if n:
+                tap_node(n)
+        back()
+
     @step("Settings and Make it yours")
     def settings(rec):
         ensure_home()
@@ -811,7 +856,7 @@ def main() -> int:
 
     for fn in (install, first_run, connect, empty_list, sample, listener, open_in_place, make_song,
                sung_song, report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
-               settings, back_behaviour, rotate):
+               pick_people, settings, back_behaviour, rotate):
         try:
             fn()
         except SystemExit as e:
