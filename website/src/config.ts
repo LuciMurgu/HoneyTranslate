@@ -31,7 +31,7 @@ export function playUrl(lang: 'en' | 'ro', placement: string): string {
 }
 
 /** Public contact address. TODO(Lucian): create this mailbox (or a forward) before launch. */
-export const SUPPORT_EMAIL = 'support@honeytranslate.com';
+export const SUPPORT_EMAIL = 'murgu.lucian.a@gmail.com';
 
 /**
  * Company details for the footer and Terms (Legea 365/2002, art. 5).
