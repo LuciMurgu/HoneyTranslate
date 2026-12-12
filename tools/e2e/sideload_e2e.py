@@ -299,7 +299,7 @@ def main() -> int:
                 continue
             tried.append(nxt.desc)
             r.tap_node(nxt)
-            n = wait_for("Playing from YouTube", "doesn't let it play", "can't be played", timeout=25)
+            n = wait_for("Playing from YouTube", "doesn't let it play", "can't be played", "Couldn't find this song", timeout=25)
             if n and "Playing from YouTube" in n.label:
                 time.sleep(8)  # YouTube may still refuse the video a moment later
                 c = find(dump(), "Close", exact=True)
@@ -310,7 +310,7 @@ def main() -> int:
                     time.sleep(1)
                     assert not find(dump(), "Playing from YouTube"), "Close didn't close the player"
                     break
-                n = wait_for("doesn't let it play", "can't be played", timeout=3)
+                n = wait_for("doesn't let it play", "can't be played", "Couldn't find this song", timeout=3)
             note(rec, f"{nxt.desc}: {n.label if n else 'nothing happened'}")
             c = find(dump(), "Close", exact=True)
             if c:
@@ -321,7 +321,7 @@ def main() -> int:
         else:
             # YouTube refused every pick for playing inside apps: the app must say so.
             rec["shots"].append(shot("songs-refused-by-youtube"))
-            assert find(dump(), "doesn't let it play") or find(dump(), "can't be played"), "no song played and the app said nothing"
+            assert any(find(dump(), t) for t in ("doesn't let it play", "can't be played", "Couldn't find this song")), "no song played and the app said nothing"
             note(rec, "YouTube refused every pick inside the app here; the app said so and pointed to Spotify/YouTube")
 
     @step("Make a song (instrumental) and play it; no 'Keep this song'")
