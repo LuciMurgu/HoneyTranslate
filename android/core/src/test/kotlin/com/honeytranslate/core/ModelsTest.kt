@@ -68,13 +68,27 @@ class ModelsTest {
         assertEquals("Honey Translate couldn't connect to its server. Try updating the app.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
         assertEquals(
-            "Honey Translate's server is having trouble right now. Try again in a few minutes.",
+            "Honey Translate's server is busy or restarting. Try again in a minute. (server busy, error 503)",
             api.errorMessage(503, """{"detail":"Server is not configured (HONEY_APP_KEY)"}"""),
+        )
+        assertEquals(
+            "Honey Translate's server had a problem with this one. Try again in a few minutes. (server error 500)",
+            api.errorMessage(500, ""),
         )
         assertEquals(
             "This isn't available on Honey Translate's server yet. Try again later.",
             api.errorMessage(404, """{"detail":"Not Found"}"""),
         )
+    }
+
+    @Test
+    fun networkFailuresSayWhatHappened() {
+        assertEquals(HoneyApi.NOT_FOUND, HoneyApi.networkMessage(java.net.UnknownHostException("x"), connected = false))
+        assertEquals(HoneyApi.NO_CONNECTION, HoneyApi.networkMessage(java.net.ConnectException("refused"), connected = false))
+        assertEquals(HoneyApi.NO_CONNECTION, HoneyApi.networkMessage(java.net.SocketTimeoutException("connect timed out"), connected = false))
+        assertEquals(HoneyApi.TOO_SLOW, HoneyApi.networkMessage(java.net.SocketTimeoutException("Read timed out"), connected = true))
+        assertEquals(HoneyApi.DROPPED, HoneyApi.networkMessage(java.io.IOException("unexpected end of stream"), connected = true))
+        assertEquals(HoneyApi.INSECURE, HoneyApi.networkMessage(javax.net.ssl.SSLHandshakeException("bad cert"), connected = false))
     }
 
     @Test

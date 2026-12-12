@@ -8,8 +8,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 class HoneyApiException(
     message: String,
@@ -46,7 +51,23 @@ class HoneyApi(
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         private val REGION = Regex("^[A-Z]{2}$")
-        const val OFFLINE = "Can't reach Honey Translate right now. Check your internet connection and try again."
+        // Each failure says what happened in plain words, then a short tag in brackets, so a
+        // tester reading it out tells us the cause. None of them is about the messages.
+        const val OFFLINE = "Your phone isn't connected to the internet. Connect to Wi-Fi or mobile data and try again. (no internet)"
+        const val NOT_FOUND = "Couldn't find Honey Translate's server. The internet here may be limited, for example a Wi-Fi that needs a sign-in. Try again in a moment. (server not found)"
+        const val NO_CONNECTION = "Couldn't connect to Honey Translate's server. It may be restarting. Try again in a minute. (server unreachable)"
+        const val TOO_SLOW = "Honey Translate's server took too long to answer. Try again in a moment. (took too long)"
+        const val DROPPED = "The connection to Honey Translate's server dropped. Try again. (connection dropped)"
+        const val INSECURE = "Couldn't open a secure connection to Honey Translate's server. Check that the phone's date and time are right, or try another network. (secure connection failed)"
+
+        /** Which of the messages above fits a network failure, given how far the request got. */
+        internal fun networkMessage(e: IOException, connected: Boolean): String = when (e) {
+            is UnknownHostException -> NOT_FOUND
+            is SSLException -> INSECURE
+            is ConnectException, is NoRouteToHostException -> NO_CONNECTION
+            is SocketTimeoutException -> if (connected) TOO_SLOW else NO_CONNECTION
+            else -> if (connected) DROPPED else NO_CONNECTION
+        }
     }
 
     suspend fun summarize(request: SummaryRequest): SummaryResult =
@@ -137,6 +158,8 @@ class HoneyApi(
     ): T = withContext(Dispatchers.IO) {
         if (!isOnline()) throw HoneyApiException(OFFLINE)
         var conn: HttpURLConnection? = null
+        // Set once the request has gone out: a timeout after that means the server was slow.
+        var connected = false
         try {
             // Inside the try: a malformed server address must become a friendly error,
             // not an uncaught exception that crashes the app or the listener service.
@@ -153,6 +176,7 @@ class HoneyApi(
             }
             conn = c
             c.outputStream.use { it.write(payload.toByteArray()) }
+            connected = true
             val code = c.responseCode
             if (code in 200..299) {
                 val body = if (code == 204) "" else c.inputStream.bufferedReader().use { it.readText() }
@@ -166,7 +190,7 @@ class HoneyApi(
         } catch (e: HoneyApiException) {
             throw e
         } catch (e: IOException) {
-            throw HoneyApiException(OFFLINE)
+            throw HoneyApiException(networkMessage(e, connected))
         } catch (e: SerializationException) {
             throw HoneyApiException("The server sent an answer the app doesn't understand. Is the server address right?")
         } catch (e: IllegalArgumentException) {
@@ -193,7 +217,10 @@ class HoneyApi(
             // (HONEY_APP_KEY)", "AI service error") is meant for whoever runs it, not the reader.
             // An older server without this feature answers 404 "Not Found".
             404 -> "This isn't available on Honey Translate's server yet. Try again later."
-            in 500..599 -> "Honey Translate's server is having trouble right now. Try again in a few minutes."
+            // 502/503/504: the host's front door answered but the server behind it didn't
+            // (restarting, overloaded or not configured).
+            502, 503, 504 -> "Honey Translate's server is busy or restarting. Try again in a minute. (server busy, error $code)"
+            in 500..599 -> "Honey Translate's server had a problem with this one. Try again in a few minutes. (server error $code)"
             else -> detail ?: "Something went wrong (error $code)."
         }
     }
