@@ -1,7 +1,8 @@
 ---
+import { createHash } from 'node:crypto';
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
-import { BRAND, COMPANY, SUPPORT_EMAIL, PLAUSIBLE_DOMAIN, UMAMI_WEBSITE_ID, SITE_URL } from '../config';
+import { BRAND, COMPANY, SUPPORT_EMAIL, PLAUSIBLE_DOMAIN, UMAMI_WEBSITE_ID, SITE_URL, FORM_WAITLIST, FORM_CONTACT, isPlaceholder, originOf } from '../config';
 import { ui, pathFor, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -9,60 +10,118 @@ interface Props {
   slug: string; // '' for home
   title: string;
   description: string;
+  /** Full <title>; by default "Title · Honey Translate" on subpages and `title` on home. */
+  fullTitle?: string;
+  /** Keep the page out of search results (404). Also drops canonical and hreflang. */
+  noindex?: boolean;
+  /** Structured data (schema.org) for this page. */
+  jsonLd?: object[];
 }
-const { lang, slug, title, description } = Astro.props;
+const { lang, slug, title, description, noindex = false, jsonLd = [] } = Astro.props;
 const t = ui[lang];
 const other: Lang = lang === 'en' ? 'ro' : 'en';
 const canonical = new URL(pathFor(lang, slug), SITE_URL).href;
-const fullTitle = slug ? `${title} · ${BRAND}` : title;
-const ogImage = new URL('/og-image.png', SITE_URL).href;
+const fullTitle = Astro.props.fullTitle ?? (slug ? `${title} · ${BRAND}` : title);
+const ogImage = new URL(lang === 'ro' ? '/og-image-ro.png' : '/og-image.png', SITE_URL).href;
+const ogAlt = lang === 'ro'
+  ? 'Honey Translate: Bună, Honey! Esența mesajelor lungi, în cuvinte calme sau în muzică.'
+  : 'Honey Translate: Hello, Honey! The heart of long messages, as calm words or music.';
 const year = new Date().getFullYear();
+
+// Runs before paint: marks JS as on, and restores "Pause motion" if the visitor chose it.
+const early = `document.documentElement.classList.add('js');try{if(localStorage.getItem('ht-motion')==='off')document.documentElement.classList.add('motion-off')}catch(e){}`;
+const sha = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
+
+// Content-Security-Policy as a meta tag (GitHub Pages can't send headers). Only what the site uses.
+const analytics = [PLAUSIBLE_DOMAIN && 'https://plausible.io', UMAMI_WEBSITE_ID && 'https://cloud.umami.is'].filter(Boolean);
+const analyticsConnect = [PLAUSIBLE_DOMAIN && 'https://plausible.io', UMAMI_WEBSITE_ID && 'https://cloud.umami.is https://api-gateway.umami.dev'].filter(Boolean);
+const forms = [originOf(FORM_WAITLIST), originOf(FORM_CONTACT)].filter(Boolean);
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' ${sha(early)} ${analytics.join(' ')}`.trim(),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  `connect-src 'self' ${[...analyticsConnect, ...forms].join(' ')}`.trim(),
+  `form-action 'self' ${forms.join(' ')}`.trim(),
+  "base-uri 'self'",
+  "object-src 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+// Footer identity line. Placeholders still in [brackets] are left out until they are filled in.
+const idParts = [
+  COMPANY.cui && !isPlaceholder(COMPANY.cui) ? `${t.footer.cui} ${COMPANY.cui}` : '',
+  COMPANY.regCom && !isPlaceholder(COMPANY.regCom) ? `${t.footer.regCom} ${COMPANY.regCom}` : '',
+  COMPANY.address && !isPlaceholder(COMPANY.address) ? `${t.footer.address}: ${COMPANY.address}` : '',
+].filter(Boolean);
 ---
 <!doctype html>
 <html lang={t.htmlLang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="en" href={new URL(pathFor('en', slug), SITE_URL).href} />
-    <link rel="alternate" hreflang="ro" href={new URL(pathFor('ro', slug), SITE_URL).href} />
-    <link rel="alternate" hreflang="x-default" href={new URL(pathFor('en', slug), SITE_URL).href} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonical} />
+        <link rel="alternate" hreflang="en" href={new URL(pathFor('en', slug), SITE_URL).href} />
+        <link rel="alternate" hreflang="ro" href={new URL(pathFor('ro', slug), SITE_URL).href} />
+        <link rel="alternate" hreflang="x-default" href={new URL(pathFor('en', slug), SITE_URL).href} />
+      </>
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#0B0A12" />
-    <script is:inline>document.documentElement.classList.add('js')</script>
+    <script is:inline set:html={early} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={BRAND} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
     <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'ro_RO'} />
+    <meta property="og:locale:alternate" content={lang === 'en' ? 'ro_RO' : 'en_US'} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image:alt" content={ogAlt} />
+    {jsonLd.length > 0 && <script type="application/ld+json" set:html={JSON.stringify(jsonLd.length === 1 ? jsonLd[0] : jsonLd)} />}
     {PLAUSIBLE_DOMAIN && (
-      <script defer data-domain={PLAUSIBLE_DOMAIN} src="https://plausible.io/js/script.outbound-links.js"></script>
+      <script defer data-domain={PLAUSIBLE_DOMAIN} src="https://plausible.io/js/script.outbound-links.tagged-events.js"></script>
     )}
     {UMAMI_WEBSITE_ID && (
       <script defer src="https://cloud.umami.is/script.js" data-website-id={UMAMI_WEBSITE_ID}></script>
     )}
   </head>
   <body class="min-h-screen bg-bg text-ink">
-    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">{t.skip}</a>
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">{t.skip}</a>
 
-    <header class="relative z-50 sm:sticky sm:top-0 border-b border-line bg-bg/60 backdrop-blur-md">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
-        <a href={pathFor(lang, '')} class="text-ink no-underline"><Logo /></a>
-        <nav aria-label="Main" class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.95rem]">
-          <a class="text-ink no-underline hover:underline" href={pathFor(lang, 'how-it-works')} aria-current={slug === 'how-it-works' ? 'page' : undefined}>{t.nav.how}</a>
-          <a class="text-ink no-underline hover:underline" href={pathFor(lang, 'privacy')} aria-current={slug === 'privacy' ? 'page' : undefined}>{t.nav.privacy}</a>
-          <a class="text-ink no-underline hover:underline" href={pathFor(lang, 'support')} aria-current={slug === 'support' ? 'page' : undefined}>{t.nav.support}</a>
-          <a class="rounded-full border border-line px-3 py-1 text-sm text-ink no-underline hover:bg-surface" href={pathFor(other, slug)} hreflang={other} lang={other} title={t.switchAria}>{t.switchLabel}</a>
+    <header class="site-header relative z-50 border-b border-line bg-bg/60 backdrop-blur-md">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 sm:py-4">
+        <div class="flex flex-1 items-center justify-between gap-3 sm:contents">
+          <a href={pathFor(lang, '')} class="text-ink no-underline sm:order-first" aria-label={BRAND}><Logo /></a>
+            <button type="button" class="motion-toggle grid h-9 w-9 shrink-0 place-items-center sm:order-last rounded-full border border-line text-muted hover:bg-surface hover:text-ink" aria-pressed="false" data-label-pause={t.motionPause} data-label-play={t.motionPlay} aria-label={t.motionPause} title={t.motionPause}>
+              <svg class="icon-pause" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8.5" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg>
+              <svg class="icon-play" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.2v9.6a.6.6 0 0 0 .9.5l7.7-4.8a.6.6 0 0 0 0-1L4.4 1.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/></svg>
+            </button>
+        </div>
+        <nav aria-label={t.navAria} class="flex flex-wrap sm:ml-auto items-center gap-x-4 gap-y-0 text-[0.95rem] sm:gap-x-5">
+          <a class="inline-block py-2 text-ink no-underline hover:underline" href={pathFor(lang, 'how-it-works')} aria-current={slug === 'how-it-works' ? 'page' : undefined}>{t.nav.how}</a>
+          <a class="inline-block py-2 text-ink no-underline hover:underline" href={pathFor(lang, 'privacy')} aria-current={slug === 'privacy' ? 'page' : undefined}>{t.nav.privacy}</a>
+          <a class="inline-block py-2 text-ink no-underline hover:underline" href={pathFor(lang, 'support')} aria-current={slug === 'support' ? 'page' : undefined}>{t.nav.support}</a>
+          <a class="rounded-full border border-line px-3 py-1.5 text-sm text-ink no-underline hover:bg-surface" href={pathFor(other, slug)} hreflang={other} lang={other} title={t.switchAria}>{t.switchLabel}</a>
         </nav>
       </div>
     </header>
 
-    <main id="main">
+    <main id="main" tabindex="-1">
       <slot />
     </main>
 
@@ -74,27 +133,26 @@ const year = new Date().getFullYear();
         </div>
         <div>
           <h2 class="font-sans text-sm font-semibold uppercase tracking-wide text-muted">{t.footer.product}</h2>
-          <ul class="mt-3 space-y-2">
-            <li><a class="text-ink" href={pathFor(lang, 'how-it-works')}>{t.footer.how}</a></li>
-            <li><a class="text-ink" href={pathFor(lang, 'support')}>{t.footer.support}</a></li>
-            <li><a class="text-ink" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></li>
+          <ul class="mt-2 space-y-0.5">
+            <li><a class="inline-block py-1.5 text-ink" href={pathFor(lang, 'how-it-works')}>{t.footer.how}</a></li>
+            <li><a class="inline-block py-1.5 text-ink" href={pathFor(lang, 'support')}>{t.footer.support}</a></li>
+            <li><a class="inline-block py-1.5 text-ink" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></li>
           </ul>
         </div>
         <div>
           <h2 class="font-sans text-sm font-semibold uppercase tracking-wide text-muted">{t.footer.legal}</h2>
-          <ul class="mt-3 space-y-2">
-            <li><a class="text-ink" href={pathFor(lang, 'privacy')}>{t.footer.privacy}</a></li>
-            <li><a class="text-ink" href={pathFor(lang, 'terms')}>{t.footer.terms}</a></li>
-            <li><a class="text-ink" href="https://anpc.ro/ce-este-sal/" rel="noopener">{t.footer.anpc}</a></li>
+          <ul class="mt-2 space-y-0.5">
+            <li><a class="inline-block py-1.5 text-ink" href={pathFor(lang, 'privacy')}>{t.footer.privacy}</a></li>
+            <li><a class="inline-block py-1.5 text-ink" href={pathFor(lang, 'terms')}>{t.footer.terms}</a></li>
+            <li><a class="inline-block py-1.5 text-ink" href="https://anpc.ro/ce-este-sal/" rel="noopener">{t.footer.anpc}</a></li>
           </ul>
         </div>
       </div>
       <div class="border-t border-line">
         <address class="mx-auto max-w-6xl px-5 py-6 text-xs not-italic leading-relaxed text-muted">
-          {t.footer.company} <strong class="text-ink">{COMPANY.name}</strong> ·
-          {t.footer.cui} {COMPANY.cui} · {t.footer.regCom} {COMPANY.regCom} ·
-          {t.footer.address}: {COMPANY.address} ·
-          {t.footer.contact}: <a class="text-muted" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          {t.footer.company} <strong class="text-ink">{COMPANY.name}</strong>
+          {idParts.map((p) => <span> · {p}</span>)}
+          <span> · {t.footer.contact}: <a class="text-muted" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></span>
           <br />© {year} {COMPANY.name}. {t.footer.trademark}
         </address>
       </div>
@@ -105,6 +163,33 @@ const year = new Date().getFullYear();
         for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
       }, { rootMargin: '0px 0px -12% 0px' });
       document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+      // Keyboard focus reveals at once, so a focused control is never invisible.
+      document.addEventListener('focusin', (e) => (e.target as Element)?.closest?.('[data-reveal]')?.classList.add('in'));
+
+      // Decorative loops only run while their section is on screen (saves battery).
+      const run = new IntersectionObserver((entries) => {
+        for (const e of entries) (e.target as HTMLElement).toggleAttribute('data-run', e.isIntersecting);
+      }, { rootMargin: '100px 0px' });
+      document.querySelectorAll('[data-anim]').forEach((el) => run.observe(el));
+
+      // "Pause motion" (WCAG 2.2.2): stops every loop and the live waves; remembered in this browser only.
+      const root = document.documentElement;
+      document.querySelectorAll<HTMLButtonElement>('.motion-toggle').forEach((btn) => {
+        const sync = () => {
+          const off = root.classList.contains('motion-off');
+          btn.setAttribute('aria-pressed', String(off));
+          const label = (off ? btn.dataset.labelPlay : btn.dataset.labelPause) || '';
+          btn.setAttribute('aria-label', label);
+          btn.title = label;
+        };
+        sync();
+        btn.addEventListener('click', () => {
+          const off = root.classList.toggle('motion-off');
+          try { off ? localStorage.setItem('ht-motion', 'off') : localStorage.removeItem('ht-motion'); } catch {}
+          sync();
+          dispatchEvent(new CustomEvent('motionchange'));
+        });
+      });
     </script>
   </body>
 </html>

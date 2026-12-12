@@ -1,7 +1,9 @@
 _Last updated: 12 December 2026_
 
-Honey Translate ("the app") is made by Lucian MLA ("we"). This policy explains what
-happens to your data when you use the app. Contact: murgu.lucian.a@gmail.com.
+Honey Translate ("the app") is made by Machine Learning Algorithm (MLA) ("we"), the data
+controller for the app and for this website. Our company identifiers and registered office are
+listed at the bottom of every page of honeytranslate.com. This policy explains what happens to your
+data when you use the app or visit the website. Contact: support@honeytranslate.com.
 
 ## The short version
 
@@ -122,6 +124,70 @@ https://myaccount.google.com/permissions.
 
 We don't sell or share your data with anyone else, or use it for advertising.
 
+## Legal bases (GDPR Article 6 and 9)
+
+- **Making summaries, songs and song picks** you ask for: performance of our service to you
+  (Art. 6(1)(b)). Optional features (automatic summaries, Connect YouTube, What you play,
+  check-ins, songs with words, "Use words from the message") run only after you turn them on.
+- **Pulse (heart rate) from Health Connect**: your explicit consent (Art. 9(2)(a)), given when you
+  turn Pulse on and allow access. You can withdraw it at any time by turning Pulse off; this deletes
+  every reading. The readings never leave your phone.
+- **Install token, fair-use limits, request logs and summary reports**: our legitimate interest in
+  keeping the service secure, available and free of abuse, and in fixing bad summaries (Art. 6(1)(f)).
+- **Purchases and the records the law requires us to keep**: performance of the contract and our
+  legal obligations (Art. 6(1)(b) and (c)).
+
+## People who write to you
+
+The messages you share were written by someone else (the sender). We process the sender's words and
+display name only for the moment it takes to write your summary, and we don't keep them, build a
+profile of the sender or contact them. The legal basis is our and your legitimate interest in
+understanding messages addressed to you (Art. 6(1)(f)). Please share only messages you are allowed to
+share. A sender who wants to exercise their rights can write to us; because we keep nothing about
+them, there is normally nothing to access or delete.
+
+## International transfers
+
+Some of the providers above are outside the European Economic Area or process data there:
+Anthropic (United States), Google (United States and other countries), and Stability AI (United
+Kingdom and United States). Transfers to the United States rely on the EU-US Data Privacy Framework
+where the provider is certified, and otherwise on the European Commission's Standard Contractual
+Clauses. Transfers to the United Kingdom rely on the European Commission's adequacy decision. You can
+ask us for a copy of the relevant safeguards.
+
+## This website
+
+honeytranslate.com is hosted on GitHub Pages (GitHub, Inc., United States). Like any web host,
+GitHub records technical data such as your IP address when you load a page, for security; see
+GitHub's privacy statement (https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+The website sets no cookies and uses no tracking or advertising tools. If we measure visits, we use a
+cookieless, privacy-friendly counter (Plausible or Umami) that doesn't identify you, keeps no IP
+addresses and is based on our legitimate interest in knowing how the site is used. If you leave your
+email on the waitlist, we use it only to write to you once when the app is available, then delete it;
+the form is processed by our form provider on our behalf. Remembering that you paused the site's
+animations is stored only in your own browser.
+
+## Your rights
+
+Under the GDPR you have the right to:
+
+- access the personal data we hold about you and get a copy of it;
+- have it corrected or completed;
+- have it deleted;
+- restrict how we use it;
+- receive it in a portable format, where processing is based on consent or contract;
+- object to processing based on our legitimate interest;
+- withdraw consent at any time, without affecting what was done before.
+
+Write to support@honeytranslate.com. We reply within one month. Because we don't store messages or
+link data to you, there is usually nothing on our server to access or delete; we'll tell you if so.
+You can also complain to the Romanian data protection authority, ANSPDCP
+(Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal,
+https://www.dataprotection.ro), or to the authority where you live or work.
+
+We don't make decisions about you that have legal or similarly significant effects based solely
+on automated processing. The AI summaries are information for you only.
+
 ## Your choices
 
 - Don't tap Play if you'd rather not use YouTube's player; the Spotify and YouTube buttons open
@@ -138,7 +204,7 @@ We don't sell or share your data with anyone else, or use it for advertising.
   otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
-  on the server. If you have a request, email murgu.lucian.a@gmail.com.
+  on the server. If you have a request, email support@honeytranslate.com.
 
 ## Security
 

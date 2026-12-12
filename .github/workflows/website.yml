@@ -34,6 +34,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          PUBLIC_PLAY_LIVE: ${{ vars.PUBLIC_PLAY_LIVE }}
           PUBLIC_FORM_WAITLIST: ${{ vars.PUBLIC_FORM_WAITLIST }}
           PUBLIC_FORM_CONTACT: ${{ vars.PUBLIC_FORM_CONTACT }}
           PUBLIC_PLAUSIBLE_DOMAIN: ${{ vars.PUBLIC_PLAUSIBLE_DOMAIN }}

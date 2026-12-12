@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
 /* Brand tokens: "Hello, Honey": calm night, brainwave cyan and violet, honey amber as the warm accent. */
@@ -32,7 +33,11 @@
   --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
 }
 
-html { background: var(--c-bg); color: var(--c-text); }
+html { background: var(--c-bg); color: var(--c-text); scroll-padding-top: 5.5rem; }
+#main:focus { outline: none; }
+
+/* Sticky header only where there is room for it (not on landscape phones). */
+@media (min-width: 640px) and (min-height: 560px) { .site-header { position: sticky; top: 0; } }
 ::selection { background: var(--c-accent); color: var(--c-on-accent); }
 /* Film grain over everything, very faint. */
 body::after {
@@ -45,7 +50,16 @@ body::after {
 
 /* Scroll reveal. Only hidden when JS runs, and never with reduced motion. */
 .js [data-reveal] { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1.2s cubic-bezier(.2,.7,.2,1), filter 1s; transition-delay: var(--d, 0ms); }
-.js [data-reveal].in { opacity: 1; transform: none; filter: none; }
+.js [data-reveal].in, .js [data-reveal]:focus-within { opacity: 1; transform: none; filter: none; }
+
+/* Gradient text clips glyphs that hang below the line or lean right (the "y" in "Honey!"). */
+.clip-safe { padding: 0 .08em .14em 0; margin: 0 -.08em -.14em 0; }
+
+/* Decorative loops pause off screen ([data-anim] without [data-run]) and when the visitor pauses motion. */
+.js [data-anim]:not([data-run]) *, .js [data-anim]:not([data-run]) *::before, .js [data-anim]:not([data-run]) *::after,
+html.motion-off *, html.motion-off *::before, html.motion-off *::after { animation-play-state: paused !important; }
+.motion-toggle .icon-play, html.motion-off .motion-toggle .icon-pause { display: none; }
+html.motion-off .motion-toggle .icon-play { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .js [data-reveal] { opacity: 1; transform: none; filter: none; transition: none; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
@@ -58,7 +72,7 @@ body::after {
 a { text-underline-offset: 3px; }
 
 /* Long-form legal text (privacy, terms). */
-.prose-honey { max-width: 70ch; }
+.prose-honey { max-width: 70ch; overflow-wrap: anywhere; }
 .prose-honey h1 { font-size: 2rem; margin: 0 0 1rem; }
 .prose-honey h2 { font-size: 1.5rem; margin: 2.5rem 0 .75rem; }
 .prose-honey h3 { font-size: 1.15rem; margin: 1.75rem 0 .5rem; }
@@ -73,3 +87,14 @@ a { text-underline-offset: 3px; }
 .prose-honey td { min-width: 10rem; }
 .prose-honey th, .prose-honey td { border: 1px solid var(--c-line); padding: .5rem .6rem; vertical-align: top; text-align: left; }
 .prose-honey th { background: var(--c-surface); }
+.prose-honey table:focus-visible { outline-offset: 2px; }
+/* Phones: each table row becomes a card, labelled by its column names (data-label set by script). */
+@media (max-width: 640px) {
+  .prose-honey table.stack, .prose-honey table.stack tbody, .prose-honey table.stack tr, .prose-honey table.stack td { display: block; width: 100%; }
+  .prose-honey table.stack { border: 0; overflow: visible; }
+  .prose-honey table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .prose-honey table.stack tr { border: 1px solid var(--c-line); border-radius: 14px; margin: 0 0 1rem; overflow: hidden; }
+  .prose-honey table.stack td { border: 0; border-top: 1px solid var(--c-line); min-width: 0; }
+  .prose-honey table.stack td:first-child { border-top: 0; background: var(--c-surface); font-weight: 600; }
+  .prose-honey table.stack td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--c-muted); margin-bottom: .2rem; font-weight: 400; }
+}

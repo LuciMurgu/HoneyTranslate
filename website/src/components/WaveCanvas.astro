@@ -124,7 +124,11 @@ void main(){
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const software = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
-    let reduce = software || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Still frame with reduced motion, after "Pause motion", on software rendering, or when too slow.
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    let frozen = false;
+    const still = () => frozen || software || mq.matches || document.documentElement.classList.contains('motion-off');
+    let reduce = still();
     const N = 20;
     const trail: { x: number; y: number; t: number }[] = [];
     const data = new Float32Array(N * 3);
@@ -154,8 +158,9 @@ void main(){
       trail.push({ x, y, t: now() });
       if (trail.length > N) trail.shift();
     };
-    if (!reduce) {
+    {
       window.addEventListener('pointermove', (e) => {
+        if (reduce) return;
         const r = canvas.getBoundingClientRect();
         if (e.clientY < r.top || e.clientY > r.bottom) return;
         const p = toP(e.clientX, e.clientY);
@@ -174,7 +179,7 @@ void main(){
         if (dt > 45) slow++;
         if (frames >= 40) {
           if (slow > 20) {
-            if (quality > 0.6) { quality = 0.6; resize(); } else { reduce = true; }
+            if (quality > 0.6) { quality = 0.6; resize(); } else { frozen = true; reduce = true; }
           }
           frames = 0; slow = 0;
         }
@@ -200,6 +205,9 @@ void main(){
     new ResizeObserver(() => { resize(); kick(); }).observe(canvas);
     new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); }).observe(wrap);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    const onMotion = () => { reduce = still(); kick(); };
+    mq.addEventListener('change', onMotion);
+    addEventListener('motionchange', onMotion);
     kick();
     requestAnimationFrame(() => canvas.classList.remove('opacity-0'));
   }

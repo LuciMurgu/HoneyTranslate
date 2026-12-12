@@ -4,7 +4,7 @@ export const LANGS: Lang[] = ['en', 'ro'];
 /** Path of a page in a language. `slug` is '' for home or e.g. 'privacy'. */
 export function pathFor(lang: Lang, slug: string): string {
   const base = lang === 'en' ? '/' : '/ro/';
-  return slug ? `${base}${slug}` : base;
+  return slug ? `${base}${slug}/` : base;
 }
 
 export const ui = {
@@ -12,11 +12,16 @@ export const ui = {
     htmlLang: 'en',
     skip: 'Skip to content',
     nav: { how: 'How it works', privacy: 'Privacy', support: 'Support' },
+    navAria: 'Main',
+    motionPause: 'Pause motion',
+    motionPlay: 'Play motion',
     switchLabel: 'Română',
     switchAria: 'Citește în română',
     play: 'Get it on Google Play',
     playSmall: 'Get it on',
     playBig: 'Google Play',
+    soonSmall: 'Coming soon to Android',
+    soonBig: 'Get notified',
     aiNote:
       'Summaries and songs are made by AI and can be wrong. Honey Translate never gives advice and is not a counselling or medical service. If you or someone else is in danger, contact local emergency services.',
     footer: {
@@ -35,25 +40,37 @@ export const ui = {
       trademark: 'Google Play and the Google Play logo are trademarks of Google LLC.',
     },
     waitlist: {
+      titleSoon: 'Be the first to hear it',
+      textSoon: 'Honey Translate is coming to Android first, then iPhone. Leave your email and we will write once, when it is ready for your phone.',
       title: 'On iPhone?',
       text: 'Honey Translate is on Android first. Leave your email and we will write once, when the iPhone version is ready.',
       label: 'Email address',
-      button: 'Join the iPhone waitlist',
+      phone: 'My phone',
+      android: 'Android',
+      iphone: 'iPhone',
+      button: 'Notify me',
       consent: 'We use your email only for this one message, then delete it.',
-      fallback: 'Email us to join the iPhone waitlist',
+      fallback: 'Email us to get notified',
+      thanks: 'Thank you. We will write once, when it is ready.',
+      error: 'That did not work. Please try again, or email us.',
     },
   },
   ro: {
     htmlLang: 'ro',
     skip: 'Sari la conținut',
     nav: { how: 'Cum funcționează', privacy: 'Confidențialitate', support: 'Ajutor' },
+    navAria: 'Meniu principal',
+    motionPause: 'Oprește animațiile',
+    motionPlay: 'Pornește animațiile',
     switchLabel: 'English',
     switchAria: 'Read in English',
-    play: 'Descarcă din Google Play',
-    playSmall: 'Descarcă din',
+    play: 'Disponibil pe Google Play',
+    playSmall: 'Disponibil pe',
     playBig: 'Google Play',
+    soonSmall: 'În curând pe Android',
+    soonBig: 'Anunță-mă',
     aiNote:
-      'Rezumatele și melodiile sunt făcute de AI și pot greși. Honey Translate nu dă niciodată sfaturi și nu este un serviciu de consiliere sau medical. Dacă tu sau altcineva sunteți în pericol, sunați la 112.',
+      'Rezumatele și melodiile sunt făcute de AI și pot greși. Honey Translate nu dă niciodată sfaturi și nu este un serviciu de consiliere sau medical. Dacă tu sau altcineva este în pericol, sună la 112.',
     footer: {
       product: 'Produs',
       legal: 'Informații legale',
@@ -70,12 +87,19 @@ export const ui = {
       trademark: 'Google Play și sigla Google Play sunt mărci comerciale ale Google LLC.',
     },
     waitlist: {
+      titleSoon: 'Află primul',
+      textSoon: 'Honey Translate apare întâi pe Android, apoi pe iPhone. Lasă-ne adresa de email și îți scriem o singură dată, când e gata pentru telefonul tău.',
       title: 'Ai iPhone?',
       text: 'Honey Translate apare întâi pe Android. Lasă-ne adresa de email și îți scriem o singură dată, când e gata versiunea pentru iPhone.',
       label: 'Adresa de email',
-      button: 'Intră pe lista de așteptare iPhone',
+      phone: 'Telefonul meu',
+      android: 'Android',
+      iphone: 'iPhone',
+      button: 'Anunță-mă',
       consent: 'Folosim adresa doar pentru acest mesaj, apoi o ștergem.',
-      fallback: 'Scrie-ne ca să intri pe lista de așteptare iPhone',
+      fallback: 'Scrie-ne ca să te anunțăm',
+      thanks: 'Mulțumim. Îți scriem o singură dată, când e gata.',
+      error: 'Nu a mers. Încearcă din nou sau scrie-ne.',
     },
   },
 } as const;

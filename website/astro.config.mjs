@@ -13,8 +13,9 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      i18n: { defaultLocale: 'en', locales: { en: 'en', ro: 'ro-RO' } },
+      i18n: { defaultLocale: 'en', locales: { en: 'en', ro: 'ro' } },
     }),
   ],
-  vite: { plugins: [tailwindcss()] },
+  // Scripts as files (never inline), so the Content-Security-Policy can stay strict.
+  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
 });
