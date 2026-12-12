@@ -4,10 +4,13 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.honeytranslate.app.auto.NotificationAccess
 import com.honeytranslate.app.auto.SummaryNotifier
 import com.honeytranslate.app.ui.AppRoot
@@ -24,6 +27,21 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         if (savedInstanceState == null) handleIntent(intent)
+        // A safety net under the screens' own Back handling: while a message is open or a
+        // screen sits on top of the list, Back always lands on the list in the app, never
+        // outside it (whichever way the message came in: share, paste, chat, screenshot).
+        // Registered before the screens, so their handlers still go first when they work.
+        val backToList = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                val s = viewModel.state.value
+                if (s.stack.size > 1) viewModel.back()
+                else s.expanded?.let(viewModel::toggleExpanded)
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, backToList)
+        lifecycleScope.launch {
+            viewModel.state.collect { s -> backToList.isEnabled = s.stack.size > 1 || (s.expanded != null && s.screen == Screen.Home) }
+        }
         setContent {
             HoneyTheme { AppRoot(viewModel) }
         }

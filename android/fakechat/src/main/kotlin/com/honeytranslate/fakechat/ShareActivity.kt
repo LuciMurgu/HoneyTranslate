@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream
  *   --es kind export --es chat Alex     (WhatsApp Chat with Alex.txt)
  *   --es kind zip    --es chat Alex     (WhatsApp Chat with Alex.zip)
  *   --es kind shot                      (a drawn chat screenshot, PNG)
+ *   --es kind text   --es text "..."    (one message shared as text)
  *   --es target com.honeytranslate.app.test   (which app gets it; default the main app)
  */
 class ShareActivity : Activity() {
@@ -28,6 +29,17 @@ class ShareActivity : Activity() {
         super.onCreate(savedInstanceState)
         val kind = intent.getStringExtra("kind") ?: "export"
         val chat = intent.getStringExtra("chat") ?: "Alex"
+        val target = intent.getStringExtra("target") ?: "com.honeytranslate.app"
+        if (kind == "text") {
+            // Press and hold a message > Share, as WhatsApp sends it: plain text, in this app's task.
+            startActivity(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, intent.getStringExtra("text") ?: "")
+                setClassName(target, "com.honeytranslate.app.MainActivity")
+            })
+            finish()
+            return
+        }
         val dir = File(cacheDir, "share").apply { mkdirs() }
         val asset = "WhatsApp Chat with $chat.txt"
         val file: File = when (kind) {
@@ -48,7 +60,6 @@ class ShareActivity : Activity() {
             if (kind != "shot") putExtra(Intent.EXTRA_SUBJECT, "WhatsApp Chat with $chat")
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            val target = intent.getStringExtra("target") ?: "com.honeytranslate.app"
             setClassName(target, "com.honeytranslate.app.MainActivity")
         }
         startActivity(send)

@@ -39,6 +39,24 @@ PASTED = (
 )
 
 
+def gesture_back() -> None:
+    """Back as a Pixel with gesture navigation does it: a swipe in from the left edge."""
+    w, h = r.screen_size()
+    r.sh(f"input swipe 1 {h // 2} {w // 2} {h // 2} 250")
+    time.sleep(1.5)
+
+
+def back_lands_on_list(rec, how: str) -> None:
+    gesture_back()
+    fg = r.foreground_pkg()
+    rec["shots"].append(shot("after-back-" + how))
+    assert fg == PKG, f"Back after a {how} message left the app (now in {fg})"
+    nodes = dump()
+    assert find(nodes, "Messages", exact=True), f"Back after a {how} message didn't show the list"
+    assert not find(nodes, "Calm me"), f"Back after a {how} message didn't close it"
+    note(rec, f"Back (edge swipe) after a {how} message: on the list, inside the app")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="sideload-out")
@@ -66,6 +84,9 @@ def main() -> int:
         sh("svc power stayon true")
         sh("input keyevent KEYCODE_WAKEUP")
         sh("wm dismiss-keyguard")
+        # Gesture navigation, as on Lucian's Pixel (Back = swipe in from the edge).
+        sh("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural")
+        time.sleep(3)
         pkgs = sh("pm list packages honeytranslate")
         note(rec, f"installed: {pkgs.split()}")
         assert f"package:{PKG}" in pkgs, "test app id not installed"
@@ -113,6 +134,7 @@ def main() -> int:
         n = wait_for(*r.SUMMARY_MARKS, timeout=ai_wait)
         rec["shots"].append(shot("pasted-result"))
         assert n, "no summary for the pasted message"
+        back_lands_on_list(rec, "pasted")
 
     @step("Share text from a chat app (share sheet)")
     def share_text(rec):
@@ -123,6 +145,17 @@ def main() -> int:
         rec["shots"].append(shot("shared-text-result"))
         assert n, "no summary for shared text"
         assert find(dump(), "Jordan"), "shared summary isn't labelled with the sender's name"
+
+    @step("Share one message from the chat app, then Back")
+    def share_from_chat(rec):
+        msg = ("Ava: I get that you're tired, but you promised to call when you landed and I sat up "
+               "worrying until two in the morning. A two-word text would have been enough for me to sleep.")
+        sh(f"am start --activity-clear-task -n {FAKE_SHARE} --es kind text --es text {r.shell_quote(msg)} --es target {PKG}")
+        consent_if_asked()
+        n = wait_for(*r.SUMMARY_MARKS, timeout=ai_wait)
+        rec["shots"].append(shot("shared-from-chat-result"))
+        assert n, "no summary for the message shared from the chat app"
+        back_lands_on_list(rec, "shared")
 
     @step("Share sheet lists Honey Test")
     def share_sheet(rec):
@@ -317,7 +350,7 @@ def main() -> int:
         assert wait_for("Jordan", timeout=5), "history lost after relaunch"
         rec["shots"].append(shot("after-relaunch"))
 
-    for fn in (install, first_run, paste, share_text, share_sheet, export_en, screenshot, copy_handoff, picks,
+    for fn in (install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
                make_song, sung, back_to_list, settings, relaunch):
         try:
             fn()
