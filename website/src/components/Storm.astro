@@ -9,7 +9,7 @@ const { lang } = Astro.props;
 type Part = [string, boolean?];
 const c = {
   en: {
-    caps: ['11:42 pm. Alex sent 14 messages.', 'Breathe. Let the noise sink.', 'This is what they mean.'],
+    caps: ['11:42 pm. Honey sent 14 messages.', 'Breathe. Let the waves settle.', 'This is what Honey means.'],
     msgs: [
       [['Seriously?? ', false], ['I heard about Saturday from Sam', true]],
       [['not even from you. ', false], ['that hurt', true]],
@@ -24,17 +24,18 @@ const c = {
       [['😤😤😤', false]],
       [['I\'m so tired of this', false]],
     ] as Part[][],
-    from: 'Alex · 14 messages',
+    from: 'Honey ❤️ · 14 messages',
     ai: 'AI summary · can be wrong',
-    summary: 'Alex feels left out of the weekend plans and is hurt they heard about it from someone else. They want to be asked, not told, and they still want to come.',
+    summary: 'Honey feels left out of the weekend plans and is hurt to have heard about it from someone else. They want to be asked, not told, and they still want to come.',
     state: 'May be feeling: hurt, tired',
     intensity: 'Intensity',
     words: ['Settled', 'Stirred', 'Strong', 'Very strong'],
     original: 'Read the original',
+    song: 'For afterwards: a Calm me song',
     label: 'Animated example: a burst of made-up messages turns into one calm summary as you scroll.',
   },
   ro: {
-    caps: ['23:42. Alex a trimis 14 mesaje.', 'Respiră. Lasă zgomotul să se așeze.', 'Asta vrea să spună.'],
+    caps: ['23:42. Honey ți-a trimis 14 mesaje.', 'Respiră. Lasă undele să se liniștească.', 'Asta vrea să spună Honey.'],
     msgs: [
       [['Serios?? ', false], ['am aflat de sâmbătă de la Sam', true]],
       [['nici măcar de la tine. ', false], ['m-a durut', true]],
@@ -49,16 +50,28 @@ const c = {
       [['😤😤😤', false]],
       [['m-am săturat', false]],
     ] as Part[][],
-    from: 'Alex · 14 mesaje',
+    from: 'Honey ❤️ · 14 mesaje',
     ai: 'Rezumat AI · poate greși',
-    summary: 'Alex se simte lăsat pe dinafară din planurile de weekend și e rănit că a aflat de la altcineva. Vrea să fie întrebat, nu anunțat, și tot vrea să vină.',
-    state: 'S-ar putea simți: rănit, obosit',
+    summary: 'Honey se simte pe dinafară din planurile de weekend și i-a fost greu să afle de la altcineva. Își dorește o întrebare, nu un anunț, și tot vrea să vină.',
+    state: 'Ce ar putea simți: tristețe, oboseală',
     intensity: 'Intensitate',
     words: ['Liniștit', 'Agitat', 'Puternic', 'Foarte puternic'],
     original: 'Citește originalul',
+    song: 'Pentru după: o melodie Calmează-mă',
     label: 'Exemplu animat: un șir de mesaje inventate devine un singur rezumat calm pe măsură ce derulezi.',
   },
 }[lang];
+
+// EEG trace: jagged while the storm rages, a slow calm wave once it settles.
+const jag = Array.from({ length: 121 }, (_, i) => {
+  const x = i * 20;
+  const y = 100 + Math.sin(i * 1.7) * 38 * Math.sin(i * 0.31 + 1) + Math.sin(i * 4.3) * 22 + Math.cos(i * 2.9) * 18;
+  return `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`;
+}).join(' ');
+const calm = Array.from({ length: 241 }, (_, i) => {
+  const x = i * 10;
+  return `${i ? 'L' : 'M'}${x} ${(100 + Math.sin((x / 1200) * Math.PI * 4) * 26).toFixed(1)}`;
+}).join(' ');
 
 const pos: [number, number, number][] = [
   [6, 14, -4], [54, 9, 3], [30, 26, -2], [70, 30, 5], [8, 44, 2], [62, 50, -6],
@@ -68,6 +81,14 @@ const pos: [number, number, number][] = [
 <section class="storm relative" style="height: 340vh" aria-label={c.label} data-words={JSON.stringify(c.words)}>
   <div class="sticky top-0 flex h-screen items-center justify-center overflow-hidden">
     <div class="storm-glow absolute inset-0 -z-10" aria-hidden="true"></div>
+    <svg class="eeg absolute left-0 top-1/2 -z-10 h-[30vh] w-[200%] -translate-y-1/2" viewBox="0 0 2400 200" preserveAspectRatio="none" aria-hidden="true">
+      <path class="eeg-jag" d={jag} fill="none" stroke="url(#eegHot)" stroke-width="2.2" vector-effect="non-scaling-stroke" />
+      <path class="eeg-calm" d={calm} fill="none" stroke="url(#eegCool)" stroke-width="2.2" vector-effect="non-scaling-stroke" />
+      <defs>
+        <linearGradient id="eegHot" x1="0" x2="1"><stop offset="0" stop-color="#F2B85B" /><stop offset=".5" stop-color="#FF8A5B" /><stop offset="1" stop-color="#F2B85B" /></linearGradient>
+        <linearGradient id="eegCool" x1="0" x2="1"><stop offset="0" stop-color="#7FD8EA" /><stop offset=".5" stop-color="#A99BFF" /><stop offset="1" stop-color="#7FD8EA" /></linearGradient>
+      </defs>
+    </svg>
 
     <div class="caps absolute inset-x-0 top-[12vh] z-20 text-center" aria-hidden="true">
       {c.caps.map((cap, i) => (
@@ -98,6 +119,10 @@ const pos: [number, number, number][] = [
         <div class="mt-2 h-2 overflow-hidden rounded-full bg-line"><div class="storm-bar h-full rounded-full" style="width:90%"></div></div>
       </div>
       <p class="mt-4 text-sm text-calm">{c.state}</p>
+      <p class="mt-4 flex items-center gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
+        <span class="eq flex h-5 items-end gap-[3px]" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <span style={`--k:${i}`} />)}</span>
+        {c.song}
+      </p>
       <p class="mt-5 border-t border-line pt-4 text-sm font-semibold text-accent-text">{c.original} →</p>
     </div>
   </div>
@@ -111,7 +136,7 @@ const pos: [number, number, number][] = [
     --c: clamp(0, (var(--p) - 0.58) * 3.6, 1);  /* summary rises */
   }
   .storm-glow {
-    background: radial-gradient(50% 40% at 50% calc(100% - var(--b) * 40%), rgba(242,184,91, calc(0.08 + var(--b) * 0.25)), transparent 70%);
+    background: radial-gradient(50% 40% at 50% calc(100% - var(--b) * 40%), rgba(169,155,255, calc(0.06 + var(--b) * 0.22)), transparent 70%);
   }
   .cap { opacity: 0; transition: opacity .6s, transform .6s, filter .6s; transform: translateY(12px); filter: blur(6px); }
   .storm[data-cap="0"] .cap-0, .storm[data-cap="1"] .cap-1, .storm[data-cap="2"] .cap-2 { opacity: 1; transform: none; filter: none; }
@@ -119,7 +144,7 @@ const pos: [number, number, number][] = [
 
   .bubble {
     --amp: calc(1 - var(--a));
-    background: rgb(36 29 44 / calc(1 - var(--a)));
+    background: rgb(30 27 52 / calc(1 - var(--a)));
     border: 1px solid rgb(255 238 214 / calc(0.13 * (1 - var(--a))));
     box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.35 * (1 - var(--a))));
     rotate: calc(var(--r) * var(--amp));
@@ -154,8 +179,14 @@ const pos: [number, number, number][] = [
     opacity: var(--c);
     transform: translateY(calc((1 - var(--c)) * 70px)) scale(calc(0.94 + var(--c) * 0.06));
     filter: blur(calc((1 - var(--c)) * 8px));
-    box-shadow: 0 0 calc(var(--c) * 80px) rgba(242,184,91,.18);
+    box-shadow: 0 0 calc(var(--c) * 90px) rgba(127,216,234,.16);
   }
+  .eeg { opacity: .55; animation: eeg 14s linear infinite; }
+  .eeg-jag { opacity: calc(1 - var(--a)); }
+  .eeg-calm { opacity: calc(var(--a) * (1 - var(--c) * 0.4)); }
+  @keyframes eeg { to { transform: translateX(-50%); } }
+  .eq span { width: 3px; border-radius: 2px; background: var(--c-calm); height: 30%; animation: eq 1.6s ease-in-out infinite; animation-delay: calc(var(--k) * -0.3s); }
+  @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
   .storm-bar { background: linear-gradient(90deg, #B8761A, var(--c-accent)); transition: width .3s; }
 
   @media (prefers-reduced-motion: reduce) {

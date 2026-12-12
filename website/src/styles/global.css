@@ -2,18 +2,18 @@
 @import "@fontsource-variable/fraunces/wght.css";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
-/* Brand tokens: "Liquid honey night". The site is dark by design. */
+/* Brand tokens: "Hello, Honey": calm night, brainwave cyan and violet, honey amber as the warm accent. */
 :root {
-  --c-bg: #110D15;
-  --c-surface: #1C1622;
+  --c-bg: #0B0A12;
+  --c-surface: #17152A;
   --c-text: #F6EEDF;
   --c-muted: #BDB1A4;
   --c-accent: #F2B85B;
   --c-accent-text: #F6C772;
   --c-on-accent: #1A1206;
-  --c-calm: #A5C4B0;
-  --c-dusk: #BBAEE6;
-  --c-line: rgba(255, 238, 214, 0.13);
+  --c-calm: #7FD8EA;
+  --c-dusk: #A99BFF;
+  --c-line: rgba(200, 210, 255, 0.13);
   color-scheme: dark;
 }
 
@@ -40,6 +40,7 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .glass { background: color-mix(in oklab, var(--c-surface) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--c-line); }
+.wave-text { background: linear-gradient(100deg, #7FD8EA 0%, #A99BFF 50%, #F2B85B 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .honey-text { background: linear-gradient(100deg, #FFE2A3 0%, #F2B85B 35%, #D98A1E 70%, #FFD58A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Scroll reveal. Only hidden when JS runs, and never with reduced motion. */

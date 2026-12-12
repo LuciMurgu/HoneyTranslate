@@ -1,17 +1,17 @@
 ---
-// Live honey surface (WebGL). Stir it with a finger or the mouse.
+// Live brainwaves (WebGL). Jittery at first and wherever you move, then they settle into calm.
 // Pauses off-screen, renders one still frame with reduced motion, and falls back to a CSS glow.
 ---
-<div class="honey-wrap absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-  <div class="honey-fallback absolute inset-0"></div>
+<div class="wave-wrap absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+  <div class="wave-fallback absolute inset-0"></div>
   <canvas class="honey-canvas absolute inset-0 h-full w-full opacity-0 transition-opacity duration-[2000ms]"></canvas>
 </div>
 
 <style>
-  .honey-fallback {
+  .wave-fallback {
     background:
-      radial-gradient(60% 50% at 70% 40%, rgba(242,184,91,.55), transparent 70%),
-      radial-gradient(40% 40% at 30% 70%, rgba(184,110,20,.45), transparent 70%),
+      radial-gradient(50% 40% at 70% 45%, rgba(110,200,235,.18), transparent 70%),
+      radial-gradient(40% 40% at 40% 60%, rgba(155,140,255,.20), transparent 70%),
       var(--c-bg);
   }
 </style>
@@ -22,6 +22,7 @@
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
+uniform float uCalm;
 uniform vec3 uTrail[20];
 uniform vec3 uBg;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -30,49 +31,63 @@ float noise(vec2 p){
   vec2 u = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
 }
-float fbm(vec2 p){
-  float v = 0., a = .5;
-  mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= .5; }
-  return v;
-}
-float height(vec2 p){
-  float t = uTime * .035;
-  vec2 q = vec2(fbm(p * 1.1 + t), fbm(p * 1.1 + vec2(5.2, 1.3) - t));
-  vec2 r = vec2(fbm(p * 1.3 + 2. * q + vec2(1.7, 9.2) + t * .7), fbm(p * 1.3 + 2. * q + vec2(8.3, 2.8) - t * .6));
-  float h = fbm(p + 2.1 * r);
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 p = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
+  float t = uTime;
+  float px = 1. / uRes.y;
+
+  // Nervousness: everywhere at first, then only near the pointer.
+  float ag = 0.;
   for (int i = 0; i < 20; i++) {
     vec3 tr = uTrail[i];
     if (tr.z < 0.) continue;
     float d = length(p - tr.xy);
-    float age = tr.z;
-    h += .05 * sin(d * 20. - age * 2.4) * exp(-d * 4.5) * exp(-age * .55);
-    h -= .10 * exp(-d * d * 40.) * exp(-age * .7);
+    ag += exp(-d * d * 18.) * exp(-tr.z * .9);
   }
-  return h;
-}
-void main(){
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 p = (gl_FragCoord.xy - .5 * uRes) / uRes.y * 1.7;
-  float e = 1.5 / uRes.y;
-  float h = height(p);
-  float hx = height(p + vec2(e, 0.));
-  float hy = height(p + vec2(0., e));
-  vec3 n = normalize(vec3(-(hx - h) / e * .09, -(hy - h) / e * .09, 1.));
-  vec3 deep = vec3(.09, .035, .01);
-  vec3 mid = vec3(.60, .30, .05);
-  vec3 bright = vec3(1., .74, .32);
-  vec3 col = mix(deep, mid, smoothstep(.25, .68, h));
-  col = mix(col, bright, smoothstep(.58, .9, h));
-  vec3 L = normalize(vec3(-.45, .55, .7));
-  float diff = max(dot(n, L), 0.);
-  float spec = pow(max(dot(reflect(-L, n), vec3(0., 0., 1.)), 0.), 70.);
-  float fres = pow(1. - n.z, 2.5);
-  col = col * (.30 + .85 * diff) + spec * vec3(1., .92, .75) * .85 + fres * vec3(.95, .55, .15) * .5;
-  col = pow(col, vec3(.95));
-  float v = smoothstep(1.25, .25, length((uv - vec2(.62, .55)) * vec2(1.25, 1.)));
-  col *= .45 + .55 * v;
-  col = mix(uBg, col, smoothstep(0., .38, uv.y));
+  ag = min(ag, 1.6);
+  float chaos = (1. - uCalm) + ag;
+
+  vec3 cyan = vec3(.42, .86, .95);
+  vec3 violet = vec3(.62, .55, 1.);
+  vec3 amber = vec3(1., .74, .36);
+  vec3 col = uBg;
+  col += vec3(.10, .07, .20) * smoothstep(1.1, 0., length(p - vec2(.35, .05)));
+
+  // Brainwaves: seven lines, from jagged beta to smooth, slow alpha.
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    float y0 = (fi - 3.) * .085 + .02;
+    float x = p.x;
+    float calmWave = .05 * sin(x * (3. + fi * .35) + t * (.5 + fi * .07) + fi * 1.7)
+                   + .025 * sin(x * (7. - fi * .4) - t * .8 + fi);
+    float jag = (noise(vec2(x * 14. + fi * 7., t * 2.6 + fi)) - .5) * .16
+              + .035 * sin(x * (38. + fi * 3.) + t * 7. + fi);
+    float y = y0 + calmWave * (1. + .6 * chaos) + jag * chaos;
+    float d = abs(p.y - y);
+    float w = 1.4 * px;
+    float core = smoothstep(w * 1.6, 0., d);
+    float glow = .0045 / (d + .006);
+    vec3 c = mix(cyan, violet, fi / 6.);
+    c = mix(c, amber, smoothstep(.15, 1.1, chaos) * .7);
+    float fade = smoothstep(-.95, -.15, x) * smoothstep(1.05, .55, x);
+    col += c * (core * .9 + glow * .22) * fade;
+  }
+
+  // Neurons: sparse sparks that fire faster when nervous.
+  vec2 g = p * 22.;
+  vec2 id = floor(g);
+  float h = hash(id);
+  if (h > .93) {
+    vec2 c = id + .5 + (vec2(hash(id + 3.1), hash(id + 7.7)) - .5) * .6;
+    float d = length(g - c);
+    float pulse = .5 + .5 * sin(t * (1. + 3. * chaos) + h * 60.);
+    col += mix(violet, cyan, hash(id + 1.3)) * smoothstep(.12, 0., d) * pulse * .9;
+  }
+
+  float vign = smoothstep(1.3, .2, length((uv - vec2(.6, .5)) * vec2(1.2, 1.)));
+  col = mix(uBg, col, .35 + .65 * vign);
+  col = mix(uBg, col, smoothstep(0., .3, uv.y));
   gl_FragColor = vec4(col, 1.);
 }`;
 
@@ -102,7 +117,8 @@ void main(){
     const uRes = gl.getUniformLocation(prog, 'uRes');
     const uTime = gl.getUniformLocation(prog, 'uTime');
     const uTrail = gl.getUniformLocation(prog, 'uTrail');
-    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 17 / 255, 13 / 255, 21 / 255);
+    const uCalm = gl.getUniformLocation(prog, 'uCalm');
+    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 11 / 255, 10 / 255, 18 / 255);
 
     // Software rendering (no GPU) can't afford a live shader: draw one still frame instead.
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
@@ -126,14 +142,14 @@ void main(){
     const toP = (cx: number, cy: number) => {
       const r = canvas.getBoundingClientRect();
       const x = cx - r.left, y = cy - r.top;
-      return { x: ((x - w / 2) / h) * 1.7, y: ((h / 2 - y) / h) * 1.7 };
+      return { x: (x - w / 2) / h, y: (h / 2 - y) / h };
     };
     let last = { x: 99, y: 99 };
     let lastInput = -10;
     const t0 = performance.now();
     const now = () => (performance.now() - t0) / 1000;
     const push = (x: number, y: number) => {
-      if (Math.hypot(x - last.x, y - last.y) < 0.04) return;
+      if (Math.hypot(x - last.x, y - last.y) < 0.025) return;
       last = { x, y };
       trail.push({ x, y, t: now() });
       if (trail.length > N) trail.shift();
@@ -164,12 +180,7 @@ void main(){
         }
       }
       prev = ts || 0;
-      const t = reduce ? 12 : now();
-      // When nobody is stirring, a slow invisible spoon keeps it alive.
-      if (!reduce && t - lastInput > 2.5) {
-        const a = t * 0.35;
-        push(0.55 + Math.cos(a) * 0.45, 0.05 + Math.sin(a * 1.3) * 0.3);
-      }
+      const t = reduce ? 20 : now();
       for (let i = 0; i < N; i++) {
         const p = trail[i];
         data[i * 3] = p ? p.x : 0;
@@ -178,6 +189,8 @@ void main(){
       }
       gl.uniform3fv(uTrail, data);
       gl.uniform1f(uTime, t);
+      const k = Math.min(1, Math.max(0, (t - 0.8) / 4.5));
+      gl.uniform1f(uCalm, reduce ? 1 : k * k * (3 - 2 * k));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!reduce && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
@@ -192,7 +205,7 @@ void main(){
   }
 
   // Start after the page has painted, so the shader never delays the first view.
-  const boot = () => document.querySelectorAll<HTMLElement>('.honey-wrap').forEach(start);
+  const boot = () => document.querySelectorAll<HTMLElement>('.wave-wrap').forEach(start);
   const idle = (cb: () => void) => ('requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
   if (document.readyState === 'complete') idle(boot); else addEventListener('load', () => idle(boot), { once: true });
 </script>
