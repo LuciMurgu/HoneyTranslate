@@ -259,7 +259,20 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         history.refresh()
         if (_state.value.sale.price != null) viewModelScope.launch { finishUnfinished() }
         _state.update { it.copy(notificationAccess = notificationAccess, recentSenders = settings.recentSenders) }
+        refreshSenders()
         refreshPulseAccess()
+    }
+
+    /**
+     * Notes who is waiting in the notification shade (names only) for the people picker,
+     * then shows them. The listener reads the shade on its own thread, so look again shortly.
+     */
+    fun refreshSenders() {
+        com.honeytranslate.app.auto.HoneyNotificationListener.noteWaitingSendersNow()
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(500)
+            _state.update { it.copy(recentSenders = settings.recentSenders) }
+        }
     }
 
     // --- consent and input --------------------------------------------------------
