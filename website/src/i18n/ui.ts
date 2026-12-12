@@ -18,7 +18,7 @@ export const ui = {
     playSmall: 'Get it on',
     playBig: 'Google Play',
     aiNote:
-      'Summaries and songs are made by AI and can be wrong. HoneyTranslate never gives advice and is not a counselling or medical service. If you or someone else is in danger, contact local emergency services.',
+      'Summaries and songs are made by AI and can be wrong. Honey Translate never gives advice and is not a counselling or medical service. If you or someone else is in danger, contact local emergency services.',
     footer: {
       product: 'Product',
       legal: 'Legal',
@@ -26,7 +26,7 @@ export const ui = {
       privacy: 'Privacy policy',
       support: 'Support',
       how: 'How it works',
-      company: 'HoneyTranslate is made by',
+      company: 'Honey Translate is made by',
       cui: 'CUI',
       regCom: 'Trade Register no.',
       address: 'Registered office',
@@ -36,7 +36,7 @@ export const ui = {
     },
     waitlist: {
       title: 'On iPhone?',
-      text: 'HoneyTranslate is on Android first. Leave your email and we will write once, when the iPhone version is ready.',
+      text: 'Honey Translate is on Android first. Leave your email and we will write once, when the iPhone version is ready.',
       label: 'Email address',
       button: 'Join the iPhone waitlist',
       consent: 'We use your email only for this one message, then delete it.',
@@ -53,7 +53,7 @@ export const ui = {
     playSmall: 'Descarcă din',
     playBig: 'Google Play',
     aiNote:
-      'Rezumatele și melodiile sunt făcute de AI și pot greși. HoneyTranslate nu dă niciodată sfaturi și nu este un serviciu de consiliere sau medical. Dacă tu sau altcineva sunteți în pericol, sunați la 112.',
+      'Rezumatele și melodiile sunt făcute de AI și pot greși. Honey Translate nu dă niciodată sfaturi și nu este un serviciu de consiliere sau medical. Dacă tu sau altcineva sunteți în pericol, sunați la 112.',
     footer: {
       product: 'Produs',
       legal: 'Informații legale',
@@ -61,7 +61,7 @@ export const ui = {
       privacy: 'Politica de confidențialitate',
       support: 'Ajutor',
       how: 'Cum funcționează',
-      company: 'HoneyTranslate este realizat de',
+      company: 'Honey Translate este realizat de',
       cui: 'CUI',
       regCom: 'Nr. Reg. Com.',
       address: 'Sediul social',
@@ -71,7 +71,7 @@ export const ui = {
     },
     waitlist: {
       title: 'Ai iPhone?',
-      text: 'HoneyTranslate apare întâi pe Android. Lasă-ne adresa de email și îți scriem o singură dată, când e gata versiunea pentru iPhone.',
+      text: 'Honey Translate apare întâi pe Android. Lasă-ne adresa de email și îți scriem o singură dată, când e gata versiunea pentru iPhone.',
       label: 'Adresa de email',
       button: 'Intră pe lista de așteptare iPhone',
       consent: 'Folosim adresa doar pentru acest mesaj, apoi o ștergem.',

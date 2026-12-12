@@ -1,7 +1,7 @@
 // Site-wide settings. Change values here, not in the pages.
 
-/** How the name is written in text. The Play listing currently says "Honey Translate". */
-export const BRAND = 'HoneyTranslate';
+/** How the name is written in text (Lucian's choice, Dec 2026). The joined form is only for the logo and the domain. */
+export const BRAND = 'Honey Translate';
 
 export const SITE_URL = 'https://honeytranslate.com';
 
