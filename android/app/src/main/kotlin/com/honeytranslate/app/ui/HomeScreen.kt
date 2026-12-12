@@ -55,6 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +112,8 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
     // then the row itself brings its open part into view.
     val listState = rememberLazyListState()
     LaunchedEffect(state.expanded) {
+        // Closed a message: show the whole list again from the top.
+        if (state.expanded == null && listState.firstVisibleItemIndex > 0) listState.animateScrollToItem(0)
         val i = visible.indexOfFirst { it.id == state.expanded }
         if (i >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.key == state.expanded }) {
             listState.scrollToItem(i + 1) // +1 for the hint/invite item at the top
@@ -124,6 +129,15 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
         topBar = {
             TopAppBar(
                 title = { Text("Messages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) },
+                // With a message open, a visible way back to the whole list (not only the Back gesture).
+                navigationIcon = {
+                    val open = state.expanded
+                    if (open != null) {
+                        IconButton(onClick = { viewModel.toggleExpanded(open) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "All messages")
+                        }
+                    }
+                },
                 actions = {
                     IconButton(onClick = { menu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Deep.TextDim)
@@ -375,6 +389,10 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             TextButton(onClick = { viewModel.resetReport(); reporting = true }) { Text("Report", color = Deep.TextDim) }
             TextButton(onClick = { viewModel.deleteEntry(entry.id) }) { Text("Delete", color = Deep.TextDim) }
         }
+        OutlinedButton(
+            onClick = { viewModel.toggleExpanded(entry.id) },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp),
+        ) { Text("Back to all messages") }
     }
     if (reporting) {
         ReportDialog(

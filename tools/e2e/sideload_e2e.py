@@ -281,6 +281,17 @@ def main() -> int:
         if p:
             r.tap_node(p)
 
+    @step("After a song: a visible way back to all messages")
+    def back_to_list(rec):
+        n = wait_for("All messages", timeout=5, exact=True)
+        assert n, "no back arrow ('All messages') with a message open"
+        rec["shots"].append(shot("open-message-with-back-arrow"))
+        r.tap_node(n)
+        time.sleep(1.5)
+        assert not find(dump(), "Calm me"), "the message didn't close"
+        rec["shots"].append(shot("back-on-all-messages"))
+        assert find(dump(), "Jordan") and find(dump(), "Riley"), "the other messages aren't in view"
+
     @step("Settings: no WhatsApp reading, explains share and paste")
     def settings(rec):
         r.ensure_home()
@@ -307,7 +318,7 @@ def main() -> int:
         rec["shots"].append(shot("after-relaunch"))
 
     for fn in (install, first_run, paste, share_text, share_sheet, export_en, screenshot, copy_handoff, picks,
-               make_song, sung, settings, relaunch):
+               make_song, sung, back_to_list, settings, relaunch):
         try:
             fn()
         except SystemExit as e:
