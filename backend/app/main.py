@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
 from honey_core.auth import InstallTokens, InvalidToken
-from honey_core.music import MusicBrainzCatalog
+from honey_core.music import ChainCatalog, DeezerCatalog, MusicBrainzCatalog
 from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
 from honey_core.schema import MAX_TOTAL_CHARS, AfterGoal, Era, ReaderState, Taste, Vibe
@@ -52,7 +52,8 @@ def get_summarizer() -> Summarizer | None:
     music_on = os.environ.get("HONEY_MUSIC", "on").lower() != "off"
     if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         return None  # answered as "not configured" instead of a bare 500
-    return Summarizer(music_catalog=MusicBrainzCatalog() if music_on else None)
+    # Deezer first (generous limits), MusicBrainz when Deezer is down.
+    return Summarizer(music_catalog=ChainCatalog(DeezerCatalog(), MusicBrainzCatalog()) if music_on else None)
 
 
 def check_app_key(x_honey_key: str | None = Header(default=None)) -> None:

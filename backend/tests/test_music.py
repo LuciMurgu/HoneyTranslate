@@ -274,3 +274,39 @@ def test_musicbrainz_busy_is_retried_once():
     cat = MusicBrainzCatalog(client=client, min_interval=0)
     match = cat.find("Holocene", "Bon Iver")
     assert match and match.title == "Holocene" and len(calls) == 2
+
+
+def _deezer(handler):
+    import httpx
+    from honey_core.music import DeezerCatalog
+    return DeezerCatalog(client=httpx.Client(base_url="https://dz.test", transport=httpx.MockTransport(handler)))
+
+
+def test_deezer_finds_a_real_song_and_rejects_a_made_up_one():
+    import httpx
+
+    def handler(request):
+        q = request.url.params["q"]
+        if "Holocene" in q:
+            return httpx.Response(200, json={"data": [
+                {"id": 1, "title": "Holocene", "title_short": "Holocene", "link": "https://www.deezer.com/track/1",
+                 "artist": {"name": "Bon Iver"}}]})
+        return httpx.Response(200, json={"data": [
+            {"id": 2, "title": "Something Else", "artist": {"name": "Other"}}]})
+
+    cat = _deezer(handler)
+    m = cat.find("Holocene", "Bon Iver")
+    assert m and m.title == "Holocene" and "deezer.com" in m.source_url
+    assert cat.find("Invented Song", "Nobody Real") is None
+
+
+def test_chain_asks_the_next_catalog_only_when_one_fails():
+    import httpx
+    from honey_core.music import ChainCatalog
+
+    down = _deezer(lambda r: httpx.Response(200, json={"error": {"type": "Exception", "message": "Quota limit exceeded"}}))
+    chain = ChainCatalog(down, FakeCatalog())
+    assert chain.find("Holocene", "Bon Iver").title == "Holocene"
+    # Deezer saying "not found" is an answer, not a failure: the next catalog isn't asked.
+    empty = _deezer(lambda r: httpx.Response(200, json={"data": []}))
+    assert ChainCatalog(empty, FakeCatalog()).find("Holocene", "Bon Iver") is None
