@@ -43,7 +43,8 @@ jobs:
         # C: the Play-shaped build. The release branch (PR 16) merged with the app under
         # test, built as a minified release (R8, Play Billing on, Pulse removed), signed
         # with the test key and run through the main flows.
-        part: [A, B, C]
+        # D: the navigation walk (every button, then Back; entries from a notification and a share).
+        part: [A, B, C, D]
     env:
       HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
       HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
