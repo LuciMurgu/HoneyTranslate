@@ -34,6 +34,14 @@ object OpenChat {
         return open(context, null)
     }
 
+    /** [open] or [openPerson], with a short note when the chat app can't be opened. */
+    fun openOrSay(context: Context, sourceApp: String?, person: String? = null) {
+        val ok = if (person != null) openPerson(context, person) else open(context, sourceApp)
+        if (!ok) {
+            android.widget.Toast.makeText(context, "Couldn't open ${label(sourceApp)} on this phone.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun label(sourceApp: String?): String =
         KnownApps.all.firstOrNull { it.packageName == sourceApp }?.label ?: "WhatsApp"
 }

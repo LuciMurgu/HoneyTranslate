@@ -344,7 +344,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         // because Honey Translate never keeps message text.
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (entry.automatic || entry.sourceApp != null) {
-                TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }) {
+                TextButton(onClick = { OpenChat.openOrSay(context, entry.sourceApp) }) {
                     Text("Read the original", color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -390,7 +390,7 @@ private fun CutNote(entry: HistoryEntry, context: android.content.Context) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
+        TextButton(onClick = { OpenChat.openOrSay(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
             Text("Open ${OpenChat.label(entry.sourceApp)}")
         }
     }

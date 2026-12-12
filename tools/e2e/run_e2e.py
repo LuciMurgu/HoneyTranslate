@@ -606,16 +606,12 @@ def main() -> int:
             swipe_up()
         assert sub, "no Make a song row"
         if "instrumental" in sub.label:
+            # One tap on the line flips this song to words.
             tap_node(sub)
-            w = wait_for("With words", timeout=6, exact=True)
-            assert w, "no 'With words' choice"
-            tap_node(w)
+            w = wait_for("AI-made from this message, with words", timeout=6)
             rec["shots"].append(shot("song-choices"))
-            creates = [n for n in dump() if n.label == "Create"]
-            assert creates, "no Create in the choices"
-            tap_node(max(creates, key=lambda n: n.bounds[1]))
-        else:
-            tap("Create", exact=True)
+            assert w, "tapping 'instrumental · Change' didn't switch the song to words"
+        tap("Create", exact=True)
         if wait_for("Sing it with words?", timeout=5):
             tap("Sing it", exact=True)
         sung = wait_for("Show the words", "Hide the words", timeout=90)

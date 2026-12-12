@@ -115,7 +115,7 @@ fun ListeningCard(state: UiState, viewModel: SummaryViewModel) {
             }
         }
 
-        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.switchRow(checked = t.enabled && l.nowPlaying, enabled = t.enabled, onChange = { on -> if (on) explainPlaying = true else viewModel.setNowPlaying(false) }).padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("What you play", style = MaterialTheme.typography.bodyMedium)
                 val count = l.played.size
@@ -130,11 +130,7 @@ fun ListeningCard(state: UiState, viewModel: SummaryViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = t.enabled && l.nowPlaying,
-                enabled = t.enabled,
-                onCheckedChange = { on -> if (on) explainPlaying = true else viewModel.setNowPlaying(false) },
-            )
+            Switch(checked = t.enabled && l.nowPlaying, enabled = t.enabled, onCheckedChange = null)
         }
         if (t.enabled && l.nowPlaying && !state.notificationAccess) {
             OutlinedButton(onClick = { NotificationAccess.openSettings(context) }, modifier = Modifier.padding(top = 6.dp)) {

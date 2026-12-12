@@ -783,7 +783,12 @@ def main() -> int:
     findings: list[str] = []
     budget = {"taps": 0, "until": time.time() + 40 * 60}
 
-    def walk(path: list[str], here: frozenset, depth: int, visited: set) -> None:
+    def is_list(labels: frozenset) -> bool:
+        return "Messages" in labels and "More" in labels and "Back" not in labels
+
+    def walk(path: list[str], here: frozenset, depth: int, visited: set, back_to: frozenset | None = None) -> None:
+        """back_to: where Back from a screen opened here should land (the screen under a menu)."""
+        back_to = back_to or here
         for label, _ in clickables(dump()):
             if budget["taps"] >= 140 or time.time() > budget["until"]:
                 return
@@ -829,13 +834,21 @@ def main() -> int:
             kind = "changes in place" if sim >= 0.5 else "opens"
             name = screen_name(after, here)
             nav.append(f"- {trail}: {kind} [{name}]")
+            menu = label in ("More", "⋮", "More options")
             if depth < 3 and kind == "opens":
-                walk(path + [label], after, depth + 1, visited)
+                walk(path + [label], after, depth + 1, visited, back_to=here if menu else None)
                 if similar(screen_labels(), after) < 0.6:
                     replay(path + [label])
+            if menu:
+                back()
+                continue
             back()
-            back_sim = similar(screen_labels(), here)
-            if foreground_pkg() != PKG:
+            back_sim = max(similar(screen_labels(), here), similar(screen_labels(), back_to))
+            if foreground_pkg() != PKG and is_list(after):
+                nav.append("  - Back from the list leaves the app (normal)")
+                sh(f"am start -n {ACTIVITY}")
+                time.sleep(1.5)
+            elif foreground_pkg() != PKG:
                 nav.append(f"  - Back LEFT THE APP")
                 findings.append(f"Back from [{name}] (after {trail}) left the app instead of returning")
                 sh(f"am start -n {ACTIVITY}")
@@ -865,14 +878,17 @@ def main() -> int:
 
     @step("D3 Entering from a notification: Back returns to the list, then leaves")
     def d_from_notification(rec):
+        sh("cmd notification cancel_all 2>/dev/null")
+        sh(f"am force-stop {FAKE}")
+        before = len(our_notifications())
         sh("input keyevent KEYCODE_HOME")
         burst("Alex", [m.replace("restaurant", "cinema") for m in EN_BURST], tag="d3")
         end = time.time() + quiet + ai_wait
-        while time.time() < end and not our_notifications():
+        while time.time() < end and len(our_notifications()) <= before:
             time.sleep(3)
         sh("cmd statusbar expand-notifications")
         time.sleep(2)
-        t = next((x for x in dump() if "intensity" in x.label.lower()), None) or find(dump(), "Alex")
+        t = next((x for x in dump() if "/10" in x.label or "AI summary" in x.label), None)
         assert t, "no summary notification"
         tap_node(t)
         time.sleep(2)
@@ -888,9 +904,11 @@ def main() -> int:
                 break
         note(rec, f"Back presses until leaving: {len(presses)}; list shown on the way: {any(presses)}")
         assert foreground_pkg() != PKG, "Back never left the app"
+        sh("cmd statusbar collapse")
 
     @step("D4 Entering from a share: Back returns to the chat app")
     def d_from_share(rec):
+        sh("cmd statusbar collapse")
         rj.share_from_fake("export", "Alex")
         c = wait_for("OK, summarize", timeout=6)
         if c:
