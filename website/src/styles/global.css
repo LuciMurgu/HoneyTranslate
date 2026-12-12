@@ -4,7 +4,7 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
 /* Brand tokens, "kitchen opera": the stage at night (deep plum, curtain red, honey spotlight)
-   and the kitchen (cream tiles, teal cabinets). Dark is the default; .kitchen sections switch to light. */
+   and the kitchen (cream tiles, teal cabinets). Everything is dark; .kitchen sections are one step deeper. */
 :root {
   --c-bg: #181122;
   --c-surface: #261C37;
@@ -19,31 +19,23 @@
   --c-curtain: #7B1C2B;
   --c-teal: #337473;
   --c-plum: #2A1C2E;
+  --c-edge: rgba(243, 234, 216, 0.16);
+  --c-ember: #E07A5F;
   color-scheme: dark;
 }
 
-/* The kitchen: light sections, same tokens, so every utility (bg-bg, text-ink, glass...) follows. */
+/* The kitchen: same night, one step deeper, with faint wall tiles. Everything stays dark ("go deep mind"). */
 .kitchen {
-  --c-bg: #EFE6D2;
-  --c-surface: #F8F2E5;
-  --c-text: #2A1C2E;
-  --c-muted: #5E5058;
-  --c-accent-text: #8A5410;
-  --c-calm: #2C6866;
-  --c-dusk: #4D5F80;
-  --c-line: rgba(42, 28, 46, 0.13);
-  color-scheme: light;
+  --c-bg: #120D1B;
+  --c-surface: #221932;
   color: var(--c-text);
   background-color: var(--c-bg);
-  /* Big square wall tiles, very faint, with the odd honey and mint tile like the film. */
   background-image:
-    linear-gradient(rgba(42,28,46,.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(42,28,46,.055) 1px, transparent 1px);
+    linear-gradient(rgba(243,234,216,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243,234,216,.035) 1px, transparent 1px);
   background-size: 64px 64px;
   background-position: -1px -1px;
 }
-.kitchen .wave-text { background-image: linear-gradient(100deg, #2C6866 0%, #4D5F80 55%, #8A5410 100%); }
-.kitchen ::selection { background: var(--c-accent); color: var(--c-plum); }
 /* Scalloped curtain valance, gold-trimmed, for the top of a stage. */
 .valance { height: 34px; background:
   radial-gradient(circle at 50% 0, var(--c-curtain) 0 26px, #E6A645 26px 29px, transparent 29.5px) 0 0 / 56px 34px repeat-x,

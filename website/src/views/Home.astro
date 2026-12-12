@@ -115,7 +115,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
 
   <!-- The storm settles -->
   <Storm lang={lang} />
-  <div class="kitchen flex justify-center px-5 pb-24 pt-4"><PlayButton lang={lang} placement="after-storm" onHome tone="plum" /></div>
+  <div class="kitchen flex justify-center px-5 pb-24 pt-4"><PlayButton lang={lang} placement="after-storm" onHome /></div>
 
   <!-- The kitchen opera: the film, on a lit stage -->
   <VideoStage lang={lang} />
@@ -148,7 +148,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
     </ul>
     <ul class="mt-5 grid gap-3 sm:grid-cols-3">
       {c.moods.map((m, i) => (
-        <li data-reveal style={`--d:${i * 120}ms`} class={`mood mood-${i} flex items-center gap-4 rounded-2xl border-2 border-[var(--c-plum)] bg-surface px-5 py-3 shadow-[4px_5px_0_rgba(42,28,46,.14)]`}>
+        <li data-reveal style={`--d:${i * 120}ms`} class={`mood mood-${i} flex items-center gap-4 rounded-2xl border border-[var(--c-edge)] bg-surface px-5 py-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,.6)]`}>
           <span class="w-24 shrink-0 text-sm font-semibold">{m}</span>
           <span class="bars flex h-8 flex-1 items-center gap-[3px]" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <span style={`--k:${k}`} />)}</span>
         </li>
@@ -162,7 +162,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
       {[0, 1, 2, 3].map((i) => <span class="ring" style={`--k:${i}`} />)}
       <svg class="absolute left-[10%] top-1/2 h-auto w-[80%] -translate-y-1/2" viewBox="0 0 200 60" fill="none">
         <path class="pulse-line" d="M0 30 H60 L70 30 L78 12 L88 48 L96 22 L102 30 H200" stroke="url(#pl)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-        <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#2C6866" stop-opacity="0" /><stop offset=".5" stop-color="#2C6866" /><stop offset="1" stop-color="#7B1C2B" stop-opacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#8CC2B8" stop-opacity="0" /><stop offset=".5" stop-color="#8CC2B8" /><stop offset="1" stop-color="#E07A5F" stop-opacity="0" /></linearGradient></defs>
       </svg>
     </div>
     <div>
@@ -175,7 +175,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   <section class="relative isolate mt-32 overflow-hidden py-28 text-center" aria-labelledby="one" data-anim>
     <svg class="converge absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 80 C 300 40, 450 160, 700 200 S 1000 200, 1200 200" stroke="#E6A645" />
-      <path d="M0 200 C 250 260, 450 140, 700 200 S 1000 200, 1200 200" stroke="#2C6866" />
+      <path d="M0 200 C 250 260, 450 140, 700 200 S 1000 200, 1200 200" stroke="#8CC2B8" />
       <path d="M0 320 C 300 360, 450 240, 700 200 S 1000 200, 1200 200" stroke="#7B1C2B" />
     </svg>
     <h2 data-reveal id="one" class="mx-auto max-w-5xl px-5 text-[clamp(2.4rem,6.5vw,5.4rem)] leading-[1.02]">
@@ -195,7 +195,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
       {c.chips.map((chip, i) => (
         <li data-reveal style={`--d:${i * 70}ms; --tilt:${[-2, 1.5, -1, 2, -1.5][i % 5]}deg`} class={`magnet magnet-${i % 5} rounded-xl px-4 py-2 text-sm font-semibold`}>{chip}</li>
       ))}
-      <li data-reveal style="--d:400ms"><a class="inline-block rounded-full border-2 border-[var(--c-plum)] px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-[var(--c-plum)] hover:text-[#F8F2E5]" href={pathFor(lang, 'how-it-works')}>{c.more} →</a></li>
+      <li data-reveal style="--d:400ms"><a class="inline-block rounded-full border border-[var(--c-edge)] px-4 py-2 text-sm font-semibold text-ink no-underline hover:border-[var(--c-accent)] hover:text-accent-text" href={pathFor(lang, 'how-it-works')}>{c.more} →</a></li>
     </ul>
   </section>
   </div>
@@ -211,7 +211,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
         <path class="calm-line" d="M276 40 C 306 40, 316 22, 346 22 S 386 58, 416 58 S 456 22, 486 22 S 526 40, 590 40" stroke="#F8F2E5" stroke-width="4" stroke-linecap="round" />
       </svg>
       <h2 data-reveal class="mt-8 text-[clamp(3rem,9vw,7rem)] leading-[0.95] text-[#2A1C2E]">{c.final}</h2>
-      <div data-reveal class="mt-10 flex justify-center"><PlayButton lang={lang} placement="footer-cta" size="lg" onHome tone="plum" /></div>
+      <div data-reveal class="mt-10 flex justify-center"><PlayButton lang={lang} placement="footer-cta" size="lg" onHome /></div>
     </div>
   </section>
   <div class="mx-auto max-w-3xl px-5"><WaitlistForm lang={lang} /></div>
@@ -252,13 +252,13 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   .strike.in { color: color-mix(in oklab, var(--c-text) 55%, transparent); transition: color 1s, opacity 1s, transform 1.2s, filter 1s; }
 
   .bars span { flex: 1; border-radius: 2px; height: 100%; background: var(--bar); transform: scaleY(var(--lo)); animation: bar var(--tempo) ease-in-out infinite; animation-delay: calc(var(--k) * var(--step)); }
-  .mood-0 { --bar: #2C6866; --tempo: 4.8s; --step: -0.12s; --lo: .18; --hi: .46; }
-  .mood-1 { --bar: #4D5F80; --tempo: 2.4s; --step: -0.09s; --lo: .15; --hi: .85; }
+  .mood-0 { --bar: #8CC2B8; --tempo: 4.8s; --step: -0.12s; --lo: .18; --hi: .46; }
+  .mood-1 { --bar: #A3B4D6; --tempo: 2.4s; --step: -0.09s; --lo: .15; --hi: .85; }
   .mood-2 { --bar: #C98A2E; --tempo: 0.9s; --step: -0.045s; --lo: .25; --hi: 1; }
   /* transform + opacity only: no layout work per frame. */
   @keyframes bar { 0%, 100% { transform: scaleY(var(--lo)); opacity: .55; } 50% { transform: scaleY(var(--hi)); opacity: 1; } }
 
-  .ring { position: absolute; inset: calc(var(--k) * 11%); border-radius: 9999px; border: 2px solid rgba(51,116,115, calc(.6 - var(--k) * .12)); animation: breath 8s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); }
+  .ring { position: absolute; inset: calc(var(--k) * 11%); border-radius: 9999px; border: 2px solid rgba(140,194,184, calc(.55 - var(--k) * .1)); animation: breath 8s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); }
   .ring:last-of-type { background: radial-gradient(circle, rgba(230,166,69,.35), transparent 70%); }
   @keyframes breath { 0%, 100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.03); opacity: 1; } }
   .pulse-line { stroke-dasharray: 260; stroke-dashoffset: 260; animation: pulse 2.8s ease-in-out infinite; }
@@ -274,13 +274,13 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   /* Hero: the stage. A warm spotlight from above. */
   .hero-spot { background: radial-gradient(38% 60% at 30% 0%, rgba(243,205,130,.16), transparent 70%), radial-gradient(60% 50% at 80% 100%, rgba(123,28,43,.22), transparent 70%); }
   /* Three ways: kitchen cabinet doors, teal with a brass knob. */
-  .cabinet { background: linear-gradient(180deg, #3A7F7D, #2E6766); border: 3px solid var(--c-plum); box-shadow: inset 0 0 0 10px rgba(255,255,255,.06), 6px 8px 0 rgba(42,28,46,.18); }
+  .cabinet { background: linear-gradient(180deg, #3A7F7D, #2E6766); border: 1px solid rgba(140,194,184,.25); box-shadow: inset 0 0 0 10px rgba(255,255,255,.05), 0 24px 60px -24px rgba(0,0,0,.7); }
   .knob { position: absolute; top: 1.4rem; right: 1.4rem; width: 14px; height: 14px; border-radius: 9999px; background: radial-gradient(circle at 35% 35%, #F3D59A, #C98A2E); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
   .way-0 .lines span { background: linear-gradient(90deg, #F8F2E5, rgba(248,242,229,.25)) !important; }
   /* Chips: fridge magnets. */
-  .magnet { rotate: var(--tilt); border: 2px solid var(--c-plum); box-shadow: 3px 4px 0 rgba(42,28,46,.2); color: var(--c-plum); }
+  .magnet { rotate: var(--tilt); border: 2px solid var(--c-plum); box-shadow: 0 8px 20px -8px rgba(0,0,0,.6); color: var(--c-plum); }
   .magnet-0 { background: #ECBB64; } .magnet-1 { background: #9CC5BD; } .magnet-2 { background: #F8F2E5; } .magnet-3 { background: #D49A7E; } .magnet-4 { background: #F3D59A; }
-  .strike s::after { background: var(--c-curtain) !important; }
+  .strike s::after { background: var(--c-ember) !important; }
   .honey-card { background: radial-gradient(70% 90% at 50% 0%, #F3CD82 0%, transparent 70%), linear-gradient(160deg, #ECBB64 0%, #E6A645 100%); box-shadow: 0 30px 90px -30px rgba(230,166,69,.55); }
   .calm-line { stroke-dasharray: 360; stroke-dashoffset: 0; }
   .honey-card svg.in .calm-line { animation: calm-draw 2.2s cubic-bezier(.2,.7,.2,1) .6s both; }

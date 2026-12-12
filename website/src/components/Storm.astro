@@ -97,7 +97,7 @@ const drift = (i: number): [string, string] => {
       <path class="eeg-calm" d={calm} fill="none" stroke="url(#eegCool)" stroke-width="2.2" vector-effect="non-scaling-stroke" />
       <defs>
         <linearGradient id="eegHot" x1="0" x2="1"><stop offset="0" stop-color="#C8553D" /><stop offset=".5" stop-color="#C8553D" /><stop offset="1" stop-color="#C8553D" /></linearGradient>
-        <linearGradient id="eegCool" x1="0" x2="1"><stop offset="0" stop-color="#337473" /><stop offset=".5" stop-color="#4D5F80" /><stop offset="1" stop-color="#337473" /></linearGradient>
+        <linearGradient id="eegCool" x1="0" x2="1"><stop offset="0" stop-color="#8CC2B8" /><stop offset=".5" stop-color="#A3B4D6" /><stop offset="1" stop-color="#8CC2B8" /></linearGradient>
       </defs>
     </svg>
 
@@ -158,10 +158,10 @@ const drift = (i: number): [string, string] => {
 
   .bubble {
     --amp: calc(1 - var(--a));
-    /* White speech bubbles on the kitchen wall. */
-    background: rgb(255 255 255 / calc(1 - var(--a)));
-    border: 2px solid rgb(42 28 46 / calc(0.85 * (1 - var(--a))));
-    box-shadow: 4px 5px 0 rgb(42 28 46 / calc(0.18 * (1 - var(--a))));
+    /* Dark speech bubbles, lit from the edge. */
+    background: rgb(38 28 55 / calc(0.92 * (1 - var(--a))));
+    border: 1.5px solid rgb(243 234 216 / calc(0.22 * (1 - var(--a))));
+    box-shadow: 0 10px 30px -12px rgb(0 0 0 / calc(0.6 * (1 - var(--a))));
     rotate: calc(var(--r) * var(--amp));
     animation: jitter var(--dur) steps(2, jump-none) infinite alternate;
     will-change: transform, opacity, filter;
@@ -194,7 +194,7 @@ const drift = (i: number): [string, string] => {
     opacity: var(--c);
     transform: translateY(calc((1 - var(--c)) * 70px)) scale(calc(0.94 + var(--c) * 0.06));
     filter: blur(calc((1 - var(--c)) * 8px));
-    box-shadow: 0 0 calc(var(--c) * 90px) rgba(230,166,69,.35), 6px 8px 0 rgba(42,28,46,.12);
+    box-shadow: 0 0 calc(var(--c) * 90px) rgba(230,166,69,.35), 0 20px 50px -20px rgba(0,0,0,.6);
   }
   .eeg { opacity: .8; animation: eeg 14s linear infinite; }
   .eeg-jag { opacity: calc(1 - var(--a)); }
@@ -203,7 +203,7 @@ const drift = (i: number): [string, string] => {
   .eq span { width: 3px; border-radius: 2px; background: var(--c-calm); height: 100%; transform-origin: bottom; transform: scaleY(.3); animation: eq 1.6s ease-in-out infinite; animation-delay: calc(var(--k) * -0.3s); }
   @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
   .storm-bar { background: linear-gradient(90deg, #C8553D, var(--c-accent)); transition: width .3s; }
-  .storm .cap-0 { color: var(--c-curtain); }
+  .storm .cap-0 { color: var(--c-ember); }
 
   @media (prefers-reduced-motion: reduce) {
     .storm { height: auto !important; }
