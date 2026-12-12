@@ -41,7 +41,9 @@ message_song. Best first.
 good to sit with quietly after reading messages like these, best first. \
 Gentle and reflective, not cheerful in a way that dismisses the feelings.
   For every song give: the exact released title and the primary credited \
-artist (only songs you are confident exist; prefer widely known ones); \
+artist (only songs you are confident exist; prefer songs listeners \
+genuinely love: well-known, much-played recordings that people come back to, \
+over deep cuts and novelty songs, as long as the theme truly fits); \
 "translation", one short line in your own words on what the lyrics are \
 about; "why", one neutral sentence on how its theme or mood connects; and \
 "valence" (-1 dark/hurt to 1 warm/loving) and "arousal" (-1 still to 1 \

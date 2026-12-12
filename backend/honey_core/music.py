@@ -48,6 +48,8 @@ class CatalogMatch:
     source_url: str
     # MusicBrainz recording id: the key a future song-feature table will use.
     recording_id: str | None = None
+    # How much listeners play it (Deezer's rank, 0..1,000,000), when the catalog says.
+    popularity: int | None = None
 
 
 class MusicCatalog(Protocol):
@@ -245,10 +247,14 @@ class DeezerCatalog:
         for t in body.get("data", []):
             name = (t.get("artist") or {}).get("name", "")
             found = t.get("title_short") or t.get("title", "")
-            if (titles_match(title, found) or titles_match(title, t.get("title", ""))) and artists_match(artist, name):
-                match = CatalogMatch(title=found, artist=name, year=None,
+            if not ((titles_match(title, found) or titles_match(title, t.get("title", ""))) and artists_match(artist, name)):
+                continue
+            # Several versions (live, remaster, karaoke) can match: keep the one listeners
+            # play most, which is almost always the well-known original.
+            rank = int(t.get("rank") or 0)
+            if match is None or rank > (match.popularity or 0):
+                match = CatalogMatch(title=found, artist=name, year=None, popularity=rank,
                                      source_url=t.get("link") or f"https://www.deezer.com/track/{t.get('id')}")
-                break
         with self._cache_lock:
             self._cache[key] = match
             if len(self._cache) > self._cache_size:
@@ -360,6 +366,7 @@ def _to_pick(c: Candidate) -> SongPick:
         youtube_music_url=youtube,
         source_url=c.match.source_url,
         recording_id=c.match.recording_id,
+        popularity=c.match.popularity,
     )
 
 
@@ -411,18 +418,20 @@ def _choose(
     keep: IdeaFilter | None,
 ) -> list[SongPick]:
     want = KEEP[slot]
-    # Filter before looking anything up: it saves MusicBrainz calls.
-    ideas = [i for i in ideas[: want + 1] if keep is None or keep(slot, i)]
-    # Without a ranker Claude's order decides, so stop once enough real songs are
-    # found. A ranker needs every candidate to compare.
+    # Filter before looking anything up: it saves catalog calls.
+    ideas = [i for i in ideas[: want + 2] if keep is None or keep(slot, i)]
+    # Without a ranker Claude's order (best fit first) decides, so stop once enough
+    # well-loved real songs are found. A ranker needs every candidate to compare.
     found: list[Candidate] = []
     for idea in ideas:
-        if ranker is None and len(found) >= want:
+        if ranker is None and sum(1 for c in found if not _obscure(c)) >= want:
             break
         got = _verify(catalog, [idea], exclude, deadline, stop_at_first=True)
         if not got and time.monotonic() > deadline:
             break
         found += got
+    # Songs few people play go last: fit first, but among fitting songs the loved ones.
+    found = [c for c in found if not _obscure(c)] + [c for c in found if _obscure(c)]
     if ranker is not None and context is not None and found:
         try:
             found = ranker.rank(slot, found, context)
@@ -436,6 +445,15 @@ def _choose(
         if len(picks) >= want:
             break
     return picks
+
+
+# Deezer rank under this (out of 1,000,000) means few listeners play the recording.
+# Well-loved classics sit around 500,000-900,000; deep cuts and covers far lower.
+OBSCURE_RANK = 150_000
+
+
+def _obscure(c: Candidate) -> bool:
+    return c.match.popularity is not None and c.match.popularity < OBSCURE_RANK
 
 
 # Hand-checked songs for when the catalog can't confirm Claude's ideas in time.

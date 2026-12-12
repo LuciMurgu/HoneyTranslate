@@ -247,6 +247,7 @@ class SongPick(BaseModel):
     youtube_music_url: str = Field(description="YouTube Music search link for this exact song")
     source_url: str = Field(description="Catalog page that verified the song")
     recording_id: str | None = Field(default=None, description="MusicBrainz recording id")
+    popularity: int | None = Field(default=None, description="How much listeners play it (Deezer rank, 0-1,000,000)")
     translation: str = Field(default="", description="What the song is about, in plain words; never lyrics")
     vibe: Vibe = Field(default="balance", description="The vibe the song peaks in")
     vibe_mix: dict[Vibe, float] = Field(
