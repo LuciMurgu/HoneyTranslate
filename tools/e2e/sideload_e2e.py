@@ -148,7 +148,7 @@ def main() -> int:
         while time.time() < end and not ok:
             labels = r.texts()
             # The drawn chat: Alex waited an hour, the phone died, feels like the only one trying.
-            ok = any(len(t) > 80 and any(w in t.lower() for w in ("hour", "phone", "only one")) for t in labels)
+            ok = any(len(t) > 80 and any(w in t.lower() for w in ("hour", "died", "only one", "battery")) for t in labels)
             if any("Couldn't read these" in t for t in labels):
                 break
             time.sleep(3)
