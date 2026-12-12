@@ -79,7 +79,7 @@ def test_taste_goes_to_claude_as_a_data_block_and_is_used_for_ranking():
     client = FakeClient(
         output=make_output(
             music_ideas=MusicIdeas(
-                message_song=[idea(title="Someone Like You", artist="Adele", valence=-0.5)],
+                message_song=[idea(title="Chasing Cars", artist="Adele", valence=-0.5)],
                 after_song=[
                     idea(title="Holocene", artist="Bon Iver", valence=0.1, arousal=-0.7),
                     idea(title="Here Comes the Sun", artist="The Beatles", valence=0.7, arousal=0.1),
@@ -100,12 +100,12 @@ def test_taste_goes_to_claude_as_a_data_block_and_is_used_for_ranking():
 def test_without_taste_the_floor_still_applies():
     ideas = MusicIdeas(
         message_song=[idea(title="Hurt", artist="Johnny Cash", valence=-0.95),
-                      idea(title="Someone Like You", artist="Adele", valence=-0.5)],
+                      idea(title="Chasing Cars", artist="Adele", valence=-0.5)],
         after_song=[],
     )
     catalog = FakeCatalog()
     picks = pick_songs(catalog, ideas, keep=lambda s, i: allowed(s, i, None))
-    assert picks.message_song.title == "Someone Like You"
+    assert picks.message_song.title == "Chasing Cars"
     assert ("Hurt", "Johnny Cash") not in catalog.lookups
 
 
@@ -175,7 +175,7 @@ def test_calm_me_must_be_settled_for_every_listener():
 
 def test_unsettled_calm_ideas_fall_back_to_the_hand_checked_list():
     ideas = MusicIdeas(
-        message_song=[idea(title="Someone Like You", artist="Adele", valence=-0.5)],
+        message_song=[idea(title="Chasing Cars", artist="Adele", valence=-0.5)],
         after_song=[idea(title="The Night We Met", artist="Lord Huron", valence=-0.6, arousal=-0.3)],
     )
     picks = pick_songs(FakeCatalog(), ideas, keep=lambda s, i: allowed(s, i, None), fill=True)

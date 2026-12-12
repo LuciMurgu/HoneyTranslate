@@ -34,7 +34,7 @@ def make_output(**overrides) -> ModelOutput:
         music_ideas=MusicIdeas(
             message_song=[
                 idea(title="Invented Song", artist="Nobody", why="Made up."),
-                idea(title="Someone Like You", artist="Adele", why="A song about longing."),
+                idea(title="Chasing Cars", artist="Adele", why="A song about longing."),
             ],
             after_song=[
                 idea(title="Holocene", artist="Bon Iver", why="A slow, reflective song.", valence=0.1, arousal=-0.7),
@@ -66,7 +66,7 @@ class FakeCatalog:
     """Knows a few real songs; everything else 'does not exist'."""
 
     SONGS: ClassVar[dict] = {
-        ("someone like you", "adele"): CatalogMatch("Someone Like You", "Adele", "2011", "https://musicbrainz.org/recording/a", "a"),
+        ("chasing cars", "adele"): CatalogMatch("Chasing Cars", "Adele", "2011", "https://musicbrainz.org/recording/a", "a"),
         ("holocene", "bon iver"): CatalogMatch("Holocene", "Bon Iver", "2011", "https://musicbrainz.org/recording/b"),
         ("here comes the sun", "beatles"): CatalogMatch("Here Comes the Sun", "The Beatles", "1969", "https://musicbrainz.org/recording/c", "c"),
     }

@@ -17,6 +17,7 @@ import re
 import threading
 import time
 import unicodedata
+import zlib
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -458,31 +459,57 @@ def _obscure(c: Candidate) -> bool:
     return c.match.popularity is not None and c.match.popularity < OBSCURE_RANK
 
 
+# Songs whose story is a relationship ending: a breakup, being left, moving on, someone
+# no longer loved, or "fixing" the other person. Next to a real message from a partner
+# they read as a verdict on the relationship (product review, Dec 12), so they are never
+# offered, whatever the message says. Matched on the title, normalized.
+VERDICT_TITLES: frozenset[str] = frozenset(normalize(t) for t in (
+    "Someone Like You", "The Night We Met", "Fix You", "Someone You Loved", "Skinny Love",
+    "Somebody That I Used to Know", "Un-Break My Heart", "Nothing Compares 2 U",
+    "You Oughta Know", "Since U Been Gone", "Rolling in the Deep", "Back to Black",
+    "Love Will Tear Us Apart", "Total Eclipse of the Heart", "Go Your Own Way", "Irreplaceable",
+    "We Are Never Ever Getting Back Together", "Jar of Hearts", "All Too Well",
+    "Say Something", "I Will Always Love You", "The Scientist", "Too Good at Goodbyes",
+    "drivers license", "Back to December", "Cry Me a River",
+    "Everybody's Changing", "Need You Now", "Before He Cheats", "Let Her Go",
+    "Goodbye My Lover", "Bleeding Love", "Hurt", "Mr. Brightside",
+))
+
+
+def is_verdict(title: str) -> bool:
+    """True for a song whose story is a relationship ending (see VERDICT_TITLES)."""
+    return normalize(title) in VERDICT_TITLES
+
+
 # Hand-checked songs for when the catalog can't confirm Claude's ideas in time.
 # (title, artist, year, valence, arousal, what it's about in English, in Romanian)
 FALLBACK: dict[str, dict[str, list[tuple[str, str, str, float, float, str, str]]]] = {
+    # None of these tells the story of a relationship ending (see VERDICT_TITLES).
     "message_song": {
         "ache": [
-            ("Someone Like You", "Adele", "2011", -0.6, -0.2,
-             "Accepting that someone has moved on, while still aching for them.",
-             "Acceptarea că cineva a mers mai departe, deși încă doare."),
             ("Everybody Hurts", "R.E.M.", "1992", -0.5, -0.4,
              "Everyone goes through dark days, and no one is alone in them.",
              "Toată lumea trece prin zile grele și nimeni nu e singur în ele."),
-            ("The Night We Met", "Lord Huron", "2015", -0.6, -0.3,
-             "Wishing to go back to a time with someone who is now missed.",
-             "Dorința de a te întoarce la un timp cu cineva care îți lipsește."),
+            ("Eleanor Rigby", "The Beatles", "1966", -0.5, 0.0,
+             "Lonely people, unseen by those around them.",
+             "Oameni singuri, nevăzuți de cei din jurul lor."),
+            ("Landslide", "Fleetwood Mac", "1975", -0.3, -0.4,
+             "Feeling unsure while life changes around you.",
+             "Nesiguranța când viața se schimbă în jurul tău."),
+            ("Boulevard of Broken Dreams", "Green Day", "2004", -0.5, 0.1,
+             "Feeling alone and unseen, walking on by yourself.",
+             "Senzația că ești singur și nevăzut, mergând pe drumul tău."),
         ],
         "heat": [
-            ("Rolling in the Deep", "Adele", "2010", -0.3, 0.8,
-             "Hurt turned into fierce anger at someone who broke trust.",
-             "Durere transformată în furie față de cineva care a trădat încrederea."),
-            ("Since U Been Gone", "Kelly Clarkson", "2004", 0.1, 0.9,
-             "Frustration with a partner, and relief at finally being free.",
-             "Frustrare față de un partener și ușurarea de a fi în sfârșit liber."),
-            ("You Oughta Know", "Alanis Morissette", "1995", -0.4, 0.9,
-             "Raw anger at being left and replaced.",
-             "Furie fără filtru pentru că ai fost părăsit și înlocuit."),
+            ("Under Pressure", "Queen & David Bowie", "1981", -0.1, 0.7,
+             "People pushed to the edge by pressure, and a plea for kindness.",
+             "Oameni împinși la limită de presiune și o rugăminte pentru bunătate."),
+            ("Shout", "Tears for Fears", "1985", -0.3, 0.8,
+             "Letting out frustration that has been held in too long.",
+             "Eliberarea unei frustrări ținute în frâu prea mult."),
+            ("Stressed Out", "Twenty One Pilots", "2015", -0.3, 0.5,
+             "Feeling worn down by pressure and missing simpler days.",
+             "Epuizarea din cauza presiunii și dorul de zile mai simple."),
         ],
         "love": [
             ("Make You Feel My Love", "Adele", "2008", 0.7, -0.2,
@@ -502,6 +529,9 @@ FALLBACK: dict[str, dict[str, list[tuple[str, str, str, float, float, str, str]]
             ("The Sound of Silence", "Simon & Garfunkel", "1964", -0.2, -0.5,
              "Loneliness and people failing to really talk to each other.",
              "Singurătatea și oamenii care nu reușesc să vorbească cu adevărat."),
+            ("Fast Car", "Tracy Chapman", "1988", 0.0, -0.3,
+             "Wanting a way out of a hard everyday life.",
+             "Dorința de a scăpa dintr-o viață de zi cu zi grea."),
         ],
     },
     "gentle_song": {
@@ -515,35 +545,55 @@ FALLBACK: dict[str, dict[str, list[tuple[str, str, str, float, float, str, str]]
             ("Here Comes the Sun", "The Beatles", "1969", 0.8, 0.2,
              "After a long cold stretch, warmth and light are returning.",
              "După o perioadă lungă și rece, căldura și lumina se întorc."),
+            ("Bridge over Troubled Water", "Simon & Garfunkel", "1970", 0.6, -0.3,
+             "Promising to be there when times are hard.",
+             "Promisiunea de a fi acolo când vremurile sunt grele."),
+            ("Count on Me", "Bruno Mars", "2010", 0.8, 0.1,
+             "Being there for someone, whatever happens.",
+             "A fi acolo pentru cineva, orice s-ar întâmpla."),
         ],
     },
     "after_song": {
         "balance": [
-            ("Holocene", "Bon Iver", "2011", 0.2, -0.7,
-             "Feeling small in a vast world, and finding peace in that.",
-             "Senzația că ești mic într-o lume vastă și liniștea găsită în asta."),
+            ("Blackbird", "The Beatles", "1968", 0.3, -0.5,
+             "Taking broken wings and learning to fly again, gently.",
+             "Aripi frânte care învață din nou să zboare, cu blândețe."),
             ("Pink Moon", "Nick Drake", "1972", 0.1, -0.6,
              "A quiet, gentle song about change that comes to everyone.",
              "Un cântec liniștit despre schimbarea care vine pentru toți."),
+            ("Harvest Moon", "Neil Young", "1992", 0.5, -0.5,
+             "A slow, warm song about love that has lasted.",
+             "Un cântec lent și cald despre o iubire care a durat."),
             ("Fade Into You", "Mazzy Star", "1993", 0.0, -0.7,
              "A slow, dreamy wish to be close to someone.",
              "O dorință lentă și visătoare de a fi aproape de cineva."),
+            ("Vincent", "Don McLean", "1971", 0.0, -0.5,
+             "A tender song about seeing someone's struggle and beauty.",
+             "Un cântec tandru despre a vedea lupta și frumusețea cuiva."),
         ],
     },
 }
 
 
 def fallback_picks(
-    slot: Slot, vibe: str, language: str, used: list[str], keep: IdeaFilter | None = None
+    slot: Slot, vibe: str, language: str, used: list[str], keep: IdeaFilter | None = None,
+    seed: int = 0,
 ) -> list[SongPick]:
-    """Up to KEEP[slot] hand-checked songs for a slot, nearest vibe first, none already used."""
+    """Up to KEEP[slot] hand-checked songs for a slot, nearest vibe first, none already used.
+
+    `seed` (from the message) rotates where the list starts, so different messages don't
+    all get the same first backup song; the same message always gets the same ones.
+    """
     table = FALLBACK[slot]
     rows = table.get(vibe) or next(iter(table.values()))
+    if rows:
+        k = seed % len(rows)
+        rows = rows[k:] + rows[:k]
     if vibe in table:
         rows = rows + [r for v, rs in table.items() if v != vibe for r in rs]
     picks: list[SongPick] = []
     for title, artist, year, valence, arousal, en, ro in rows:
-        if any(titles_match(title, u) for u in used):
+        if is_verdict(title) or any(titles_match(title, u) for u in used):
             continue
         idea = SongIdea(title=title, artist=artist, why="", translation=ro if language == "ro" else en,
                         valence=valence, arousal=arousal, arc=[])
@@ -595,6 +645,16 @@ def pick_songs(
     `fill=True` fills a choice the catalog couldn't confirm with a hand-checked song.
     """
     deadline = time.monotonic() + budget_s
+    # Songs about a relationship ending are never offered (see VERDICT_TITLES).
+    ideas = MusicIdeas(
+        message_song=[i for i in ideas.message_song if not is_verdict(i.title)],
+        gentle_song=[i for i in ideas.gentle_song if not is_verdict(i.title)],
+        after_song=[i for i in ideas.after_song if not is_verdict(i.title)],
+    )
+    seed = zlib.crc32(" ".join(
+        [i.title for i in ideas.message_song + ideas.gentle_song + ideas.after_song]
+        + ([context.primary_emotion] if context else [])
+    ).encode())
     # Avoid recommending the top message_song idea again in another manner.
     taken = {(normalize(i.title), normalize(i.artist)) for i in ideas.message_song[:1]}
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -615,13 +675,13 @@ def pick_songs(
     used = [p.title for p in message_songs + gentle_songs + calm_songs]
     if fill and not message_songs:
         vibe = _message_vibe(ideas, context)
-        message_songs = fallback_picks("message_song", vibe, language, used, keep)
+        message_songs = fallback_picks("message_song", vibe, language, used, keep, seed)
         used += [p.title for p in message_songs]
     if fill and not gentle_songs:
-        gentle_songs = fallback_picks("gentle_song", "love", language, used, keep)
+        gentle_songs = fallback_picks("gentle_song", "love", language, used, keep, seed)
         used += [p.title for p in gentle_songs]
     if fill and not calm_songs:
-        calm_songs = fallback_picks("after_song", "balance", language, used, keep)
+        calm_songs = fallback_picks("after_song", "balance", language, used, keep, seed)
     after_song = calm_songs[0] if calm_songs else None
     if not (message_songs or gentle_songs or after_song):
         return None

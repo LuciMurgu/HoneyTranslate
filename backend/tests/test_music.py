@@ -19,7 +19,7 @@ REQ = SummaryRequest(messages=[Message(text="You cancelled AGAIN!! Do I even mat
 def test_normalize_handles_remasters_accents_and_feat():
     assert normalize("Don’t Stop Me Now (Remastered 2011)") == "dont stop me now"
     assert normalize("Beyoncé feat. Jay-Z") == "beyonce"
-    assert titles_match("Someone like you", "Someone Like You - Live") is False
+    assert titles_match("Chasing cars", "Chasing Cars - Live") is False
     assert artists_match("Simon & Garfunkel", "Simon and Garfunkel")
     assert artists_match("The Beatles", "Beatles")
     assert not artists_match("Adele", "Coldplay")
@@ -30,10 +30,10 @@ def test_invented_songs_are_skipped_and_real_ones_kept():
     result = Summarizer(client=FakeClient(), music_catalog=catalog).summarize(REQ)
     m = result.music
     assert m is not None and "not advice" in m.note
-    assert (m.message_song.title, m.message_song.artist) == ("Someone Like You", "Adele")
+    assert (m.message_song.title, m.message_song.artist) == ("Chasing Cars", "Adele")
     assert m.after_song.title == "Holocene"
-    assert m.message_song.spotify_url == "https://open.spotify.com/search/Someone%20Like%20You%20Adele"
-    assert m.message_song.youtube_music_url.endswith("q=Someone+Like+You+Adele")
+    assert m.message_song.spotify_url == "https://open.spotify.com/search/Chasing%20Cars%20Adele"
+    assert m.message_song.youtube_music_url.endswith("q=Chasing+Cars+Adele")
     assert ("Invented Song", "Nobody") in catalog.lookups
 
 
@@ -82,13 +82,13 @@ def test_romanian_note():
 
 def _mb_response(request: httpx.Request) -> httpx.Response:
     assert request.headers["User-Agent"].startswith("HoneyTranslate/")
-    assert 'recording:"Someone Like You" AND artist:"Adele"' in request.url.params["query"]
+    assert 'recording:"Chasing Cars" AND artist:"Adele"' in request.url.params["query"]
     return httpx.Response(200, json={"recordings": [
-        {"id": "live", "score": 100, "title": "Someone Like You", "first-release-date": "2011-11-28",
+        {"id": "live", "score": 100, "title": "Chasing Cars", "first-release-date": "2011-11-28",
          "artist-credit": [{"name": "Adele", "joinphrase": ""}]},
-        {"id": "orig", "score": 100, "title": "Someone Like You", "first-release-date": "2011-01-24",
+        {"id": "orig", "score": 100, "title": "Chasing Cars", "first-release-date": "2011-01-24",
          "artist-credit": [{"name": "Adele", "joinphrase": ""}]},
-        {"id": "cover", "score": 95, "title": "Someone Like You",
+        {"id": "cover", "score": 95, "title": "Chasing Cars",
          "artist-credit": [{"name": "Some Cover Band", "joinphrase": ""}]},
     ]})
 
@@ -103,10 +103,10 @@ def test_musicbrainz_picks_original_recording_and_caches():
     http = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler),
                         headers={"User-Agent": "HoneyTranslate/test"})
     catalog = MusicBrainzCatalog(client=http, min_interval=0)
-    match = catalog.find("Someone Like You", "Adele")
+    match = catalog.find("Chasing Cars", "Adele")
     assert match.source_url.endswith("/recording/orig") and match.year == "2011"
     assert match.recording_id == "orig"
-    assert catalog.find("someone like you", "ADELE") == match
+    assert catalog.find("chasing cars", "ADELE") == match
     assert len(calls) == 1
 
 
@@ -134,7 +134,7 @@ class CalmestLast:
 def test_ranker_sees_all_verified_candidates_and_decides_order():
     ideas = MusicIdeas(
         message_song=[
-            idea(title="Someone Like You", artist="Adele", why="Longing."),
+            idea(title="Chasing Cars", artist="Adele", why="Longing."),
             idea(title="Fake", artist="Nobody", why="x"),
             idea(title="Holocene", artist="Bon Iver", why="Wide."),
         ],
@@ -144,7 +144,7 @@ def test_ranker_sees_all_verified_candidates_and_decides_order():
     ctx = MatchContext(intensity=7, primary_emotion="hurt", secondary_emotions=(), language="en")
     picks = pick_songs(FakeCatalog(), ideas, ranker=ranker, context=ctx)
     assert picks.message_song.title == "Holocene"
-    assert ranker.seen[0][1] == ["Someone Like You", "Holocene"]
+    assert ranker.seen[0][1] == ["Chasing Cars", "Holocene"]
     assert ranker.seen[0][2].intensity == 7
 
 
@@ -155,7 +155,7 @@ def test_broken_ranker_falls_back_to_model_order():
 
     ctx = MatchContext(intensity=3, primary_emotion="calm", secondary_emotions=(), language="en")
     picks = pick_songs(FakeCatalog(), make_output().music_ideas, ranker=Broken(), context=ctx)
-    assert picks.message_song.title == "Someone Like You"
+    assert picks.message_song.title == "Chasing Cars"
 
 
 def test_summarizer_passes_context_to_ranker():
@@ -207,13 +207,13 @@ def test_one_point_arc_is_dropped_and_values_clamped():
 def test_a_few_songs_per_manner_without_repeats():
     real = FakeCatalog()
     ideas = MusicIdeas(
-        message_song=[idea("Someone Like You", "Adele"), idea("Invented Song", "Nobody")],
-        gentle_song=[idea("Someone Like You", "Adele"), idea("Holocene", "Bon Iver")],
+        message_song=[idea("Chasing Cars", "Adele"), idea("Invented Song", "Nobody")],
+        gentle_song=[idea("Chasing Cars", "Adele"), idea("Holocene", "Bon Iver")],
         after_song=[idea("Holocene", "Bon Iver")],
     )
     picks = pick_songs(real, ideas)
-    assert [s.title for s in picks.message_songs] == ["Someone Like You"]
-    assert picks.message_song.title == "Someone Like You"
+    assert [s.title for s in picks.message_songs] == ["Chasing Cars"]
+    assert picks.message_song.title == "Chasing Cars"
     # The gentle list never repeats a song already in "As it is".
     assert [s.title for s in picks.gentle_songs] == ["Holocene"]
     # And the calm afterwards song is not a repeat of either list.
@@ -372,3 +372,37 @@ def test_summarizer_hands_the_messages_own_reading_to_the_ranker():
     assert all(ctx.message_point == (-0.6, -0.1) for _, _, ctx in ranker.seen)
     # Out-of-range numbers from the model are clamped.
     assert EmotionalState(primary="x", secondary=[], description="", valence=3, arousal=-2).valence == 1.0
+
+
+def test_songs_about_a_relationship_ending_are_never_offered():
+    from honey_core.music import is_verdict
+
+    assert is_verdict("Someone Like You") and is_verdict("The Night We Met") and is_verdict("Fix You (Live)")
+    assert not is_verdict("Everybody Hurts")
+    ideas = MusicIdeas(
+        message_song=[idea(title="Someone Like You", artist="Adele"), idea(title="Chasing Cars", artist="Adele")],
+        gentle_song=[idea(title="Fix You", artist="Coldplay")],
+        after_song=[idea(title="The Night We Met", artist="Lord Huron", valence=0.0, arousal=-0.5)],
+    )
+    picks = pick_songs(FakeCatalog(), ideas, fill=True)
+    every = picks.message_songs + picks.gentle_songs + picks.calm_songs
+    assert every and not any(is_verdict(s.title) for s in every)
+    assert picks.message_song.title == "Chasing Cars"
+
+
+def test_backup_songs_are_never_verdicts_and_vary_between_messages():
+    from honey_core.music import FALLBACK, fallback_picks, is_verdict
+
+    for table in FALLBACK.values():
+        for rows in table.values():
+            assert not any(is_verdict(r[0]) for r in rows)
+    firsts = {fallback_picks("after_song", "balance", "en", [], seed=s)[0].title for s in range(10)}
+    assert len(firsts) > 1
+    # The same message keeps the same backups.
+    assert fallback_picks("message_song", "ache", "en", [], seed=7) == fallback_picks("message_song", "ache", "en", [], seed=7)
+
+
+def test_prompt_rules_out_verdict_songs():
+    from honey_core.prompt import SYSTEM_PROMPT
+
+    assert "verdict on the relationship" in SYSTEM_PROMPT and "Fix You" in SYSTEM_PROMPT
