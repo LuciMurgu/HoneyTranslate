@@ -32,7 +32,14 @@ data class HistoryEntry(
     val mine: Boolean = false,
 ) {
     /** The name shown on the row and the screen title. */
-    val title: String get() = if (mine) "Your message" else senderName ?: "Pasted messages"
+    val title: String get() = if (mine) "Your message" else senderName ?: UNNAMED
+
+    companion object {
+        /** Title of a message that came in without a sender's name (one shared message has none). */
+        const val UNNAMED = "A message"
+        /** Labels that aren't a person, so they're never offered as a sender's name. */
+        val NOT_PEOPLE = setOf("Sample conversation", "From screenshots", UNNAMED, "Pasted messages")
+    }
 }
 
 /**

@@ -88,7 +88,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, f
             TopAppBar(
                 title = {
                     Text(
-                        entry?.title ?: "Pasted messages",
+                        entry?.title ?: HistoryEntry.UNNAMED,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -314,15 +314,7 @@ private fun MessageWave(r: SummaryResult) {
         modifier = Modifier.fillMaxWidth().height(110.dp),
         description = "Intensity $intensity of 10, ${intensityWord(intensity)}",
     )
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-        Text("$intensity", style = MaterialTheme.typography.displaySmall, color = intensityColor(intensity))
-        Text(
-            " / 10 · ${intensityWord(intensity)}",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-    }
+    IntensityMeter(intensity, Modifier.padding(top = 8.dp))
 }
 
 /** Key points, feelings and the reason for the score, folded away until asked for. */

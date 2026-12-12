@@ -19,7 +19,7 @@ on:
         type: boolean
         default: true
   push:
-    branches: [claude/project-thread-qaxx4s]
+    branches: [claude/project-thread-qaxx4s, claude/project-thread-w5l1sj]
     paths: ["android/**", "tools/e2e/**", ".github/workflows/sideload-apk.yml"]
 
 permissions:

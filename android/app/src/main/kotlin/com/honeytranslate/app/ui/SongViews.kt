@@ -82,6 +82,43 @@ internal fun vibeColor(v: String) = VibeColors[v] ?: Deep.TextDim
 internal fun vibeWord(v: String) = VibeWords[v] ?: v.replaceFirstChar { it.uppercase() }
 
 /**
+ * One plain word for how a song sounds, from its own warmth and energy. Finer than the
+ * four vibes (most calm songs used to all read "Balance"), and about the song only:
+ * it says nothing about the people in the message.
+ */
+internal fun songMood(song: SongPick): String = songMood(song.valence, song.arousal)
+
+internal fun songMood(valence: Float, arousal: Float): String = when {
+    arousal > 0.35f -> when {
+        valence < -0.2f -> "Fiery"
+        valence > 0.3f -> "Joyful"
+        else -> "Driving"
+    }
+    arousal < -0.3f -> when {
+        valence < -0.2f -> "Wistful"
+        valence > 0.3f -> "Tender"
+        else -> "Quiet"
+    }
+    else -> when {
+        valence < -0.2f -> "Aching"
+        valence > 0.3f -> "Warm"
+        else -> "Steady"
+    }
+}
+
+/** Same anchors as the server (backend/honey_core/music.py VIBE_ANCHORS). */
+private val VibeAnchors = mapOf(
+    "love" to (0.7f to 0.1f),
+    "heat" to (-0.2f to 0.8f),
+    "ache" to (-0.6f to -0.3f),
+    "balance" to (0.2f to -0.6f),
+)
+
+/** The nearest vibe to a point on the valence/arousal plane. */
+internal fun nearestVibe(valence: Float, arousal: Float): String =
+    VibeAnchors.minBy { (_, p) -> (valence - p.first).let { it * it } + (arousal - p.second).let { it * it } }.key
+
+/**
  * The one way a song appears anywhere in the app.
  *
  * At rest it is a single quiet row: a small wave, title, artist and vibe, and a Play
@@ -140,7 +177,7 @@ fun SongRow(
                 }
                 Text(song.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${song.artist} · ${vibeWord(song.vibe)}",
+                    "${song.artist} · ${songMood(song)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -168,7 +205,7 @@ fun SongRow(
                         SheetClose { playback?.stop(song) }
                         Text(song.title, style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "${song.artist} · ${vibeWord(song.vibe)}",
+                            "${song.artist} · ${songMood(song)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 10.dp),

@@ -89,10 +89,26 @@ private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000
 @Composable
 fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
     var step by rememberSaveable { mutableStateOf(0) }
-    // Back steps back through the first run (connect -> name) instead of closing the app.
+    // The value comes first: a worked example before any question, so a new person sees
+    // in seconds what the app does with a long message.
+    var seenExample by rememberSaveable { mutableStateOf(false) }
+    // Back steps back through the first run (connect -> name -> example) instead of closing the app.
     // The file-installed test build has no automatic reading: name -> done, no connect step.
     val auto = BuildConfig.AUTO_READ
     BackHandler(enabled = step > 0) { step = if (step == 3 && auto) 2 else 0 }
+    BackHandler(enabled = step == 0 && seenExample) { seenExample = false }
+    if (!seenExample) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            ExampleStep { seenExample = true }
+        }
+        return
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -152,6 +168,82 @@ private fun PrimaryButton(text: String, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 28.dp).height(52.dp)) {
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+// --- 0. an example first ------------------------------------------------------------
+
+/**
+ * What the app does, shown before it asks anything: a made-up long message and the kind of
+ * reading it gets (gist, feeling, intensity, a song). Drawn on the phone, no server call.
+ */
+@Composable
+private fun ColumnScope.ExampleStep(onNext: () -> Unit) {
+    Title("A long, upset message?", "See its gist and feeling first.")
+    Text(
+        "Example",
+        style = MaterialTheme.typography.labelMedium,
+        color = Deep.Honey,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+    // The message as it arrives: long, and hard to read in one go.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Deep.Card)
+            .padding(14.dp),
+    ) {
+        Text("Ana · 5 messages", style = MaterialTheme.typography.labelLarge, color = Deep.TextDim)
+        Text(
+            "I can't believe you forgot again. I told you three times this week that tonight mattered to me " +
+                "and you just said ok and went back to your phone. I'm not even angry anymore, I'm just tired…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Deep.TextDim,
+            maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+    Text(
+        "What Honey Translate shows you",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Deep.Line, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+    ) {
+        IntensityMeter(6)
+        Text(
+            "They may be feeling hurt and tired.",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            "Ana says tonight mattered to her and she reminded you three times this week. " +
+                "She says she is past anger and mostly tired, and feels she is the one who remembers things about you two.",
+            style = SummaryTextStyle,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            "A song that says it: The Sound of Silence · Simon & Garfunkel",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Deep.Mind,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            "AI summary. It may be wrong, and it is not advice.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+    PrimaryButton("Try it with my messages", onNext)
 }
 
 // --- 1. name -------------------------------------------------------------------

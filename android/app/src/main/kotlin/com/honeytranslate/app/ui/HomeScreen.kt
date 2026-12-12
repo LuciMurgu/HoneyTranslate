@@ -1,5 +1,14 @@
 package com.honeytranslate.app.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -70,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -221,14 +231,20 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
 
 }
 
-/** The vibe a message carries: its mirror song's vibe, or a reading of its main feeling. */
+/**
+ * The vibe a message carries, from the message's own reading: its place on the
+ * valence/arousal plane when the server gave one, else its feeling words. Never from a
+ * song: the first song's vibe used to colour (and label) the message.
+ */
 internal fun messageVibe(r: SummaryResult): String {
-    r.music?.messageSong?.vibe?.let { return it }
-    val words = (listOf(r.emotionalState.primary) + r.emotionalState.secondary).joinToString(" ").lowercase()
+    val e = r.emotionalState
+    if (e.valence != null && e.arousal != null) return nearestVibe(e.valence!!, e.arousal!!)
+    val words = (listOf(e.primary) + e.secondary).joinToString(" ").lowercase()
     return when {
-        listOf("love", "affection", "tender", "grat", "hope", "warm").any { it in words } -> "love"
-        listOf("ang", "frust", "furi", "rage", "irrit", "resent").any { it in words } || r.intensity >= 7 -> "heat"
-        listOf("sad", "hurt", "lonel", "grief", "disappoint", "long", "fear", "anx", "reject").any { it in words } -> "ache"
+        listOf("love", "affection", "tender", "grat", "hope", "warm", "iub", "drag", "recunosc").any { it in words } -> "love"
+        listOf("ang", "frust", "furi", "rage", "irrit", "resent", "nerv", "enerv", "mânie", "manie").any { it in words } || r.intensity >= 7 -> "heat"
+        listOf("sad", "hurt", "lonel", "grief", "disappoint", "long", "fear", "anx", "reject", "exhaust", "tired",
+            "trist", "răn", "singur", "dor", "dezam", "fric", "teamă", "obos").any { it in words } -> "ache"
         else -> "balance"
     }
 }
@@ -265,13 +281,22 @@ private fun MessageRow(entry: HistoryEntry, open: Boolean, state: UiState, viewM
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            WaveView(
-                WaveSpec.fromIntensity(r.intensity),
-                colors = listOf(color),
-                modifier = Modifier.padding(top = 4.dp).size(width = 52.dp, height = 30.dp),
-                animate = open,
-                description = "${vibeWord(vibe)}, intensity ${r.intensity.coerceIn(0, 10)} of 10",
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WaveView(
+                    WaveSpec.fromIntensity(r.intensity),
+                    colors = listOf(color),
+                    modifier = Modifier.padding(top = 4.dp).size(width = 52.dp, height = 30.dp),
+                    animate = open,
+                    description = "${vibeWord(vibe)}, intensity ${r.intensity.coerceIn(0, 10)} of 10, ${intensityWord(r.intensity)}",
+                )
+                // The number itself, readable at a glance in the list (not only by TalkBack).
+                Text(
+                    "${r.intensity.coerceIn(0, 10)}/10",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = intensityColor(r.intensity),
+                    modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics {},
+                )
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -321,6 +346,8 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         r.safetyNote?.let { SafetyCard(it) }
         if (entry.maybeCut) CutNote(entry, context)
+        if (entry.senderName == null && !entry.mine) WhoSent(entry, state, viewModel)
+        IntensityMeter(r.intensity, Modifier.padding(bottom = 12.dp), mine = entry.mine)
         Text(feelingLine(r, entry.mine), style = MaterialTheme.typography.titleSmall)
         Text(
             r.summary,
@@ -376,6 +403,14 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         if (state.extras) {
             CheckInCard(entry, state, viewModel)
             Details(r, entry.senderName, inSheet = true, mine = entry.mine)
+        }
+        // Their message just read: the reader can see how their own answer may read, the
+        // same humble way (no suggestions). Hidden under the reader's own message.
+        if (!entry.mine) {
+            OutlinedButton(
+                onClick = { viewModel.openReply() },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
+            ) { Text("See how my reply may come across") }
         }
         // The only step away from this page: the original lives in the chat app,
         // because Honey Translate never keeps message text.
@@ -434,6 +469,62 @@ private fun CutNote(entry: HistoryEntry, context: android.content.Context) {
         TextButton(onClick = { OpenChat.openOrSay(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
             Text("Open ${OpenChat.label(entry.sourceApp)}")
         }
+    }
+}
+
+/**
+ * A message that came in without a name (one shared WhatsApp message carries none):
+ * one tap on a name already known, or type one. Only the name is kept, on this phone.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhoSent(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    var typing by remember(entry.id) { mutableStateOf(false) }
+    val known = (state.history.mapNotNull { it.senderName } + state.people)
+        .map { it.trim() }
+        .filter { it.isNotBlank() && it !in HistoryEntry.NOT_PEOPLE }
+        .distinctBy { it.lowercase() }
+        .take(4)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(Deep.CardHigh)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text("Who sent this?", style = MaterialTheme.typography.titleSmall)
+        FlowRow(
+            Modifier.padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            known.forEach { name ->
+                AssistChip(onClick = { viewModel.setSender(entry.id, name) }, label = { Text(name) })
+            }
+            AssistChip(onClick = { typing = true }, label = { Text("Add a name") })
+        }
+    }
+    if (typing) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { typing = false },
+            title = { Text("Who sent this?") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 40) name = it },
+                    singleLine = true,
+                    label = { Text("Their name") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { viewModel.setSender(entry.id, name); typing = false }),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = { viewModel.setSender(entry.id, name); typing = false }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { typing = false }) { Text("Cancel") } },
+        )
     }
 }
 

@@ -118,12 +118,16 @@ fun intensityColor(intensity: Int): Color = when (intensity.coerceIn(0, 10)) {
     else -> Deep.Rose
 }
 
+/**
+ * How strong the feeling in the message reads, in plain words. It describes the message,
+ * never the person: no "angry", "overreacting" or "dramatic".
+ */
 fun intensityWord(intensity: Int): String = when (intensity.coerceIn(0, 10)) {
-    in 0..2 -> "Calm"
-    in 3..4 -> "Tense"
-    in 5..6 -> "Upset"
-    in 7..8 -> "Heated"
-    else -> "Very intense"
+    in 0..2 -> "calm"
+    in 3..4 -> "mild"
+    in 5..6 -> "strong"
+    in 7..8 -> "very strong"
+    else -> "intense"
 }
 
 /** Colours for emotion chips, in order: the primary feeling first. */

@@ -321,6 +321,7 @@ def main() -> int:
 
     def first_run_full(rec) -> None:
         """The fuller version: name, person, Connect WhatsApp (deny alerts), You're all set."""
+        rj.pass_example()
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rj.dismiss_anr(dump())
         rec["shots"].append(shot("A-first-screen"))
@@ -767,6 +768,7 @@ def main() -> int:
         base_setup(rec)
         adb("install", "-r", args.apk, check=True, timeout=240)
         sh(f"am start -W -n {ACTIVITY}")
+        rj.pass_example()
         assert wait_for("What should we call you", timeout=30), "first run not shown"
         tap("Continue", exact=True)
         assert wait_for("Whose long messages", timeout=10)

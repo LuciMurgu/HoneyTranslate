@@ -474,6 +474,19 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         if (on) com.honeytranslate.app.auto.HoneyNotificationListener.catchUpNow()
     }
 
+    /**
+     * Names who sent a message that came in without a name (one shared message carries
+     * none). Only the name is kept, with the summary, on this phone.
+     */
+    fun setSender(id: String, name: String) {
+        val clean = name.replace('\n', ' ').trim().take(40)
+        if (clean.isBlank()) return
+        history.update(id) { it.copy(senderName = clean) }
+    }
+
+    /** "See how my reply may come across", under a message: the paste box for the reader's own words. */
+    fun openReply() = openPaste("", mine = true)
+
     /** Hides the message at once; it's really deleted when the Undo snackbar goes away. */
     fun deleteEntry(id: String) {
         commitDelete()

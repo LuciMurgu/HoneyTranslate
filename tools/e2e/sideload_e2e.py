@@ -11,6 +11,7 @@ and that the music works: song picks, in-app playback, made songs with and witho
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -37,6 +38,20 @@ PASTED = (
     "I tried to tell you about my day twice and you just nodded. "
     "I'm tired of feeling like I'm talking to a wall. I'm going to bed early, we can talk tomorrow."
 )
+
+
+INTENSITY = re.compile(r"^Intensity( of your message)? (\d+) of 10, ")
+VERDICTS = ("Someone Like You", "The Night We Met", "Fix You", "Someone You Loved", "Skinny Love")
+
+
+def intensity_shown() -> str | None:
+    """The intensity line ("Intensity 4 of 10, mild"), read as TalkBack reads it."""
+    return next((t for t in r.texts() if INTENSITY.match(t)), None)
+
+
+def song_labels() -> list[str]:
+    """'Artist · Mood' lines under the song titles in view."""
+    return [t for t in r.texts() if " · " in t and not t.startswith(("Intensity", "Ana"))]
 
 
 def gesture_back() -> None:
@@ -105,6 +120,14 @@ def main() -> int:
         time.sleep(5)
         r.dismiss_anr(dump())
         sh(f"am start -W -n {r.ACTIVITY}")
+        # The value comes first: a worked example before any question.
+        assert wait_for("Try it with my messages", timeout=30), "the example isn't the first screen"
+        body = " ".join(r.texts())
+        assert "Example" in body and "They may be feeling" in body, "the example has no reading"
+        assert intensity_shown(), "the example doesn't show the intensity"
+        assert "Your name" not in body, "asks for a name before showing the example"
+        rec["shots"].append(shot("first-run-example"))
+        tap("Try it with my messages", exact=True)
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))
         tap("Continue", exact=True)
@@ -134,6 +157,10 @@ def main() -> int:
         n = wait_for(*r.SUMMARY_MARKS, timeout=ai_wait)
         rec["shots"].append(shot("pasted-result"))
         assert n, "no summary for the pasted message"
+        shown = intensity_shown()
+        assert shown, "the intensity isn't shown on the open message"
+        note(rec, f"intensity: {shown}")
+        assert find(dump(), "Who sent this?"), "a pasted message without a name doesn't ask who sent it"
         back_lands_on_list(rec, "pasted")
 
     @step("Share text from a chat app (share sheet)")
@@ -155,6 +182,19 @@ def main() -> int:
         n = wait_for(*r.SUMMARY_MARKS, timeout=ai_wait)
         rec["shots"].append(shot("shared-from-chat-result"))
         assert n, "no summary for the message shared from the chat app"
+        # One shared message carries no name: the app asks, and keeps the name.
+        assert wait_for("Who sent this?", timeout=5), "doesn't ask who sent the shared message"
+        tap("Add a name", exact=True)
+        field = next((x for x in dump() if x.cls.endswith("EditText")), None)
+        assert field, "no name field"
+        r.tap_node(field)
+        r.type_text("Ava")
+        tap("Save", exact=True)
+        time.sleep(1.5)
+        rec["shots"].append(shot("shared-named-ava"))
+        assert find(dump(), "Ava", exact=True), "the shared message isn't titled with the name given"
+        assert not find(dump(), "Who sent this?"), "still asks who sent it after naming"
+        note(rec, "shared message named 'Ava' with two taps")
         back_lands_on_list(rec, "shared")
 
     @step("Share sheet lists Honey Test")
@@ -232,6 +272,12 @@ def main() -> int:
             time.sleep(2)
             rec["shots"].append(shot("songs-" + label.lower().replace(" ", "-")))
         assert wait_for("Play ", timeout=ai_wait), "no song to play"
+        labels = song_labels()
+        note(rec, "song labels in view: " + "; ".join(labels[:6]))
+        titles = [x.desc.removeprefix("Play ") for x in dump() if x.desc.startswith("Play ")]
+        bad = [t for t in titles if any(v.lower() == t.lower() for v in VERDICTS)]
+        if bad:
+            note(rec, f"WARNING breakup/verdict song offered (server not updated yet?): {bad}")
         played = None
         for _ in range(4):
             buttons = [x for x in dump() if x.desc.startswith("Play ") and x.desc not in ("Play the song",)]
@@ -370,6 +416,36 @@ def main() -> int:
         rec["shots"].append(shot("back-on-all-messages"))
         assert find(dump(), "Jordan") and find(dump(), "Riley"), "the other messages aren't in view"
 
+    @step("See how my reply may come across, from under a message")
+    def reply_vibe(rec):
+        r.ensure_home()
+        nodes = dump()
+        row = find(nodes, "Jordan", exact=True)
+        if row and not find(nodes, "Calm me"):
+            r.tap_node(row)
+        n = None
+        for _ in range(6):
+            n = wait_for("See how my reply may come across", timeout=2)
+            if n:
+                break
+            r.swipe_up()
+        assert n, "no 'See how my reply may come across' under the message"
+        r.tap_node(n)
+        assert wait_for("Get the vibe", timeout=8), "the reply box didn't open"
+        field = next((x for x in dump() if x.cls.endswith("EditText")), None)
+        assert field, "no reply field"
+        r.tap_node(field)
+        r.type_text("I'm sorry I was on my phone all evening. I want to hear about your day, can we talk tomorrow morning?")
+        r.back()
+        tap("Get the vibe", exact=True)
+        consent_if_asked()
+        n = wait_for("You may come across", "Your message has feeling", timeout=ai_wait)
+        rec["shots"].append(shot("reply-vibe"))
+        assert n, "no reading of the reply"
+        assert find(dump(), "Your message", exact=True), "the reply isn't titled 'Your message'"
+        assert not find(dump(), "See how my reply may come across"), "the reply offers a reply-to-the-reply"
+        note(rec, f"reply read: {n.label}")
+
     @step("Settings: no WhatsApp reading, explains share and paste")
     def settings(rec):
         r.ensure_home()
@@ -396,7 +472,7 @@ def main() -> int:
         rec["shots"].append(shot("after-relaunch"))
 
     for fn in (install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
-               make_song, one_at_a_time, sung, back_to_list, settings, relaunch):
+               make_song, one_at_a_time, sung, back_to_list, reply_vibe, settings, relaunch):
         try:
             fn()
         except SystemExit as e:

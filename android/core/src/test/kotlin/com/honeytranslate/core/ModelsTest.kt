@@ -150,4 +150,23 @@ class ModelsTest {
         assertEquals(listOf("dQw4w9WgXcQ"), ok.safeVideoIds)
         assertEquals("unavailable", none.reason)
     }
+
+    @Test
+    fun readsTheMessagesOwnPointAndOldSavedEntriesStillLoad() {
+        val newer = """
+        {"summary":"s","intensity":4,"intensity_reason":"r",
+         "emotional_state":{"primary":"hurt","secondary":[],"description":"d","valence":-0.6,"arousal":-0.2}}
+        """.trimIndent()
+        val r = HoneyApi.json.decodeFromString(SummaryResult.serializer(), newer)
+        assertEquals(-0.6f, r.emotionalState.valence)
+        assertEquals(-0.2f, r.emotionalState.arousal)
+        // A summary saved by an earlier build (no point, no name) loads, titled plainly.
+        val saved = """
+        [{"id":"a","createdAt":1,"result":{"summary":"s","intensity":4,"intensity_reason":"r",
+          "emotional_state":{"primary":"hurt","description":"d"}}}]
+        """.trimIndent()
+        val list = HoneyApi.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(HistoryEntry.serializer()), saved)
+        assertEquals(null, list[0].result.emotionalState.valence)
+        assertEquals(HistoryEntry.UNNAMED, list[0].title)
+    }
 }

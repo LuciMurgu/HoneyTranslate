@@ -366,6 +366,16 @@ def ensure_home() -> None:
 
 
 # The AI label every summary carries (English and Romanian).
+def pass_example(timeout: float = 30) -> bool:
+    """First run opens on a worked example (newer builds); move on to the name step."""
+    n = wait_for("Try it with my messages", "What should we call you", timeout=timeout)
+    if n is not None and "Try it with my messages" in (n.text or n.desc or ""):
+        tap_node(n)
+        time.sleep(1)
+        return True
+    return False
+
+
 SUMMARY_MARKS = ("AI-generated summary", "may be inaccurate", "rezumat generat de AI")
 
 ALEX_BURST = [
@@ -420,6 +430,9 @@ def main() -> int:
         time.sleep(5)  # let the freshly booted emulator settle
         dismiss_anr(dump())
         sh(f"am start -W -n {ACTIVITY}")
+        assert wait_for("Try it with my messages", timeout=30), "the example isn't the first screen"
+        rec["shots"].append(shot("first-run-example"))
+        assert pass_example(), "couldn't leave the example"
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))
         field = None

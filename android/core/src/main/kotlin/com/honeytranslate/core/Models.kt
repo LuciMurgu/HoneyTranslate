@@ -30,6 +30,10 @@ data class EmotionalState(
     val primary: String,
     val secondary: List<String> = emptyList(),
     val description: String,
+    /** Where the message itself sits: -1 hurt/hostile .. 1 warm. Newer servers only. */
+    val valence: Float? = null,
+    /** Its energy: -1 drained/still .. 1 heated. Newer servers only. */
+    val arousal: Float? = null,
 )
 
 /** A song the backend confirmed exists (MusicBrainz), with links to play it. */
