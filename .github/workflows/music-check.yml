@@ -20,10 +20,14 @@ jobs:
     env:
       HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
       HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+      # Sung songs cost $0.08 each: only on Run workflow, not on every push.
+      SING: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - name: Ask the live server
-        run: python3 tools/music/music_check.py
+        run: |
+          pip install -q -e backend
+          python3 tools/music/music_check.py
       - name: Report to the draft release "music-check"
         if: always()
         env:
