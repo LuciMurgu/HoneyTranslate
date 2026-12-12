@@ -3,11 +3,14 @@ import Base from '../layouts/Base.astro';
 import PlayButton from '../components/PlayButton.astro';
 import { SUPPORT_EMAIL, COMPANY } from '../config';
 import { pathFor, type Lang } from '../i18n/ui';
-// Full policy, copied from docs/privacy-policy.md in this repo. Keep the two in sync.
-import { Content as FullPolicy } from '../content/privacy-policy.md';
+// Full policy in both languages. The English one started as a copy of docs/privacy-policy.md
+// on the app branches: keep all three in sync when the app changes.
+import { Content as PolicyEn } from '../content/privacy-policy.md';
+import { Content as PolicyRo } from '../content/privacy-policy.ro.md';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
+const FullPolicy = lang === 'ro' ? PolicyRo : PolicyEn;
 
 const c = {
   en: {
@@ -24,7 +27,7 @@ const c = {
       ['No selling, no ads', 'We do not sell or share your data for advertising.'],
     ],
     rightsTitle: 'Your rights (GDPR)',
-    rights: `You can ask to access, correct or delete your data, or object to how it is used, by emailing ${SUPPORT_EMAIL}. Because we do not store messages or link data to you, there is usually nothing on our server to delete. You can also complain to the Romanian data protection authority (ANSPDCP).`,
+    rights: `You can ask to access, correct, delete or move your data, restrict or object to how it is used, or withdraw consent, by emailing ${SUPPORT_EMAIL}. We reply within one month. Because we do not store messages or link data to you, there is usually nothing on our server to delete. You can also complain to the Romanian data protection authority (ANSPDCP). Details are in the full policy below.`,
     controller: `Data controller: ${COMPANY.name}.`,
     fullTitle: 'Full privacy policy',
     fullNote: '',
@@ -32,7 +35,7 @@ const c = {
   },
   ro: {
     title: 'Confidențialitate',
-    description: 'Ce se întâmplă cu mesajele tale în Honey Translate: sunt rezumate, apoi șterse. Rezumatele rămân pe telefon 7 zile. Fără cont, fără reclame.',
+    description: 'Ce se întâmplă cu mesajele tale în Honey Translate: sunt folosite doar pentru rezumat, apoi șterse. Rezumatele rămân pe telefon 7 zile. Fără cont, fără reclame.',
     h1: 'Confidențialitatea, pe înțelesul tuturor',
     lead: 'Mai întâi varianta scurtă. Politica completă, cea care se aplică, este mai jos.',
     points: [
@@ -41,13 +44,13 @@ const c = {
       ['Cine ești', 'Fără cont. Se folosește un ID aleator de instalare pentru limitele de utilizare; nu este legat de numele, numărul sau contul tău Google.'],
       ['Funcții opționale', 'Rezumatele automate, gusturile muzicale, YouTube, pulsul și melodiile sunt oprite până le pornești tu, iar fiecare spune exact ce folosește.'],
       ['Plăți', 'Gestionate de Google Play. Nu vedem niciodată datele cardului tău.'],
-      ['Nu vindem, fără reclame', 'Nu vindem și nu partajăm datele tale pentru publicitate.'],
+      ['Fără vânzare de date, fără reclame', 'Nu vindem și nu partajăm datele tale pentru publicitate.'],
     ],
     rightsTitle: 'Drepturile tale (GDPR)',
-    rights: `Poți cere acces la datele tale, corectarea sau ștergerea lor ori te poți opune modului în care sunt folosite, scriind la ${SUPPORT_EMAIL}. Pentru că nu stocăm mesaje și nu legăm datele de tine, de obicei nu există nimic de șters pe serverul nostru. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP).`,
-    controller: `Operator de date: ${COMPANY.name}.`,
+    rights: `Poți cere acces la datele tale, corectarea, ștergerea sau portarea lor, restricționarea prelucrării, te poți opune modului în care sunt folosite sau îți poți retrage consimțământul, scriind la ${SUPPORT_EMAIL}. Îți răspundem în cel mult o lună. Pentru că nu stocăm mesaje și nu legăm datele de tine, de obicei nu există nimic de șters pe serverul nostru. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP). Detaliile sunt în politica completă de mai jos.`,
+    controller: `Operatorul datelor: ${COMPANY.name}.`,
     fullTitle: 'Politica de confidențialitate completă',
-    fullNote: 'Politica completă este momentan disponibilă doar în limba engleză.',
+    fullNote: '',
     contact: 'Contactează-ne',
   },
 }[lang];
@@ -75,8 +78,22 @@ const c = {
     <hr class="my-14 border-line" />
     <h2 class="text-3xl" id="full">{c.fullTitle}</h2>
     {c.fullNote && <p class="mt-2 text-muted">{c.fullNote}</p>}
-    <article class="prose-honey mt-8" lang="en">
+    <article class="prose-honey policy mt-8">
       <FullPolicy />
     </article>
   </div>
 </Base>
+
+<script>
+  // Policy tables: keyboard-scrollable on wide screens, stacked into labelled cards on phones.
+  document.querySelectorAll<HTMLTableElement>('.policy table').forEach((table, n) => {
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent?.trim() || '');
+    table.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (i > 0 && heads[i]) td.setAttribute('data-label', heads[i]); });
+    });
+    table.classList.add('stack');
+    table.tabIndex = 0;
+    table.setAttribute('role', 'region');
+    table.setAttribute('aria-label', document.querySelectorAll('.policy table').length > 1 ? `${heads.join(', ')} (${n + 1})` : heads.join(', '));
+  });
+</script>

@@ -9,7 +9,7 @@ const { lang } = Astro.props;
 type Part = [string, boolean?];
 const c = {
   en: {
-    caps: ['11:42 pm.', 'Breathe.', 'Heard.'],
+    caps: ['11:42 pm.', 'Slower.', 'Heard.'],
     msgs: [
       [['Seriously?? ', false], ['I heard about Saturday from Sam', true]],
       [['not even from you. ', false], ['that hurt', true]],
@@ -35,7 +35,7 @@ const c = {
     label: 'Animated example: a burst of made-up messages turns into one calm summary as you scroll.',
   },
   ro: {
-    caps: ['23:42.', 'Respiră.', 'Înțeles.'],
+    caps: ['23:42.', 'Mai încet.', 'Am înțeles.'],
     msgs: [
       [['Serios?? ', false], ['am aflat de sâmbătă de la Sam', true]],
       [['nici măcar de la tine. ', false], ['m-a durut', true]],
@@ -53,9 +53,9 @@ const c = {
     from: 'Honey ❤️ · 14 mesaje',
     ai: 'Rezumat AI · poate greși',
     summary: 'Honey se simte pe dinafară. Își dorește o întrebare, nu un anunț. Tot vrea să vină.',
-    state: 'Ce ar putea simți: tristețe, oboseală',
+    state: 'Ar putea simți: tristețe, oboseală',
     intensity: 'Intensitate',
-    words: ['Liniștit', 'Agitat', 'Puternic', 'Foarte puternic'],
+    words: ['Liniștit', 'Animat', 'Puternic', 'Foarte puternic'],
     original: 'Citește originalul',
     song: 'Calmează-mă ♪',
     label: 'Exemplu animat: un șir de mesaje inventate devine un singur rezumat calm pe măsură ce derulezi.',
@@ -74,12 +74,20 @@ const calm = Array.from({ length: 241 }, (_, i) => {
 }).join(' ');
 
 const pos: [number, number, number][] = [
-  [6, 14, -4], [54, 9, 3], [30, 26, -2], [70, 30, 5], [8, 44, 2], [62, 50, -6],
+  [4, 19, -4], [54, 9, 3], [30, 26, -2], [70, 30, 5], [8, 44, 2], [62, 50, -6],
   [36, 58, 3], [12, 72, -3], [58, 72, 4], [78, 14, -3], [44, 40, 8], [76, 62, -2],
 ];
+// The bubbles that carry meaning drift into a loose column, one row each, so their words never overlap.
+const keyRank = c.msgs.map((parts, i) => parts.some((pt) => pt[1]) ? c.msgs.slice(0, i).filter((q) => q.some((pt) => pt[1])).length : -1);
+const drift = (i: number): [string, string] => {
+  const k = keyRank[i];
+  if (k < 0) return ['0', '0'];
+  const tx = 8 + (k % 2) * 10, ty = 6 + k * 14;
+  return [(tx - pos[i][0]).toFixed(1), (ty - pos[i][1]).toFixed(1)];
+};
 ---
-<section class="storm relative" style="height: 340vh" aria-label={c.label} data-words={JSON.stringify(c.words)}>
-  <div class="sticky top-0 flex h-screen items-center justify-center overflow-hidden">
+<section class="storm relative" aria-label={c.label} data-words={JSON.stringify(c.words)} data-anim>
+  <div class="storm-stage sticky top-0 flex items-center justify-center overflow-hidden">
     <div class="storm-glow absolute inset-0 -z-10" aria-hidden="true"></div>
     <svg class="eeg absolute left-0 top-1/2 -z-10 h-[30vh] w-[200%] -translate-y-1/2" viewBox="0 0 2400 200" preserveAspectRatio="none" aria-hidden="true">
       <path class="eeg-jag" d={jag} fill="none" stroke="url(#eegHot)" stroke-width="2.2" vector-effect="non-scaling-stroke" />
@@ -100,14 +108,14 @@ const pos: [number, number, number][] = [
       {c.msgs.map((parts, i) => (
         <div
           class={`bubble ${parts.some((pt) => pt[1]) ? 'haskey' : 'nokey'} absolute max-w-[15rem] rounded-2xl rounded-bl-sm px-4 py-2.5 text-[0.95rem] leading-snug sm:max-w-[18rem] sm:text-base ${i > 7 ? 'hidden sm:block' : ''}`}
-          style={`left:${pos[i][0]}%; top:calc(${pos[i][1]}% + 14vh); --r:${pos[i][2]}deg; --i:${i}; --dur:${(0.35 + (i % 4) * 0.09).toFixed(2)}s; --dx:${((40 - pos[i][0]) * 0.7).toFixed(1)}vw; --dy:${((38 - pos[i][1]) * 0.6).toFixed(1)}vh`}
+          style={`left:${pos[i][0]}%; top:calc(${pos[i][1]}% + 14vh); --r:${pos[i][2]}deg; --i:${i}; --dur:${(0.35 + (i % 4) * 0.09).toFixed(2)}s; --dx:${drift(i)[0]}vw; --dy:${drift(i)[1]}vh`}
         >
           {parts.map(([t, key]) => key ? <mark class="key">{t}</mark> : <span class="dim">{t}</span>)}
         </div>
       ))}
     </div>
 
-    <div class="summary glass relative z-10 mx-5 w-full max-w-md rounded-3xl p-6 sm:p-8">
+    <div class="summary glass relative z-10 w-[calc(100%-2.5rem)] max-w-md rounded-3xl p-6 sm:p-8">
       <p class="text-sm text-muted">{c.from}</p>
       <p class="mt-3 inline-block rounded-full border border-line px-3 py-1 text-xs font-semibold text-dusk">{c.ai}</p>
       <p class="mt-4 font-display text-xl leading-snug sm:text-2xl">{c.summary}</p>
@@ -129,6 +137,9 @@ const pos: [number, number, number][] = [
 </section>
 
 <style>
+  /* svh: the small viewport height, so mobile URL bars don't make the stage jump. */
+  .storm { height: 340vh; height: 340svh; }
+  .storm-stage { height: 100vh; height: 100svh; }
   .storm {
     --p: 0;
     --a: clamp(0, (var(--p) - 0.10) * 4.5, 1);  /* noise sinks, meaning glows */
@@ -185,13 +196,13 @@ const pos: [number, number, number][] = [
   .eeg-jag { opacity: calc(1 - var(--a)); }
   .eeg-calm { opacity: calc(var(--a) * (1 - var(--c) * 0.4)); }
   @keyframes eeg { to { transform: translateX(-50%); } }
-  .eq span { width: 3px; border-radius: 2px; background: var(--c-calm); height: 30%; animation: eq 1.6s ease-in-out infinite; animation-delay: calc(var(--k) * -0.3s); }
-  @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+  .eq span { width: 3px; border-radius: 2px; background: var(--c-calm); height: 100%; transform-origin: bottom; transform: scaleY(.3); animation: eq 1.6s ease-in-out infinite; animation-delay: calc(var(--k) * -0.3s); }
+  @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
   .storm-bar { background: linear-gradient(90deg, #B8761A, var(--c-accent)); transition: width .3s; }
 
   @media (prefers-reduced-motion: reduce) {
     .storm { height: auto !important; }
-    .storm > div { position: relative; height: auto; padding: 6rem 0; flex-direction: column; }
+    .storm > div { position: relative; height: auto !important; padding: 6rem 0; flex-direction: column; }
     .bubbles, .cap-0, .cap-1 { display: none; }
     .caps { position: relative; top: 0; margin-bottom: 2rem; }
     .cap-2 { position: relative; opacity: 1; transform: none; filter: none; }
@@ -205,16 +216,16 @@ const pos: [number, number, number][] = [
     const num = el.querySelector('.storm-num')!;
     const word = el.querySelector('.storm-word')!;
     const bar = el.querySelector<HTMLElement>('.storm-bar')!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
     const setIntensity = (v: number) => {
       num.textContent = String(v);
       word.textContent = v <= 3 ? words[0] : v <= 6 ? words[1] : v <= 8 ? words[2] : words[3];
       bar.style.width = `${v * 10}%`;
     };
-    if (reduce) { el.dataset.cap = '2'; setIntensity(6); return; }
     let ticking = false;
     const update = () => {
       ticking = false;
+      if (mq.matches) { el.dataset.cap = '2'; setIntensity(6); return; }
       const r = el.getBoundingClientRect();
       const total = r.height - innerHeight;
       const p = Math.min(1, Math.max(0, -r.top / total));
@@ -225,6 +236,7 @@ const pos: [number, number, number][] = [
     };
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
     addEventListener('resize', update);
+    mq.addEventListener('change', update);
     update();
   });
 </script>

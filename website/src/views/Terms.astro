@@ -1,13 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
-import { COMPANY, SUPPORT_EMAIL, BRAND } from '../config';
+import { COMPANY, SUPPORT_EMAIL, BRAND, isPlaceholder } from '../config';
 import { pathFor, type Lang } from '../i18n/ui';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 // DRAFT: have these terms reviewed by a Romanian lawyer before charging money.
 const updated = { en: '12 December 2026', ro: '12 decembrie 2026' }[lang];
-const company = `${COMPANY.name}, CUI ${COMPANY.cui}, ${COMPANY.regCom}, ${COMPANY.address}`;
+// Identifiers still in [brackets] are left out until they are filled in (see src/config.ts).
+const company = [COMPANY.name, isPlaceholder(COMPANY.cui) ? '' : `CUI ${COMPANY.cui}`, isPlaceholder(COMPANY.regCom) ? '' : COMPANY.regCom, isPlaceholder(COMPANY.address) ? '' : COMPANY.address].filter(Boolean).join(', ');
 
 const c = {
   en: {
@@ -29,7 +30,8 @@ const c = {
       ]],
       ['Songs and purchases', [
         'Listening to suggested and AI-made songs is free. Keeping an AI-made song as a download ("Keep this song") is a one-time in-app purchase sold through Google Play, at the price shown in the app.',
-        'Google Play processes the payment, and refunds follow Google Play\'s refund policy. Because a download is digital content delivered immediately, you agree when buying that delivery starts straight away, which ends the 14-day right of withdrawal under EU consumer law once the download has begun.',
+        'Google Play processes the payment, and refunds follow Google Play\'s refund policy. A song download is digital content delivered at once. Before you pay, the app asks you to agree that delivery starts straight away and to confirm that you then lose the 14-day right of withdrawal under EU consumer law; we confirm this with your purchase. If something goes wrong with a purchase, write to us and we will help.',
+        'The song you buy must work as described. If it doesn\'t, you have the legal guarantee of conformity for digital content (in Romania, OUG 141/2021), and we will fix it, replace it or refund you.',
         'AI-made songs are marked as AI-generated. A bought song is yours to keep and share for non-commercial purposes. Songs made with "Use words from the message" contain words someone else wrote and are for your personal use only.',
       ]],
       ['Your content', [
@@ -46,15 +48,15 @@ const c = {
   },
   ro: {
     title: 'Termeni de utilizare',
-    description: `Termenii de utilizare ${BRAND}: rezumate AI care pot greși, fără sfaturi, achiziții de melodii prin Google Play.`,
+    description: `Termenii de utilizare pentru ${BRAND}: rezumate AI care pot greși, fără sfaturi, achiziții de melodii prin Google Play.`,
     h1: 'Termeni de utilizare',
     updated: `Ultima actualizare: ${updated}`,
     sections: [
       ['Cine suntem', [`${BRAND} este oferit de ${company} („noi”). Contact: ${SUPPORT_EMAIL}.`]],
       ['Ce este aplicația', [
         `${BRAND} scrie rezumate generate de AI ale mesajelor pe care alegi să le trimiți, cu o estimare a intensității și a stării emoționale în care s-ar putea afla cel care le-a scris. Poate sugera melodii și poate crea melodii scurte cu AI.`,
-        'Tot ce produce aplicația este făcut de AI. Poate fi greșit, incomplet sau poate scăpa contextul. Nu este un sfat și nu este un serviciu de consiliere, juridic sau medical. Citește întotdeauna mesajele originale înainte să acționezi.',
-        'Dacă tu sau altcineva sunteți în pericol, sunați la 112.',
+        'Tot ce produce aplicația este făcut de AI. Poate fi greșit sau incomplet ori îi poate scăpa contextul. Nu reprezintă un sfat și nu este un serviciu de consiliere, juridic sau medical. Citește întotdeauna mesajele originale înainte să acționezi.',
+        'Dacă tu sau altcineva este în pericol, sună la 112.',
       ]],
       ['Folosirea aplicației', [
         'Trebuie să ai cel puțin 18 ani.',
@@ -63,7 +65,8 @@ const c = {
       ]],
       ['Melodii și achiziții', [
         'Ascultarea melodiilor sugerate și a celor create de AI este gratuită. Păstrarea unei melodii create de AI ca fișier („Păstrează melodia”) este o achiziție unică în aplicație, vândută prin Google Play, la prețul afișat în aplicație.',
-        'Plata este procesată de Google Play, iar rambursările urmează politica de rambursare Google Play. Pentru că descărcarea este conținut digital livrat imediat, la cumpărare ești de acord ca livrarea să înceapă imediat, ceea ce încheie dreptul de retragere de 14 zile din legislația UE privind protecția consumatorilor, odată ce descărcarea a început.',
+        'Plata este procesată de Google Play, iar rambursările urmează politica de rambursare Google Play. Descărcarea unui cântec este conținut digital livrat imediat. Înainte să plătești, aplicația îți cere acordul ca livrarea să înceapă imediat și confirmarea că astfel îți pierzi dreptul de retragere de 14 zile din legislația UE privind protecția consumatorilor; îți confirmăm acest lucru odată cu achiziția. Dacă ceva nu merge cu o achiziție, scrie-ne și te ajutăm.',
+        'Cântecul cumpărat trebuie să funcționeze așa cum este descris. Dacă nu funcționează, ai garanția legală de conformitate pentru conținut digital (OUG 141/2021), iar noi îl reparăm, îl înlocuim sau îți dăm banii înapoi.',
         'Melodiile create de AI sunt marcate ca generate de AI. O melodie cumpărată este a ta, o poți păstra și distribui în scop necomercial. Melodiile create cu „Folosește cuvinte din mesaj” conțin cuvinte scrise de altcineva și sunt doar pentru uz personal.',
       ]],
       ['Conținutul tău', [

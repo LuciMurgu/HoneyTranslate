@@ -1,26 +1,44 @@
 ---
-import { playUrl } from '../config';
-import { ui, type Lang } from '../i18n/ui';
-interface Props { lang: Lang; placement: string; size?: 'md' | 'lg' }
-const { lang, placement, size = 'md' } = Astro.props;
+// The main action. While the Play listing is not public (PLAY_LIVE off), it becomes
+// "Coming soon to Android · Get notified" and jumps to the notify-me form instead of Play's 404.
+import { playUrl, PLAY_LIVE } from '../config';
+import { ui, pathFor, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; placement: string; size?: 'md' | 'lg'; onHome?: boolean }
+const { lang, placement, size = 'md', onHome = false } = Astro.props;
 const t = ui[lang];
 const pad = size === 'lg' ? 'px-5 py-3' : 'px-4 py-2.5';
+const href = PLAY_LIVE ? playUrl(lang, placement) : onHome ? '#notify' : `${pathFor(lang, '')}#notify`;
+const event = PLAY_LIVE ? 'Play Click' : 'Notify Click';
+// Plausible reads the class names (tagged events), Umami reads the data attributes.
+const plausible = `plausible-event-name=${event.replace(' ', '+')} plausible-event-placement=${placement}`;
 ---
 <a
-  href={playUrl(lang, placement)}
-  class={`group inline-flex items-center gap-3 rounded-xl bg-ink text-bg ${pad} no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}
-  data-analytics="play-click"
-  data-placement={placement}
-  rel="noopener"
+  href={href}
+  class={`play-btn group inline-flex items-center gap-3 rounded-xl bg-ink text-bg ${pad} no-underline transition hover:-translate-y-0.5 ${plausible}`}
+  data-umami-event={event}
+  data-umami-event-placement={placement}
+  rel={PLAY_LIVE ? 'noopener' : undefined}
 >
-  <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
-    <path d="M1 1.2 12.4 12 1 22.8c-.3-.2-.5-.6-.5-1.1V2.3c0-.5.2-.9.5-1.1Z" fill="#2BB0E9"/>
-    <path d="M16.2 8.2 12.4 12 1 1.2c.3-.2.8-.3 1.3 0l13.9 7Z" fill="#3BCB76"/>
-    <path d="M16.2 15.8 2.3 23c-.5.2-1 .2-1.3 0L12.4 12l3.8 3.8Z" fill="#F0414F"/>
-    <path d="M20.4 10.4c1 .6 1 2.6 0 3.2l-4.2 2.2L12.4 12l3.8-3.8 4.2 2.2Z" fill="#FFC23C"/>
-  </svg>
+  {PLAY_LIVE ? (
+    <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
+      <path d="M1 1.2 12.4 12 1 22.8c-.3-.2-.5-.6-.5-1.1V2.3c0-.5.2-.9.5-1.1Z" fill="#2BB0E9"/>
+      <path d="M16.2 8.2 12.4 12 1 1.2c.3-.2.8-.3 1.3 0l13.9 7Z" fill="#3BCB76"/>
+      <path d="M16.2 15.8 2.3 23c-.5.2-1 .2-1.3 0L12.4 12l3.8 3.8Z" fill="#F0414F"/>
+      <path d="M20.4 10.4c1 .6 1 2.6 0 3.2l-4.2 2.2L12.4 12l3.8-3.8 4.2 2.2Z" fill="#FFC23C"/>
+    </svg>
+  ) : (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </svg>
+  )}
   <span class="flex flex-col leading-tight text-left">
-    <span class="text-[0.7rem] uppercase tracking-wide opacity-80">{t.playSmall}</span>
-    <span class={`font-semibold ${size === 'lg' ? 'text-lg' : 'text-base'}`}>{t.playBig}</span>
+    <span class="text-[0.7rem] uppercase tracking-wide opacity-80">{PLAY_LIVE ? t.playSmall : t.soonSmall}</span>
+    <span class={`font-semibold ${size === 'lg' ? 'text-lg' : 'text-base'}`}>{PLAY_LIVE ? t.playBig : t.soonBig}</span>
   </span>
 </a>
+
+<style>
+  /* A soft honey glow, so the main action is the brightest thing on screen. */
+  .play-btn { box-shadow: 0 0 0 1px rgba(242,184,91,.35), 0 8px 30px -6px rgba(242,184,91,.45); }
+  .play-btn:hover { box-shadow: 0 0 0 1px rgba(242,184,91,.6), 0 12px 40px -6px rgba(242,184,91,.6); }
+</style>
