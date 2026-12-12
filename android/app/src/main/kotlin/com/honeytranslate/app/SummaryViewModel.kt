@@ -664,6 +664,11 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun findVideo(song: SongPick): PlayResponse =
         settings.api().findVideo(song.title, song.artist, phoneCountry())
 
+    /** YouTube's player refused this video; the server stops offering it. Video id only. */
+    fun reportRefusedVideo(videoId: String, error: Int) {
+        viewModelScope.launch { runCatching { settings.api().reportRefusedVideo(videoId, error) } }
+    }
+
     /** The phone's country (network, then SIM, then language setting), so the video plays here. */
     private fun phoneCountry(): String? {
         val tm = getApplication<android.app.Application>().getSystemService(android.telephony.TelephonyManager::class.java)

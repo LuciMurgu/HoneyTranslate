@@ -181,6 +181,10 @@ data class PlayResponse(
     }
 }
 
+/** Videos YouTube's player refused inside the app. Video ids only. */
+@Serializable
+data class PlayRefused(@SerialName("video_ids") val videoIds: List<String>, val error: Int? = null)
+
 /** A user's report that a summary was wrong or harmful. Mirrors backend SummaryReport. */
 @Serializable
 data class SummaryReport(

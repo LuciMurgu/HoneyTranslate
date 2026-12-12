@@ -49,6 +49,20 @@ class VideoFinder(Protocol):
     def find(self, title: str, artist: str, region: str | None = None) -> VideoMatch | None:
         """An embeddable video of this exact song, playable in `region`, or None when unsure."""
 
+    def refused(self, video_id: str) -> None:
+        """The app's player refused this video (e.g. its owner blocks playback in apps)."""
+
+
+def without(match: VideoMatch | None, refused: set[str]) -> VideoMatch | None:
+    """The match minus videos players have refused; a backup moves up if needed."""
+    if match is None:
+        return None
+    ids = [v for v in (match.video_id, *match.backups) if v not in refused]
+    if not ids:
+        return None
+    channel = match.channel if ids[0] == match.video_id else ""
+    return VideoMatch(ids[0], channel, tuple(ids[1:]))
+
 
 class QuotaExhausted(Exception):
     """The daily search budget is spent; the app falls back to external links."""
@@ -107,6 +121,18 @@ class YouTubeFinder:
         self._cache_size = cache_size
         self._day = self._today()
         self._used = 0
+        # Videos the app's player refused. Owners can block playback inside apps
+        # in ways no API call shows, so the app tells us and we stop offering them.
+        self._refused: OrderedDict[str, None] = OrderedDict()
+
+    def refused(self, video_id: str) -> None:
+        if not VIDEO_ID.match(video_id):
+            return
+        with self._lock:
+            self._refused[video_id] = None
+            self._refused.move_to_end(video_id)
+            if len(self._refused) > 20_000:
+                self._refused.popitem(last=False)
 
     @staticmethod
     def _today() -> int:
@@ -118,7 +144,7 @@ class YouTubeFinder:
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
-                return self._cache[key]
+                return without(self._cache[key], set(self._refused))
             if self._today() != self._day:
                 self._day, self._used = self._today(), 0
             if self._used >= self._daily:
@@ -129,7 +155,7 @@ class YouTubeFinder:
             self._cache[key] = match
             if len(self._cache) > self._cache_size:
                 self._cache.popitem(last=False)
-        return match
+            return without(match, set(self._refused))
 
     def _search(self, title: str, artist: str, region: str | None) -> VideoMatch | None:
         params = {
@@ -197,7 +223,7 @@ class YouTubeFinder:
         return [m for m in matches if _can_play(info.get(m.video_id), region)]
 
 
-MAX_CANDIDATES = 4
+MAX_CANDIDATES = 5
 
 
 def _can_play(item: dict | None, region: str | None) -> bool:

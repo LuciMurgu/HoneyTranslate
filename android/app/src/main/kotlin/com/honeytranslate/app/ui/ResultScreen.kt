@@ -80,7 +80,7 @@ fun ResultScreen(state: UiState, entryId: String, viewModel: SummaryViewModel, f
     var menu by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) }
     // One player per result screen; it stops when the screen closes.
-    val playback = remember(entryId) { SongPlayback(viewModel::findVideo) }
+    val playback = remember(entryId) { SongPlayback(viewModel::findVideo, viewModel::reportRefusedVideo) }
 
     Scaffold(
         containerColor = Color.Transparent,

@@ -77,6 +77,11 @@ class HoneyApi(
             json.decodeFromString(PlayResponse.serializer(), body)
         }
 
+    /** Tells the server its video wouldn't play in the app (video id and player error code only). */
+    suspend fun reportRefusedVideo(videoId: String, error: Int) {
+        authed("/v1/play/refused", json.encodeToString(PlayRefused.serializer(), PlayRefused(listOf(videoId), error))) { }
+    }
+
     /** Whether this server can make songs from a message (the app hides the button if not). */
     suspend fun songOptions(): SongOptions =
         authed("/v1/song/options", "{}") { body -> json.decodeFromString(SongOptions.serializer(), body) }
