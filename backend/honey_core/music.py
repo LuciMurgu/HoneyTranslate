@@ -165,8 +165,22 @@ class MusicBrainzCatalog:
 
     def _search(self, title: str, artist: str) -> CatalogMatch | None:
         query = f'recording:"{_lucene_escape(title)}" AND artist:"{_lucene_escape(artist)}"'
-        self._throttle()
-        r = self._http.get("/recording", params={"query": query, "fmt": "json", "limit": 10})
+        params = {"query": query, "fmt": "json", "limit": 10}
+        # MusicBrainz answers 503 when an IP goes over its rate (common on shared hosting
+        # IPs): wait a moment and try once more before giving up on this song.
+        for attempt in range(2):
+            self._throttle()
+            try:
+                r = self._http.get("/recording", params=params)
+            except httpx.TimeoutException:
+                if attempt:
+                    raise
+                time.sleep(1.5)
+                continue
+            if r.status_code in (429, 503) and not attempt:
+                time.sleep(1.5)
+                continue
+            break
         r.raise_for_status()
         best: CatalogMatch | None = None
         best_date = "9999"
@@ -249,6 +263,8 @@ def clean_translation(text: str, limit: int = 140) -> str:
     """One plain line: no quote marks (so no quoted lyrics), no advice, bounded length."""
     text, _ = strip_advice(_QUOTES.sub("", text).strip())
     text = " ".join(text.split())
+    if len(text) < 8 or " " not in text:  # a stray token ("x") is not a translation
+        return ""
     if len(text) > limit:
         text = text[: limit - 1].rsplit(" ", 1)[0] + "…"
     return text
@@ -297,9 +313,9 @@ def _verify(
             continue
         try:
             match = catalog.find(idea.title, idea.artist)
-        except Exception:  # network, rate limit, bad JSON: music is optional
+        except Exception:  # network, rate limit, bad JSON: try the next idea
             log.warning("music catalog lookup failed", exc_info=True)
-            break
+            continue
         if match is None:
             continue
         found.append(Candidate(idea, match))
@@ -351,18 +367,124 @@ def _choose(
     return picks
 
 
+# Hand-checked songs for when the catalog can't confirm Claude's ideas in time.
+# (title, artist, year, valence, arousal, what it's about in English, in Romanian)
+FALLBACK: dict[str, dict[str, list[tuple[str, str, str, float, float, str, str]]]] = {
+    "message_song": {
+        "ache": [
+            ("Someone Like You", "Adele", "2011", -0.6, -0.2,
+             "Accepting that someone has moved on, while still aching for them.",
+             "Acceptarea că cineva a mers mai departe, deși încă doare."),
+            ("Everybody Hurts", "R.E.M.", "1992", -0.5, -0.4,
+             "Everyone goes through dark days, and no one is alone in them.",
+             "Toată lumea trece prin zile grele și nimeni nu e singur în ele."),
+            ("The Night We Met", "Lord Huron", "2015", -0.6, -0.3,
+             "Wishing to go back to a time with someone who is now missed.",
+             "Dorința de a te întoarce la un timp cu cineva care îți lipsește."),
+        ],
+        "heat": [
+            ("Rolling in the Deep", "Adele", "2010", -0.3, 0.8,
+             "Hurt turned into fierce anger at someone who broke trust.",
+             "Durere transformată în furie față de cineva care a trădat încrederea."),
+            ("Since U Been Gone", "Kelly Clarkson", "2004", 0.1, 0.9,
+             "Frustration with a partner, and relief at finally being free.",
+             "Frustrare față de un partener și ușurarea de a fi în sfârșit liber."),
+            ("You Oughta Know", "Alanis Morissette", "1995", -0.4, 0.9,
+             "Raw anger at being left and replaced.",
+             "Furie fără filtru pentru că ai fost părăsit și înlocuit."),
+        ],
+        "love": [
+            ("Make You Feel My Love", "Adele", "2008", 0.7, -0.2,
+             "Promising steady love and comfort through hard times.",
+             "Promisiunea unei iubiri statornice și a alinării în vremuri grele."),
+            ("Lucky", "Jason Mraz", "2008", 0.8, 0.0,
+             "Feeling lucky to be in love with your best friend.",
+             "Norocul de a fi îndrăgostit de cel mai bun prieten."),
+            ("Just the Way You Are", "Bruno Mars", "2010", 0.9, 0.4,
+             "Telling someone they are perfect exactly as they are.",
+             "A-i spune cuiva că e perfect exact așa cum este."),
+        ],
+        "balance": [
+            ("Let It Be", "The Beatles", "1970", 0.3, -0.5,
+             "Finding peace by letting hard things be in troubled times.",
+             "Liniștea găsită lăsând lucrurile grele să fie, în vremuri tulburi."),
+            ("The Sound of Silence", "Simon & Garfunkel", "1964", -0.2, -0.5,
+             "Loneliness and people failing to really talk to each other.",
+             "Singurătatea și oamenii care nu reușesc să vorbească cu adevărat."),
+        ],
+    },
+    "gentle_song": {
+        "love": [
+            ("Lean on Me", "Bill Withers", "1972", 0.7, 0.1,
+             "Offering to be there and carry part of the load.",
+             "Oferta de a fi acolo și de a duce o parte din greutate."),
+            ("You've Got a Friend", "Carole King", "1971", 0.7, -0.2,
+             "Whenever you need someone, a friend will come.",
+             "Oricând ai nevoie de cineva, un prieten va veni."),
+            ("Here Comes the Sun", "The Beatles", "1969", 0.8, 0.2,
+             "After a long cold stretch, warmth and light are returning.",
+             "După o perioadă lungă și rece, căldura și lumina se întorc."),
+        ],
+    },
+    "after_song": {
+        "balance": [
+            ("Holocene", "Bon Iver", "2011", 0.2, -0.7,
+             "Feeling small in a vast world, and finding peace in that.",
+             "Senzația că ești mic într-o lume vastă și liniștea găsită în asta."),
+            ("Pink Moon", "Nick Drake", "1972", 0.1, -0.6,
+             "A quiet, gentle song about change that comes to everyone.",
+             "Un cântec liniștit despre schimbarea care vine pentru toți."),
+            ("Fade Into You", "Mazzy Star", "1993", 0.0, -0.7,
+             "A slow, dreamy wish to be close to someone.",
+             "O dorință lentă și visătoare de a fi aproape de cineva."),
+        ],
+    },
+}
+
+
+def fallback_picks(
+    slot: Slot, vibe: str, language: str, used: list[str], keep: IdeaFilter | None = None
+) -> list[SongPick]:
+    """Up to KEEP[slot] hand-checked songs for a slot, nearest vibe first, none already used."""
+    table = FALLBACK[slot]
+    rows = table.get(vibe) or next(iter(table.values()))
+    if vibe in table:
+        rows = rows + [r for v, rs in table.items() if v != vibe for r in rs]
+    picks: list[SongPick] = []
+    for title, artist, year, valence, arousal, en, ro in rows:
+        if any(titles_match(title, u) for u in used):
+            continue
+        idea = SongIdea(title=title, artist=artist, why="", translation=ro if language == "ro" else en,
+                        valence=valence, arousal=arousal, arc=[])
+        if keep is not None and not keep(slot, idea):
+            continue
+        spotify, youtube = play_links(title, artist)
+        peak, mix = vibe_profile(valence, arousal)
+        picks.append(SongPick(
+            title=title, artist=artist, year=year, why="", translation=idea.translation,
+            vibe=peak, vibe_mix=mix, valence=valence, arousal=arousal,
+            spotify_url=spotify, youtube_music_url=youtube,
+            source_url="https://musicbrainz.org/search?type=recording&query=" + quote_plus(f"{title} {artist}"),
+        ))
+        if len(picks) >= KEEP[slot]:
+            break
+    return picks
+
+
 def pick_songs(
     catalog: MusicCatalog,
     ideas: MusicIdeas,
     language: str = "en",
-    budget_s: float = 12.0,
+    budget_s: float = 15.0,
     ranker: SongRanker | None = None,
     context: MatchContext | None = None,
     keep: IdeaFilter | None = None,
+    fill: bool = False,
 ) -> MusicPicks | None:
     """Verify Claude's ideas and keep a few real songs per manner. None if nothing verified.
 
     `keep(slot, idea)` can drop ideas before they are looked up (see taste.allowed).
+    `fill=True` fills a choice the catalog couldn't confirm with a hand-checked song.
     """
     deadline = time.monotonic() + budget_s
     # Avoid recommending the top message_song idea again in another manner.
@@ -380,6 +502,19 @@ def pick_songs(
         message_songs, gentle_songs, after = first.result(), gentle.result(), second.result()
     gentle_songs = [g for g in gentle_songs if not any(titles_match(g.title, m.title) for m in message_songs)]
     calm_songs = [a for a in after if not any(titles_match(a.title, m.title) for m in message_songs + gentle_songs)]
+    # Music is the heart of the app: a choice must never come back empty because the
+    # catalog was slow or rate-limited. Then a known song, checked by hand, fills it.
+    used = [p.title for p in message_songs + gentle_songs + calm_songs]
+    if fill and not message_songs:
+        first = ideas.message_song[0] if ideas.message_song else None
+        vibe = vibe_profile(first.valence, first.arousal)[0] if first else "ache"
+        message_songs = fallback_picks("message_song", vibe, language, used, keep)
+        used += [p.title for p in message_songs]
+    if fill and not gentle_songs:
+        gentle_songs = fallback_picks("gentle_song", "love", language, used, keep)
+        used += [p.title for p in gentle_songs]
+    if fill and not calm_songs:
+        calm_songs = fallback_picks("after_song", "balance", language, used, keep)
     after_song = calm_songs[0] if calm_songs else None
     if not (message_songs or gentle_songs or after_song):
         return None

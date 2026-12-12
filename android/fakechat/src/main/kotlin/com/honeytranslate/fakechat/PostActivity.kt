@@ -24,7 +24,11 @@ class PostActivity : Activity() {
             .setConversationTitle(if (group) "Family group" else who)
             .setGroupConversation(group)
         val start = System.currentTimeMillis() - texts.size * 1000L
-        texts.forEachIndexed { i, t -> style.addMessage(t, start + i * 1000L, them) }
+        // "me:" marks a message the phone's owner wrote (no person, as WhatsApp does).
+        texts.forEachIndexed { i, t ->
+            if (t.startsWith("me:")) style.addMessage(t.removePrefix("me:"), start + i * 1000L, null as Person?)
+            else style.addMessage(t, start + i * 1000L, them)
+        }
         val n = Notification.Builder(this, "chats")
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setContentTitle(who)

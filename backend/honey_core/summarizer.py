@@ -136,6 +136,7 @@ class Summarizer:
                 ranker=ranker,
                 context=context,
                 keep=lambda slot, idea: allowed(slot, idea, taste),
+                fill=True,
             )
         return result
 

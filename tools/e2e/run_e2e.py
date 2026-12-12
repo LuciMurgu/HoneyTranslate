@@ -117,7 +117,8 @@ def find(nodes: list[Node], pattern: str, exact: bool = False) -> Node | None:
 def dismiss_anr(nodes: list[Node]) -> bool:
     """The emulator's own apps (often the launcher) sometimes stall right after boot."""
     if any("isn't responding" in n.label for n in nodes):
-        w = find(nodes, "Wait", exact=True)
+        # "Close app" ends the stalled launcher for good; "Wait" can bring the box straight back.
+        w = find(nodes, "Close app", exact=True) or find(nodes, "Wait", exact=True)
         if w:
             print("  (dismissed a system 'isn't responding' dialog)", flush=True)
             tap_node(w)
@@ -207,12 +208,29 @@ def back() -> None:
     time.sleep(1.2)
 
 
+SUMMARIES: dict[str, dict] = {}
+
+
+def note_summaries(nodes: list[Node], fname: str) -> None:
+    """Remembers each open summary on screen (who, feeling line, summary, label) for the
+    report, so the AI's wording can be judged without opening every screenshot."""
+    labels = [n.label for n in nodes if n.label]
+    for i, t in enumerate(labels):
+        if t.startswith(("This is an AI-generated summary", "Acesta este un rezumat")) and i >= 2:
+            summary, feeling = labels[i - 1], labels[i - 2]
+            who = labels[i - 4] if i >= 4 else "?"
+            key = f"{who}|{summary[:60]}"
+            SUMMARIES.setdefault(key, {"who": who, "feeling": feeling, "summary": summary, "screenshot": fname})
+
+
 def shot(name: str) -> str:
     SHOT_N[0] += 1
     fname = f"{SHOT_N[0]:02d}-{name}.png"
     data = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout
     (OUT / fname).write_bytes(data)
-    TEXT_LOG.append(f"\n## {fname}\n" + "\n".join(f"  {t}" for t in texts()))
+    nodes = dump()
+    note_summaries(nodes, fname)
+    TEXT_LOG.append(f"\n## {fname}\n" + "\n".join(f"  {t}" for t in texts(nodes)))
     return fname
 
 
@@ -404,7 +422,16 @@ def main() -> int:
         sh(f"am start -W -n {ACTIVITY}")
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))
-        field = next((n for n in dump() if n.cls.endswith("EditText")), None)
+        field = None
+        for _ in range(6):  # the emulator's launcher sometimes pops an "isn't responding" box here
+            nodes = dump()
+            if dismiss_anr(nodes):
+                time.sleep(2)
+                continue
+            field = next((n for n in nodes if n.cls.endswith("EditText")), None)
+            if field:
+                break
+            time.sleep(2)
         assert field, "no name field"
         tap_node(field)
         clear_field()
@@ -500,7 +527,7 @@ def main() -> int:
         n = wait_for("Alex", timeout=5)
         # Tap our notification (the one mentioning intensity) to open the summary.
         nodes = dump()
-        target = next((x for x in nodes if "intensity" in x.label.lower()), None) or n
+        target = next((x for x in nodes if "/10" in x.label or "intensity" in x.label.lower() or "AI summary" in x.label), None) or n
         assert target, "notification not visible in the shade"
         tap_node(target)
         time.sleep(2)
@@ -570,24 +597,31 @@ def main() -> int:
             note(rec, "skipped on the live server (each sung song costs money)")
             return
         ensure_home()
-        nodes = dump()
-        row = find(nodes, "Sample conversation", exact=True)
-        if row and not find(nodes, "Report", exact=True):
-            tap_node(row)
+        # Open the sample conversation's row (it sits below Alex's open message).
+        row = None
+        for _ in range(6):
+            row = find(dump(), "Sample conversation", exact=True)
+            if row:
+                break
+            swipe_up()
+        assert row, "sample conversation row not found"
+        tap_node(row)
+        time.sleep(1)
         # The earlier "No words" is remembered: switch this one to words in its choices.
-        sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=8)
+        sub = None
+        for _ in range(4):
+            sub = wait_for("AI-made from this message, instrumental", "AI-made from this message, with words", timeout=3)
+            if sub:
+                break
+            swipe_up()
         assert sub, "no Make a song row"
         if "instrumental" in sub.label:
+            # One tap on the line flips this song to words.
             tap_node(sub)
-            w = wait_for("With words", timeout=6, exact=True)
-            assert w, "no 'With words' choice"
-            tap_node(w)
+            w = wait_for("AI-made from this message, with words", timeout=6)
             rec["shots"].append(shot("song-choices"))
-            creates = [n for n in dump() if n.label == "Create"]
-            assert creates, "no Create in the choices"
-            tap_node(max(creates, key=lambda n: n.bounds[1]))
-        else:
-            tap("Create", exact=True)
+            assert w, "tapping 'instrumental · Change' didn't switch the song to words"
+        tap("Create", exact=True)
         if wait_for("Sing it with words?", timeout=5):
             tap("Sing it", exact=True)
         sung = wait_for("Show the words", "Hide the words", timeout=90)
@@ -801,6 +835,10 @@ def write_report(mode: str) -> None:
         res = "PASS" if r["ok"] else "**FAIL**"
         notes = "; ".join(r["notes"] + ([r["error"]] if r.get("error") else []) + (["CRASH"] if r.get("crash") else []))
         lines.append(f"| {r['step']} | {res} | {notes.replace('|', '/')} |")
+    if SUMMARIES:
+        lines += ["", "## Summaries the app showed", ""]
+        for v in SUMMARIES.values():
+            lines += [f"**{v['who']}** ({v['screenshot']})", f"> {v['feeling']}", f"> {v['summary']}", ""]
     (OUT / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

@@ -54,7 +54,9 @@ def test_no_music_next_to_safety_concern():
 
 def test_catalog_failure_never_breaks_the_summary():
     result = Summarizer(client=FakeClient(), music_catalog=FakeCatalog(fail=True)).summarize(REQ)
-    assert result.summary and result.music is None
+    # The summary still arrives, and every choice still has a (hand-checked) song.
+    assert result.summary and result.music is not None
+    assert result.music.message_songs and result.music.gentle_songs and result.music.calm_songs
 
 
 def test_advice_in_why_is_removed():
@@ -223,3 +225,52 @@ def test_too_dark_gentle_songs_are_skipped():
 
     assert not allowed("gentle_song", idea("Dark", "X", valence=-0.95), None)
     assert allowed("after_song", idea("Dark", "X", valence=-0.95), None)
+
+
+def test_fill_gives_every_choice_a_song_when_the_catalog_is_down():
+    ideas = MusicIdeas(
+        message_song=[idea(title="Unknown A", artist="Nobody", valence=-0.3, arousal=0.8)],
+        gentle_song=[idea(title="Unknown B", artist="Nobody")],
+        after_song=[idea(title="Unknown C", artist="Nobody")],
+    )
+    picks = pick_songs(FakeCatalog(fail=True), ideas, fill=True)
+    assert picks.message_songs and picks.gentle_songs and picks.calm_songs
+    titles = [p.title for p in picks.message_songs + picks.gentle_songs + picks.calm_songs]
+    assert len(titles) == len(set(titles))
+    # A heated message gets a heated known song first.
+    assert picks.message_songs[0].vibe == "heat"
+    assert picks.after_song is picks.calm_songs[0] or picks.after_song == picks.calm_songs[0]
+
+
+def test_fill_speaks_romanian_and_respects_taste_filter():
+    ideas = MusicIdeas(message_song=[], gentle_song=[], after_song=[])
+    picks = pick_songs(FakeCatalog(fail=True), ideas, language="ro", fill=True,
+                       keep=lambda slot, i: i.title != "Holocene")
+    assert all("Holocene" != p.title for p in picks.calm_songs)
+    assert "ă" in picks.calm_songs[0].translation or "ș" in picks.calm_songs[0].translation or "î" in picks.calm_songs[0].translation
+
+
+def test_stray_translation_is_dropped():
+    from honey_core.music import clean_translation
+    assert clean_translation("x") == ""
+    assert clean_translation("Feeling unstoppable and on top of the world.") != ""
+
+
+def test_musicbrainz_busy_is_retried_once():
+    import httpx
+    from honey_core.music import MusicBrainzCatalog
+
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"recordings": [{
+            "id": "r1", "score": 100, "title": "Holocene", "first-release-date": "2011-06-17",
+            "artist-credit": [{"name": "Bon Iver"}]}]})
+
+    client = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler))
+    cat = MusicBrainzCatalog(client=client, min_interval=0)
+    match = cat.find("Holocene", "Bon Iver")
+    assert match and match.title == "Holocene" and len(calls) == 2

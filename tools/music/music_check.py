@@ -1,0 +1,122 @@
+"""Live music check: what songs does the real server return for a few made-up messages?
+
+Runs in .github/workflows/music-check.yml against HONEY_SERVER_URL with HONEY_APP_KEY.
+Prints and writes music-report.md: per message, the songs for Feel it (message_songs),
+Lift me (gentle_songs) and Calm me (calm_songs), timing, and what Play returns.
+All messages are made up.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import urllib.request
+
+URL = os.environ["HONEY_SERVER_URL"].rstrip("/")
+KEY = os.environ["HONEY_APP_KEY"]
+
+CASES = {
+    "EN hurt (plans)": ["I waited at the restaurant for forty minutes and you didn't text.",
+                        "This is the third time this month and I'm starting to feel like an afterthought.",
+                        "I'm not trying to fight, I just need to know I matter to you.",
+                        "Please call me when you see this, I don't want to sleep feeling like this."],
+    "EN angry": ["I am so done with this. You promised you'd handle the rent and you didn't.",
+                 "Now the landlord is calling ME and I look like an idiot.",
+                 "Every single time I trust you with something it blows up in my face.",
+                 "Don't text me tonight. I'm too angry to talk."],
+    "EN joyful": ["I GOT THE JOB!!! I can't believe it, after all those interviews!",
+                  "I wanted you to be the first to know, you believed in me when I didn't.",
+                  "Let's celebrate this weekend, dinner is on me, anywhere you want!",
+                  "Honestly I'm shaking, I'm so happy right now."],
+    "EN grief": ["Grandma passed away this morning. I keep picking up the phone to call her.",
+                 "I don't know how to tell the kids yet.",
+                 "Everything in the house smells like her cooking still.",
+                 "I just needed to say it to someone."],
+    "RO dor": ["Mi-e tare dor de tine. De când ai plecat la Londra casa e prea liniștită.",
+               "Mă uit la pozele noastre în fiecare seară și nu știu dacă e bine sau rău.",
+               "Știu că ai ales asta pentru carieră, dar uneori simt că am rămas în urmă.",
+               "Sună-mă când poți, chiar și cinci minute."],
+    "RO supărare": ["Nu pot să cred că ai uitat iar de ziua mamei mele.",
+                    "Ți-am zis de trei ori săptămâna asta și tot ai uitat.",
+                    "Nu e vorba de cadou, e vorba că nu pare să-ți pese de familia mea.",
+                    "Am nevoie să vorbim serios când ajungi acasă."],
+}
+
+
+def post(path: str, body: dict, token: str | None = None, timeout: int = 180) -> tuple[int, dict]:
+    req = urllib.request.Request(URL + path, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "X-Honey-Key": KEY,
+                                          **({"Authorization": f"Bearer {token}"} if token else {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except Exception:  # noqa: BLE001
+            return e.code, {}
+
+
+def songs(lst) -> str:
+    return "; ".join(f"{s['title']} — {s['artist']}" for s in (lst or [])) or "**(none)**"
+
+
+def main() -> int:
+    for _ in range(18):
+        try:
+            urllib.request.urlopen(URL + "/health", timeout=20).read()
+            break
+        except Exception:  # noqa: BLE001
+            time.sleep(10)
+    code, reg = post("/v1/register", {})
+    token = reg.get("token")
+    lines = ["# Live music check", "", f"register: {code}", ""]
+    code, opts = post("/v1/song/options", {}, token)
+    lines.append(f"Make a song options: {code} {json.dumps(opts)[:300]}")
+    lines += ["", "| Message | Lang | Feel it | Lift me | Calm me | Seconds |", "|---|---|---|---|---|---|"]
+    first_song = None
+    empty = 0
+    for name, msgs in CASES.items():
+        t0 = time.time()
+        code, res = post("/v1/summarize", {"messages": [{"sender": "them", "text": m} for m in msgs],
+                                           "sender_name": "Alex"}, token)
+        dt = round(time.time() - t0, 1)
+        if code != 200:
+            lines.append(f"| {name} | | HTTP {code} {json.dumps(res)[:120]} | | | {dt} |")
+            continue
+        music = res.get("music") or {}
+        if not music:
+            lines.append(f"| {name} | {res.get('language')} | music: null (safety={res.get('mentions_safety_concern')}) | | | {dt} |")
+        ms, gs, cs = music.get("message_songs"), music.get("gentle_songs"), music.get("calm_songs")
+        empty += sum(1 for x in (ms, gs, cs) if not x)
+        first_song = first_song or (ms or gs or cs or [None])[0]
+        lines.append(f"| {name} | {res.get('language')} ({res.get('served_by', '')}) | {songs(ms)} | {songs(gs)} | {songs(cs)} | {dt} |")
+        if (ms or gs or cs):
+            s = (ms or gs or cs)[0]
+            lines.append(f"|  | | translation: {s.get('translation', '')[:140]} | links: {s.get('spotify_url', '')[:60]} | | |")
+    if first_song:
+        code, play = post("/v1/play", {"title": first_song["title"], "artist": first_song["artist"]}, token)
+        lines += ["", f"Play '{first_song['title']}': {code} {json.dumps(play)}"]
+    lines += ["", f"Empty choices: {empty} of {3 * len(CASES)}"]
+    if opts.get("instrumental_available"):
+        t0 = time.time()
+        code, song = post("/v1/song", {"intensity": 7, "emotions": ["hurt", "lonely"], "style": "piano",
+                                       "after_goal": "calm", "language": "en"}, token, timeout=300)
+        size = len(song.get("audio_b64", "")) * 3 // 4
+        lines += ["", f"One instrumental: HTTP {code} in {round(time.time() - t0, 1)} s, {size // 1024} KB "
+                      f"{song.get('mime')}, {song.get('duration_s')} s, '{song.get('describe')}', model {song.get('model')}"
+                      + ("" if code == 200 else f" {json.dumps(song)[:200]}")]
+        if code == 200:
+            import base64
+            open("instrumental-sample." + ("mp3" if "mpeg" in (song.get("mime") or "") else "wav"), "wb").write(
+                base64.b64decode(song["audio_b64"]))
+    out = "\n".join(lines)
+    print(out)
+    open("music-report.md", "w").write(out + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

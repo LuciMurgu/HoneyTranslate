@@ -124,10 +124,18 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     } else if (simple) {
+                        // One tap flips words on or off for this song, so an earlier "No words"
+                        // is never a dead end.
                         Text(
-                            if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
+                            (if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental") +
+                                if (canChooseWords) " · Change" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = if (!canChooseWords) Modifier else Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClickLabel = if (sings) "Make it instrumental" else "Make it with words") { words = !sings }
+                                .heightIn(min = 32.dp)
+                                .padding(vertical = 6.dp),
                         )
                     } else {
                         Text(
@@ -350,7 +358,7 @@ private fun SongChoices(
                 }
             }
             if (messageWords != null && w != false) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.switchRow(checked = messageWords, onChange = onMessageWords).fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Use words from the message", style = MaterialTheme.typography.bodyMedium)
                         Text(
@@ -359,7 +367,7 @@ private fun SongChoices(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = messageWords, onCheckedChange = onMessageWords)
+                    Switch(checked = messageWords, onCheckedChange = null)
                 }
             }
             Text(
