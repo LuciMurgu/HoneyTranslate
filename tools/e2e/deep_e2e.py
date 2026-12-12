@@ -179,6 +179,8 @@ def audit_screen(rec: dict, name: str) -> tuple[int, int]:
     nodes = dump()
     dp = density() / 160
     min_px = int(48 * dp) - 2
+    m = re.findall(r"(\d+)x(\d+)", sh("wm size"))
+    screen_h = int(m[-1][1]) if m else 2400
     unlabelled, small = [], []
     for n in nodes:
         if not n.clickable or n.cls.endswith("EditText"):
@@ -190,7 +192,8 @@ def audit_screen(rec: dict, name: str) -> tuple[int, int]:
         inside = [m for m in nodes if m.label and m.bounds[0] >= x1 and m.bounds[2] <= x2 and m.bounds[1] >= y1 and m.bounds[3] <= y2]
         if not n.label and not inside:
             unlabelled.append(f"{n.cls.split('.')[-1]} at {n.bounds}")
-        if (w < min_px or h < min_px) and (n.label or inside):
+        clipped = y2 >= screen_h - int(60 * dp) or y1 <= int(80 * dp)  # cut by the screen edge or bars
+        if (w < min_px or h < min_px) and (n.label or inside) and not clipped:
             small.append(f"'{(n.label or inside[0].label)[:30]}' {int(w / dp)}x{int(h / dp)} dp")
     if unlabelled:
         note(rec, f"{name}: {len(unlabelled)} tappable thing(s) with no label: " + "; ".join(unlabelled[:4]))
