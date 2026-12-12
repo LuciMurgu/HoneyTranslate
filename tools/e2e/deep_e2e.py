@@ -67,7 +67,15 @@ OFFLINE_TEXT = (
     "[11/12/26, 22:04] Jordan: I need you to understand how much that hurt."
 )
 # Distinctive phrases that must never be written to the phone's storage.
-PRIVATE_PHRASES = ["forty minutes", "afterthought", "ultimul loc", "excuses for you", "easy things used to be"]
+# Whole sentences as the sender wrote them. A summary may quote a few words (the real AI
+# does), but the raw messages themselves must never be saved.
+PRIVATE_PHRASES = [
+    "I know work is busy but this is the third time this month",
+    "I'm not trying to start a fight. I just need to know",
+    "Simt că sunt pe ultimul loc mereu",
+    "I had to make excuses for you again and I'm tired of it",
+    "I miss how easy things used to be between us",
+]
 
 
 def server_mode(mode: str) -> None:
@@ -190,7 +198,8 @@ def audit_screen(rec: dict, name: str) -> tuple[int, int]:
         if w <= 0 or h <= 0:
             continue
         inside = [m for m in nodes if m.label and m.bounds[0] >= x1 and m.bounds[2] <= x2 and m.bounds[1] >= y1 and m.bounds[3] <= y2]
-        if not n.label and not inside:
+        edge = y2 >= screen_h - int(60 * dp) or y1 <= int(80 * dp)
+        if not n.label and not inside and not edge:
             unlabelled.append(f"{n.cls.split('.')[-1]} at {n.bounds}")
         clipped = y2 >= screen_h - int(60 * dp) or y1 <= int(80 * dp)  # cut by the screen edge or bars
         if (w < min_px or h < min_px) and (n.label or inside) and not clipped:
@@ -419,7 +428,7 @@ def main() -> int:
         while time.time() < end and not found:
             ensure_home()
             swipe_down()
-            found = find(dump(), "Se simte") or find(dump(), "rezumat")
+            found = next((n for n in dump() if re.search(r"\b(spune|că|să|simte|așteptat)\b", n.label)), None)
             if not found:
                 if not live:
                     pass

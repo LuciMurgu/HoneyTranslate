@@ -117,7 +117,8 @@ def find(nodes: list[Node], pattern: str, exact: bool = False) -> Node | None:
 def dismiss_anr(nodes: list[Node]) -> bool:
     """The emulator's own apps (often the launcher) sometimes stall right after boot."""
     if any("isn't responding" in n.label for n in nodes):
-        w = find(nodes, "Wait", exact=True)
+        # "Close app" ends the stalled launcher for good; "Wait" can bring the box straight back.
+        w = find(nodes, "Close app", exact=True) or find(nodes, "Wait", exact=True)
         if w:
             print("  (dismissed a system 'isn't responding' dialog)", flush=True)
             tap_node(w)
