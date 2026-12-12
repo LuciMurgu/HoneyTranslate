@@ -155,6 +155,25 @@ def main() -> int:
         rec["shots"].append(shot("screenshot-result"))
         assert ok, "no summary of Alex's screenshot"
 
+    @step("Bring in messages: copy in WhatsApp, come back, one tap to paste")
+    def copy_handoff(rec):
+        r.ensure_home()
+        tap("More", exact=True)
+        tap("A past message", exact=True)
+        assert wait_for("Open WhatsApp to copy", timeout=6), "no 'Open WhatsApp to copy'"
+        body = " ".join(r.texts())
+        assert "tap Copy" in body and "Paste what I copied" in body, "copy steps not explained"
+        assert "Honey Test" in body, "steps don't name Honey Test"
+        rec["shots"].append(shot("bring-in-howto"))
+        tap("Open WhatsApp to copy", exact=True)
+        time.sleep(2)
+        if r.foreground_pkg() != PKG:
+            note(rec, f"opened {r.foreground_pkg()}")
+            sh(f"am start -n {r.ACTIVITY}")  # like switching back with Recents
+        assert wait_for("Copied them in WhatsApp?", timeout=8), "no paste offer after coming back"
+        rec["shots"].append(shot("back-from-whatsapp"))
+        r.back()
+
     @step("Song picks: Calm me / Feel it / Lift me, play one in the app")
     def picks(rec):
         r.ensure_home()
@@ -285,7 +304,7 @@ def main() -> int:
         assert wait_for("Jordan", timeout=5), "history lost after relaunch"
         rec["shots"].append(shot("after-relaunch"))
 
-    for fn in (install, first_run, paste, share_text, share_sheet, export_en, screenshot, picks,
+    for fn in (install, first_run, paste, share_text, share_sheet, export_en, screenshot, copy_handoff, picks,
                make_song, sung, settings, relaunch):
         try:
             fn()
