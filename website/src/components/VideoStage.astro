@@ -1,0 +1,87 @@
+---
+// "Kitchen opera": the 40-second film, on a lit stage between red curtains.
+// Click to play, with sound. Nothing loads but the poster until then, and it never autoplays.
+import type { Lang } from '../i18n/ui';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = {
+  en: {
+    kicker: 'A kitchen opera',
+    title: 'Same energy. Better translation.',
+    play: 'Play the kitchen opera, 40 seconds, with sound',
+    label: 'Animated film, 40 seconds: an argument in a kitchen turns into an opera, then both people smile.',
+  },
+  ro: {
+    kicker: 'O operă în bucătărie',
+    title: 'Aceeași energie. O traducere mai bună.',
+    play: 'Pornește opera din bucătărie, 40 de secunde, cu sunet',
+    label: 'Film animat, 40 de secunde: o ceartă în bucătărie devine operă, apoi amândoi zâmbesc.',
+  },
+}[lang];
+---
+<div class="stage-band relative isolate bg-bg pb-20 pt-24">
+<div class="valance absolute inset-x-0 top-0 z-10" aria-hidden="true"></div>
+<section class="stage relative isolate mx-auto max-w-6xl px-5" aria-labelledby="stage-title">
+  <p data-reveal class="text-center font-sans text-sm uppercase tracking-[0.25em] text-accent-text">{c.kicker}</p>
+  <h2 data-reveal id="stage-title" class="mx-auto mt-4 max-w-3xl text-center text-[clamp(2rem,5vw,3.6rem)] leading-[1.05]">{c.title}</h2>
+
+  <div data-reveal class="stage-frame relative mt-10">
+    <div class="spot absolute -inset-x-10 -top-16 bottom-0 -z-10" aria-hidden="true"></div>
+    <div class="curtain curtain-l" aria-hidden="true"></div>
+    <div class="curtain curtain-r" aria-hidden="true"></div>
+    <div class="screen relative overflow-hidden rounded-[1.4rem]">
+      <video
+        class="block aspect-video h-auto w-full bg-[#2a1d33]"
+        preload="none"
+        playsinline
+        poster="/video/kitchen-opera-poster.jpg"
+        aria-label={c.label}
+        width="1280"
+        height="720"
+      >
+        <source src="/video/kitchen-opera-720.mp4" type="video/mp4" />
+      </video>
+      <button type="button" class="play absolute inset-0 grid place-items-center plausible-event-name=Video+Play" data-umami-event="Video Play" aria-label={c.play}>
+        <span class="play-dot grid h-20 w-20 place-items-center rounded-full sm:h-24 sm:w-24" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 14 14"><path d="M3.5 2.2v9.6a.6.6 0 0 0 .9.5l7.7-4.8a.6.6 0 0 0 0-1L4.4 1.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/></svg>
+        </span>
+        <span class="absolute bottom-4 right-5 rounded-full bg-black/55 px-3 py-1 text-xs text-white/90" aria-hidden="true">0:40 · ♪</span>
+      </button>
+    </div>
+    <div class="floor" aria-hidden="true"></div>
+  </div>
+</section>
+</div>
+
+<style>
+  /* Warm spotlight from above, like the film's stage. */
+  .stage-band { background: radial-gradient(60% 50% at 50% 0%, rgba(255,214,150,.10), transparent 70%), var(--c-bg); }
+  .spot { background: radial-gradient(40% 55% at 50% 0%, rgba(255,214,140,.22), transparent 70%), radial-gradient(70% 60% at 50% 60%, rgba(178,34,52,.18), transparent 70%); filter: blur(10px); }
+  .screen { box-shadow: 0 0 0 1px rgba(242,184,91,.35), 0 30px 80px -20px rgba(0,0,0,.8), 0 0 120px -30px rgba(242,184,91,.35); }
+  /* Velvet curtains peeking in at the sides (hidden on small screens, where every pixel goes to the film). */
+  .curtain { position: absolute; top: -1.5rem; bottom: -1rem; width: 7%; z-index: 2; pointer-events: none; display: none;
+    background: repeating-linear-gradient(90deg, #7d1023 0 14px, #a8182f 14px 24px, #8e1428 24px 34px); border-radius: 0 0 40% 40%;
+    box-shadow: inset 0 -30px 40px rgba(0,0,0,.45); }
+  .curtain-l { left: -3%; transform-origin: top left; }
+  .curtain-r { right: -3%; transform-origin: top right; }
+  @media (min-width: 768px) { .curtain { display: block; } }
+  .floor { height: 2.5rem; margin: 0 6%; background: radial-gradient(50% 100% at 50% 0%, rgba(242,184,91,.18), transparent 70%); }
+  .play { background: linear-gradient(to top, rgba(11,10,18,.35), transparent 50%); transition: opacity .3s; }
+  .play-dot { background: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 0 0 10px rgba(242,184,91,.22), 0 10px 40px rgba(0,0,0,.5); transition: transform .25s; }
+  .play:hover .play-dot, .play:focus-visible .play-dot { transform: scale(1.07); }
+  .stage.playing .play { opacity: 0; pointer-events: none; }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.stage').forEach((stage) => {
+    const video = stage.querySelector('video')!;
+    const btn = stage.querySelector<HTMLButtonElement>('.play')!;
+    btn.addEventListener('click', () => {
+      stage.classList.add('playing');
+      video.controls = true;
+      video.play().catch(() => {});
+      video.focus();
+    });
+    video.addEventListener('ended', () => { stage.classList.remove('playing'); video.controls = false; video.load(); });
+  });
+</script>

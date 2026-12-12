@@ -10,8 +10,8 @@
 <style>
   .wave-fallback {
     background:
-      radial-gradient(50% 40% at 70% 45%, rgba(110,200,235,.18), transparent 70%),
-      radial-gradient(40% 40% at 40% 60%, rgba(155,140,255,.20), transparent 70%),
+      radial-gradient(50% 40% at 70% 45%, rgba(255,214,150,.18), transparent 70%),
+      radial-gradient(40% 40% at 40% 60%, rgba(226,86,106,.18), transparent 70%),
       var(--c-bg);
   }
 </style>
@@ -48,11 +48,12 @@ void main(){
   ag = min(ag, 1.6);
   float chaos = (1. - uCalm) + ag;
 
-  vec3 cyan = vec3(.42, .86, .95);
-  vec3 violet = vec3(.62, .55, 1.);
+  // Stage-light palette from the film: warm cream, curtain rose, honey.
+  vec3 cyan = vec3(1., .91, .76);
+  vec3 violet = vec3(.96, .42, .50);
   vec3 amber = vec3(1., .74, .36);
   vec3 col = uBg;
-  col += vec3(.10, .07, .20) * smoothstep(1.1, 0., length(p - vec2(.35, .05)));
+  col += vec3(.17, .09, .07) * smoothstep(1.1, 0., length(p - vec2(.35, .05)));
 
   // Brainwaves: seven lines, from jagged beta to smooth, slow alpha.
   for (int i = 0; i < 7; i++) {
@@ -118,7 +119,7 @@ void main(){
     const uTime = gl.getUniformLocation(prog, 'uTime');
     const uTrail = gl.getUniformLocation(prog, 'uTrail');
     const uCalm = gl.getUniformLocation(prog, 'uCalm');
-    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 11 / 255, 10 / 255, 18 / 255);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 21 / 255, 15 / 255, 31 / 255);
 
     // Software rendering (no GPU) can't afford a live shader: draw one still frame instead.
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');

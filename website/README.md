@@ -25,6 +25,7 @@ Needs Node 22.12 or newer.
 | Page copy, both languages side by side | `src/views/*.astro` |
 | Shared labels (nav, footer, waitlist) | `src/i18n/ui.ts` |
 | Full privacy policy | `src/content/privacy-policy.md` (English) and `src/content/privacy-policy.ro.md` (Romanian). The English one started as a copy of `docs/privacy-policy.md` on the app branches; keep all three in sync. |
+| Kitchen opera film (720p MP4, poster) | `public/video/`, shown by `src/components/VideoStage.astro`. Re-encode a new cut with `ffmpeg -i in.mp4 -vf scale=1280:-2 -c:v libx264 -preset slow -crf 29 -tune animation -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 96k kitchen-opera-720.mp4`. |
 | Social preview images and app icon | `public/og-image.png`, `public/og-image-ro.png`, `public/apple-touch-icon.png` |
 
 Each file in `src/pages/` (and `src/pages/ro/`) just renders a view with a language.
