@@ -67,6 +67,10 @@ class ModelsTest {
             "Honey Translate's server is having trouble right now. Try again in a few minutes.",
             api.errorMessage(503, """{"detail":"Server is not configured (HONEY_APP_KEY)"}"""),
         )
+        assertEquals(
+            "This isn't available on Honey Translate's server yet. Try again later.",
+            api.errorMessage(404, """{"detail":"Not Found"}"""),
+        )
     }
 
     @Test

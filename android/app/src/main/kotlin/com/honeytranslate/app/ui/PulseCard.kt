@@ -45,16 +45,12 @@ fun PulseCard(state: UiState, viewModel: SummaryViewModel) {
     }
 
     DeepCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.switchRow(checked = p.enabled, enabled = p.enabled || p.availability == Availability.Ready, onChange = { on -> if (on) explain = true else viewModel.turnPulseOff() }), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SectionLabel("Pulse")
                 Text("Heart rate from your watch", style = MaterialTheme.typography.titleMedium)
             }
-            Switch(
-                checked = p.enabled,
-                enabled = p.enabled || p.availability == Availability.Ready,
-                onCheckedChange = { on -> if (on) explain = true else viewModel.turnPulseOff() },
-            )
+            Switch(checked = p.enabled, enabled = p.enabled || p.availability == Availability.Ready, onCheckedChange = null)
         }
         val text = when {
             p.enabled -> "On. Shown under each summary, kept on this phone, never sent anywhere."

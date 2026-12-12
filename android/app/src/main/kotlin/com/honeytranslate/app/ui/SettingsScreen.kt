@@ -146,12 +146,12 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
     var confirm by remember { mutableStateOf(false) }
     val votes = t.votes.size
     DeepCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.switchRow(checked = t.enabled, onChange = viewModel::setPersonalize), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 SectionLabel("Your music")
                 Text("Songs that fit you", style = MaterialTheme.typography.titleMedium)
             }
-            Switch(checked = t.enabled, onCheckedChange = viewModel::setPersonalize)
+            Switch(checked = t.enabled, onCheckedChange = null)
         }
         val summary = buildList {
             t.afterGoal?.let { g -> add(NEEDS.firstOrNull { it.first == g }?.second ?: g) }
@@ -169,7 +169,7 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
         )
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.switchRow(checked = t.enabled && t.askCheckIn, enabled = t.enabled, onChange = viewModel::setAskCheckIn).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Ask how a summary landed", style = MaterialTheme.typography.bodyMedium)
                 Text(
@@ -178,11 +178,11 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = t.enabled && t.askCheckIn, enabled = t.enabled, onCheckedChange = viewModel::setAskCheckIn)
+            Switch(checked = t.enabled && t.askCheckIn, enabled = t.enabled, onCheckedChange = null)
         }
         // Shown only once the reader has answered the pop-up, so there's something to change.
         if (state.songMaker.options?.lyricsAvailable == true && state.songMaker.wordsConsent != null) {
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.switchRow(checked = state.songMaker.wordsConsent == true, onChange = viewModel::setSongWords).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Made songs with words", style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -191,11 +191,11 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.songMaker.wordsConsent == true, onCheckedChange = viewModel::setSongWords)
+                Switch(checked = state.songMaker.wordsConsent == true, onCheckedChange = null)
             }
         }
         if (state.songMaker.options?.lyricsAvailable == true) {
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.switchRow(checked = state.songMaker.messageWords, onChange = viewModel::setMessageWords).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Use words from the message", style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -204,7 +204,7 @@ private fun MusicTasteCard(state: UiState, viewModel: SummaryViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.songMaker.messageWords, onCheckedChange = viewModel::setMessageWords)
+                Switch(checked = state.songMaker.messageWords, onCheckedChange = null)
             }
             if (state.songMaker.askMessageWords) MessageWordsDialog(viewModel)
         }

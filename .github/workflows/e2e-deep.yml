@@ -5,13 +5,18 @@ name: Deep end-to-end (pre-Play)
 #      no network, failing/slow server, access revoked, song cap, privacy, delete all.
 #   B: upgrade over the older build, rotation, process death, reboot, accessibility,
 #      large text and a small screen.
-# The app under test comes from APP_REF (the simpler version, PR 19); the harness (this
-# workflow's scripts and the fake chat app) from this branch. The "older build" for the
-# upgrade test is this branch's own app (PR 18).
+# The app under test comes from APP_REF: by default this branch, the fuller version (PR 18
+# line) that Lucian chose for Play on Dec 12. Run workflow with app=simple to test PR 19.
+# The harness (scripts, fake chat app) always comes from this branch. The "older build"
+# for the upgrade test is OLD_REF (PR 17 for the fuller line, PR 18 for the simpler one).
 # Server: live when HONEY_SERVER_URL and HONEY_APP_KEY both exist, otherwise the stand-in.
 
 on:
   workflow_dispatch:
+    inputs:
+      app:
+        description: "full (PR 18 line, the Play candidate) or simple (PR 19)"
+        default: full
   push:
     branches: [claude/project-thread-d8244a]
     paths: ["tools/e2e/deep_e2e.py", "tools/e2e/fake_server.py", ".github/workflows/e2e-deep.yml", "android/fakechat/**"]
@@ -24,7 +29,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: claude/project-thread-w9qq9c
+  APP_KIND: ${{ inputs.app || 'full' }}
+  APP_REF: ${{ inputs.app == 'simple' && 'claude/project-thread-w9qq9c' || 'claude/project-thread-d8244a' }}
+  OLD_REF: ${{ inputs.app == 'simple' && 'claude/project-thread-d8244a' || 'claude/project-thread-8x98b8' }}
 
 jobs:
   deep:
@@ -36,19 +43,26 @@ jobs:
         # C: the Play-shaped build. The release branch (PR 16) merged with the app under
         # test, built as a minified release (R8, Play Billing on, Pulse removed), signed
         # with the test key and run through the main flows.
-        part: [A, B, C]
+        # D: the navigation walk (every button, then Back; entries from a notification and a share).
+        part: [A, B, C, D]
     env:
       HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
       HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
     steps:
-      - name: App under test (simpler version)
+      - name: App under test
         uses: actions/checkout@v4
         with:
           ref: ${{ env.APP_REF }}
-      - name: Harness and older build (this branch)
+      - name: Harness (this branch)
         uses: actions/checkout@v4
         with:
           path: harness
+      - name: Older build for the upgrade test
+        if: matrix.part == 'B'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.OLD_REF }}
+          path: old
 
       - name: "C: merge the Play release branch (PR 16) into the app under test (not pushed)"
         if: matrix.part == 'C'
@@ -97,8 +111,8 @@ jobs:
             "$SIGNER" verify release-test.apk && ls -la release-test.apk
           fi
           if [ "${{ matrix.part }}" = "B" ]; then
-            (cd harness/android && ./gradlew --no-daemon :app:assembleDebug $PROPS)
-            cp harness/android/app/build/outputs/apk/debug/app-debug.apk old-app-debug.apk
+            (cd old/android && ./gradlew --no-daemon :app:assembleDebug $PROPS)
+            cp old/android/app/build/outputs/apk/debug/app-debug.apk old-app-debug.apk
           fi
 
       - name: Start the fake server
@@ -130,7 +144,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ${{ matrix.part == 'C' && format('python3 tools/e2e/run_e2e.py --out deep-out --mode {0} --apk release-test.apk', steps.mode.outputs.mode) || format('cd tools/e2e && python3 deep_e2e.py --out ../../deep-out --mode {0} --part {1} --apk ../../android/app/build/outputs/apk/debug/app-debug.apk --old-apk ../../old-app-debug.apk --fake-apk ../../android/fakechat/build/outputs/apk/debug/fakechat-debug.apk', steps.mode.outputs.mode, matrix.part) }}
+          script: ${{ matrix.part == 'C' && format('python3 tools/e2e/run_e2e.py --out deep-out --mode {0} --apk release-test.apk', steps.mode.outputs.mode) || format('cd tools/e2e && python3 deep_e2e.py --out ../../deep-out --mode {0} --part {1} --app {2} --apk ../../android/app/build/outputs/apk/debug/app-debug.apk --old-apk ../../old-app-debug.apk --fake-apk ../../android/fakechat/build/outputs/apk/debug/fakechat-debug.apk', steps.mode.outputs.mode, matrix.part, env.APP_KIND) }}
 
       - name: Print the report and screen texts
         if: always()
