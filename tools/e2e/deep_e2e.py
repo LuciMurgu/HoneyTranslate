@@ -207,6 +207,8 @@ def main() -> int:
     ap.add_argument("--out", default="e2e-out")
     ap.add_argument("--mode", default="fake", choices=["fake", "live"])
     ap.add_argument("--part", default="A", choices=["A", "B"])
+    ap.add_argument("--app", default="full", choices=["full", "simple"],
+                    help="full = the fuller version (PR 18 line, the Play candidate); simple = PR 19")
     ap.add_argument("--apk", default="android/app/build/outputs/apk/debug/app-debug.apk")
     ap.add_argument("--old-apk", default="old-app-debug.apk")
     ap.add_argument("--fake-apk", default="android/fakechat/build/outputs/apk/debug/fakechat-debug.apk")
@@ -230,6 +232,51 @@ def main() -> int:
         rj.dismiss_anr(dump())
         note(rec, f"Android {sh('getprop ro.build.version.release').strip()}, server: {args.mode}")
 
+    def deny_then_grant(rec) -> None:
+        tap("Agree", exact=True)
+        time.sleep(2)
+        deny = next((n for n in dump() if "don" in n.label.lower() and "allow" in n.label.lower()), None)
+        if deny:
+            rec["shots"].append(shot("A-deny-notifications"))
+            tap_node(deny)
+            note(rec, "denied Android's notification permission")
+        else:
+            note(rec, "no notification permission prompt appeared")
+        time.sleep(2)
+        if foreground_pkg() != PKG:
+            note(rec, "Android's notification-access screen still opened after the denial (good: the list works without alerts)")
+        grant_listener_and_return()
+
+    def first_run_full(rec) -> None:
+        """The fuller version: name, person, Connect WhatsApp (deny alerts), You're all set."""
+        assert wait_for("What should we call you", timeout=30), "name step not shown"
+        rj.dismiss_anr(dump())
+        rec["shots"].append(shot("A-first-screen"))
+        tap("Continue", exact=True)  # keep the default name
+        assert wait_for("Whose long messages", timeout=10), "person step not shown"
+        add_person_here("Alex")
+        tap("Connect WhatsApp", exact=True, scroll=2)
+        assert wait_for("Read incoming messages?", timeout=8), "disclosure not shown"
+        deny_then_grant(rec)
+        assert wait_for("You're all set", timeout=12), "no 'You're all set' after access was granted"
+        tap("Go to my messages", exact=True)
+        assert wait_for("Messages", timeout=8, exact=True), "list not shown"
+        rec["shots"].append(shot("A-list-after-denial"))
+
+    def open_song_maker() -> None:
+        """In the fuller version the maker sits behind 'Make a song' in the open message."""
+        if args.app != "full":
+            return
+        if find(dump(), "Create", exact=True) or find(dump(), "Make another", exact=True):
+            return
+        for _ in range(3):
+            m = find(dump(), "Make a song") or find(dump(), "Hear this message as music")
+            if m:
+                tap_node(m)
+                wait_for("Create", timeout=8, exact=True)
+                return
+            swipe_up()
+
     # ---------------------------------------------------------------- part A ----------
 
     @step("A1 First run: connect WhatsApp but DENY notifications", critical=True)
@@ -237,6 +284,9 @@ def main() -> int:
         base_setup(rec)
         adb("install", "-r", args.apk, check=True, timeout=240)
         sh(f"am start -W -n {ACTIVITY}")
+        if args.app == "full":
+            first_run_full(rec)
+            return
         assert wait_for("made easy to read", "Connect WhatsApp", timeout=30), "first screen not shown"
         rj.dismiss_anr(dump())
         rec["shots"].append(shot("A-first-screen"))
@@ -433,6 +483,7 @@ def main() -> int:
         for i in range(5):
             if not open_controls_visible():
                 open_row("Alex")
+            open_song_maker()
             for _ in range(3):
                 c = find(dump(), "Create", exact=True) or find(dump(), "Make another", exact=True)
                 if c:
