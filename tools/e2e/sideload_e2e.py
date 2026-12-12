@@ -49,12 +49,12 @@ def gesture_back() -> None:
 def back_lands_on_list(rec, how: str) -> None:
     gesture_back()
     fg = r.foreground_pkg()
-    rec["shots"].append(shot("after-back-" + how))
+    rec["shots"].append(r.shot("after-back-" + how))
     assert fg == PKG, f"Back after a {how} message left the app (now in {fg})"
-    nodes = dump()
-    assert find(nodes, "Messages", exact=True), f"Back after a {how} message didn't show the list"
-    assert not find(nodes, "Calm me"), f"Back after a {how} message didn't close it"
-    note(rec, f"Back (edge swipe) after a {how} message: on the list, inside the app")
+    nodes = r.dump()
+    assert r.find(nodes, "Messages", exact=True), f"Back after a {how} message didn't show the list"
+    assert not r.find(nodes, "Calm me"), f"Back after a {how} message didn't close it"
+    r.note(rec, f"Back (edge swipe) after a {how} message: on the list, inside the app")
 
 
 def main() -> int:
@@ -167,10 +167,12 @@ def main() -> int:
     def export_en(rec):
         r.ensure_home()
         share_from_fake("export", "Alex")
-        n = wait_for("From the chats you brought in", "Read it", timeout=ai_wait)
+        # The newest long message opens as a summary; the others wait to be tapped.
+        n = wait_for("From the chats you brought in", "Read it", "Calm me", timeout=ai_wait)
         time.sleep(2)
         rec["shots"].append(shot("export-en"))
         assert n, "export not read"
+        assert find(dump(), "Alex", exact=True), "the export's summary isn't Alex's"
         assert not find(dump(), "No long messages here"), "no long moments found in the export"
 
     @step("Share a chat screenshot")
@@ -195,6 +197,9 @@ def main() -> int:
         r.ensure_home()
         tap("More", exact=True)
         tap("A past message", exact=True)
+        more = wait_for("Add another chat", "Open WhatsApp to copy", timeout=6)
+        if more and more.label == "Add another chat":
+            r.tap_node(more)  # the export's other moments are waiting: go to the how-to
         assert wait_for("Open WhatsApp to copy", timeout=6), "no 'Open WhatsApp to copy'"
         body = " ".join(r.texts())
         assert "tap Copy" in body and "Paste what I copied" in body, "copy steps not explained"
@@ -226,20 +231,30 @@ def main() -> int:
             r.tap_node(n)
             time.sleep(2)
             rec["shots"].append(shot("songs-" + label.lower().replace(" ", "-")))
-        play = wait_for("Play ", timeout=ai_wait)
-        tries = 0
-        while play is None and tries < 3:
-            r.swipe_up()
-            play = wait_for("Play ", timeout=3)
-            tries += 1
-        assert play and play.label.startswith("Play "), "no song to play"
-        note(rec, play.label)
-        r.tap_node(play)
-        n = wait_for("Playing from YouTube", "YouTube player", "Stop ", "can't be played", timeout=20)
+        assert wait_for("Play ", timeout=ai_wait), "no song to play"
+        played = None
+        for _ in range(4):
+            buttons = [x for x in dump() if x.desc.startswith("Play ") and x.desc not in ("Play the song",)]
+            tried = rec.setdefault("tried", [])
+            nxt = next((b for b in buttons if b.desc not in tried), None)
+            if nxt is None:
+                r.swipe_up()
+                continue
+            tried.append(nxt.desc)
+            r.tap_node(nxt)
+            n = wait_for("Playing from YouTube", "doesn't let it play", "can't be played", timeout=25)
+            if n and "Playing from YouTube" in n.label:
+                played = nxt.desc
+                break
+            note(rec, f"{nxt.desc}: {n.label if n else 'nothing happened'}")
+            c = find(dump(), "Close", exact=True)
+            if c:
+                r.tap_node(c)
         time.sleep(4)
+        rec.pop("tried", None)
         rec["shots"].append(shot("song-playing-in-app"))
-        assert n, "the song didn't open in the app's player"
-        note(rec, "opened in the in-app YouTube player (the emulator shows no video picture)")
+        assert played, "no song opened in the app's player"
+        note(rec, f"{played}: opened in the in-app YouTube player (the emulator shows no video picture)")
         stop = find(dump(), "Stop ")
         if stop:
             r.tap_node(stop)
@@ -349,7 +364,7 @@ def main() -> int:
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {r.ACTIVITY}")
         assert wait_for("Messages", timeout=10, exact=True), "list not shown after relaunch"
-        assert wait_for("Jordan", timeout=5), "history lost after relaunch"
+        assert wait_for("Riley", "Alex", "Jordan", timeout=5), "history lost after relaunch"
         rec["shots"].append(shot("after-relaunch"))
 
     for fn in (install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
