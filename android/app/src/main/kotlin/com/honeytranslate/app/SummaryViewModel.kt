@@ -661,20 +661,14 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Finds a video for the in-app player. Sends the song's title and artist only. */
-    suspend fun findVideo(song: SongPick): PlayResponse =
-        settings.api().findVideo(song.title, song.artist, phoneCountry())
+    suspend fun findVideo(song: SongPick): PlayResponse = settings.api().findVideo(song.title, song.artist)
 
-    /** YouTube's player refused this video; the server stops offering it. Video id only. */
+    /**
+     * YouTube's player refused this video; the server stops offering it to anyone.
+     * Sends the video id and the player's error code only.
+     */
     fun reportRefusedVideo(videoId: String, error: Int) {
         viewModelScope.launch { runCatching { settings.api().reportRefusedVideo(videoId, error) } }
-    }
-
-    /** The phone's country (network, then SIM, then language setting), so the video plays here. */
-    private fun phoneCountry(): String? {
-        val tm = getApplication<android.app.Application>().getSystemService(android.telephony.TelephonyManager::class.java)
-        return listOfNotNull(tm?.networkCountryIso, tm?.simCountryIso, java.util.Locale.getDefault().country)
-            .map { it.uppercase() }
-            .firstOrNull { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
     }
 
     fun resetReport() = _state.update { it.copy(report = ReportStatus.Idle) }
