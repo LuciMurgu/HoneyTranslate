@@ -215,6 +215,67 @@ class MusicBrainzCatalog:
             self._last_call = time.monotonic()
 
 
+class DeezerCatalog:
+    """Looks songs up in Deezer's public search API (keyless, about 50 requests per 5 s).
+
+    Used first because MusicBrainz's 1-request-a-second rule, counted per IP, is often
+    already spent on shared hosting. A match needs the same title and artist, as above.
+    """
+
+    def __init__(self, base_url: str = "https://api.deezer.com", client: httpx.Client | None = None,
+                 cache_size: int = 2048) -> None:
+        self._http = client or httpx.Client(base_url=base_url, timeout=4.0)
+        self._cache: OrderedDict[tuple[str, str], CatalogMatch | None] = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self._cache_size = cache_size
+
+    def find(self, title: str, artist: str) -> CatalogMatch | None:
+        key = (normalize(title), normalize(artist))
+        with self._cache_lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key]
+        q = f'artist:"{artist.replace(chr(34), "")}" track:"{title.replace(chr(34), "")}"'
+        r = self._http.get("/search", params={"q": q, "limit": 10})
+        r.raise_for_status()
+        body = r.json()
+        if "error" in body:  # Deezer reports quota and other errors with HTTP 200
+            raise RuntimeError(f"deezer: {body['error']}")
+        match = None
+        for t in body.get("data", []):
+            name = (t.get("artist") or {}).get("name", "")
+            found = t.get("title_short") or t.get("title", "")
+            if (titles_match(title, found) or titles_match(title, t.get("title", ""))) and artists_match(artist, name):
+                match = CatalogMatch(title=found, artist=name, year=None,
+                                     source_url=t.get("link") or f"https://www.deezer.com/track/{t.get('id')}")
+                break
+        with self._cache_lock:
+            self._cache[key] = match
+            if len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+        return match
+
+
+class ChainCatalog:
+    """Asks each catalog in turn. The next one is asked only when one fails (error),
+    not when it says a song doesn't exist, so a made-up song stays rejected."""
+
+    def __init__(self, *catalogs: MusicCatalog) -> None:
+        self._catalogs = catalogs
+
+    def find(self, title: str, artist: str) -> CatalogMatch | None:
+        error: Exception | None = None
+        for cat in self._catalogs:
+            try:
+                return cat.find(title, artist)
+            except Exception as e:  # noqa: BLE001
+                log.warning("music catalog %s failed: %s", type(cat).__name__, e)
+                error = e
+        if error:
+            raise error
+        return None
+
+
 def _lucene_escape(text: str) -> str:
     return re.sub(r'([+\-!(){}\[\]^"~*?:\\/]|&&|\|\|)', r"\\\1", text)
 

@@ -102,6 +102,13 @@ def main() -> int:
         code, play = post("/v1/play", {"title": first_song["title"], "artist": first_song["artist"]}, token)
         lines += ["", f"Play '{first_song['title']}': {code} {json.dumps(play)}"]
     lines += ["", f"Empty choices: {empty} of {3 * len(CASES)}"]
+    src = {"checked on Deezer": 0, "checked on MusicBrainz": 0, "backup list": 0}
+    for r in summaries.values():
+        for lst in ((r.get("music") or {}).get(k) or [] for k in ("message_songs", "gentle_songs", "calm_songs")):
+            for p in lst:
+                u = p.get("source_url", "")
+                src["checked on Deezer" if "deezer" in u else "backup list" if "/search" in u else "checked on MusicBrainz"] += 1
+    lines += [f"Where the picks came from: {src}"]
     if opts.get("instrumental_available"):
         t0 = time.time()
         code, song = post("/v1/song", {"intensity": 7, "emotions": ["hurt", "lonely"], "style": "piano",
