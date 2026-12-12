@@ -313,7 +313,18 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
             val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
             CompositionLocalProvider(LocalSongPlayback provides playback) {
-                music.songsFor(need).take(2).forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+                val songs = music.songsFor(need).take(2)
+                songs.forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+                // Some picks can't be confirmed as real songs and are dropped: say so
+                // instead of leaving an empty space under the choice.
+                if (songs.isEmpty()) {
+                    Text(
+                        "No song for this one. Try another choice.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                }
             }
             if (state.extras && music.note.isNotBlank()) {
                 Text(
@@ -338,7 +349,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
                 }
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { reporting = true }) { Text("Report", color = Deep.TextDim) }
+            TextButton(onClick = { viewModel.resetReport(); reporting = true }) { Text("Report", color = Deep.TextDim) }
             TextButton(onClick = { viewModel.deleteEntry(entry.id) }) { Text("Delete", color = Deep.TextDim) }
         }
     }
@@ -349,7 +360,13 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             onDismiss = { reporting = false },
         )
     }
-    LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
+    LaunchedEffect(state.report) {
+        // The dialog closes by itself once sent: say so, or it looks like nothing happened.
+        if (state.report == ReportStatus.Sent && reporting) {
+            reporting = false
+            android.widget.Toast.makeText(context, "Thanks. Your report was sent.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 }
 
 /**

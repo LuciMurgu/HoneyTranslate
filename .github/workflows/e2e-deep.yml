@@ -1,0 +1,152 @@
+name: Deep end-to-end (pre-Play)
+
+# The long, hard test (tools/e2e/deep_e2e.py) on two emulators in parallel:
+#   A: notifications denied, cut-off/short/own messages, Romanian, safety, advice filter,
+#      no network, failing/slow server, access revoked, song cap, privacy, delete all.
+#   B: upgrade over the older build, rotation, process death, reboot, accessibility,
+#      large text and a small screen.
+# The app under test comes from APP_REF (the simpler version, PR 19); the harness (this
+# workflow's scripts and the fake chat app) from this branch. The "older build" for the
+# upgrade test is this branch's own app (PR 18).
+# Server: live when HONEY_SERVER_URL and HONEY_APP_KEY both exist, otherwise the stand-in.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-d8244a]
+    paths: ["tools/e2e/deep_e2e.py", "tools/e2e/fake_server.py", ".github/workflows/e2e-deep.yml", "android/fakechat/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: e2e-deep
+  cancel-in-progress: true
+
+env:
+  APP_REF: claude/project-thread-w9qq9c
+
+jobs:
+  deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # C: the Play-shaped build. The release branch (PR 16) merged with the app under
+        # test, built as a minified release (R8, Play Billing on, Pulse removed), signed
+        # with the test key and run through the main flows.
+        part: [A, B, C]
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+    steps:
+      - name: App under test (simpler version)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.APP_REF }}
+      - name: Harness and older build (this branch)
+        uses: actions/checkout@v4
+        with:
+          path: harness
+
+      - name: "C: merge the Play release branch (PR 16) into the app under test (not pushed)"
+        if: matrix.part == 'C'
+        run: |
+          git config user.email e2e@example.invalid && git config user.name e2e
+          git fetch -q --unshallow origin || true
+          git fetch -q origin claude/project-thread-kw14gj
+          git merge --no-edit FETCH_HEAD
+          git log --oneline -3
+
+      - name: Pick the server
+        id: mode
+        run: |
+          if [ -n "$HONEY_SERVER_URL" ] && [ -n "$HONEY_APP_KEY" ]; then mode=live; else mode=fake; fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "::notice::Server for this run: $mode; app: $APP_REF @ $(git rev-parse --short HEAD)"
+
+      - name: Use this branch's harness
+        run: |
+          cp harness/tools/e2e/deep_e2e.py harness/tools/e2e/fake_server.py tools/e2e/
+          rm -rf android/fakechat && cp -r harness/android/fakechat android/fakechat
+          grep -q fakechat android/settings.gradle.kts || echo 'include(":fakechat")' >> android/settings.gradle.kts
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the app under test, the older build and the fake chat app
+        run: |
+          if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
+            PROPS="-Phoney.serverUrl=$HONEY_SERVER_URL -Phoney.appKey=$HONEY_APP_KEY"
+          else
+            PROPS="-Phoney.appKey=e2e-test-key"
+          fi
+          (cd android && ./gradlew --no-daemon :app:assembleDebug :fakechat:assembleDebug $PROPS)
+          if [ "${{ matrix.part }}" = "C" ]; then
+            (cd android && ./gradlew --no-daemon :app:assembleRelease $PROPS)
+            SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+            "$SIGNER" sign --ks android/app/debug.keystore --ks-pass pass:android --key-pass pass:android \
+              --ks-key-alias androiddebugkey --out release-test.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+            "$SIGNER" verify release-test.apk && ls -la release-test.apk
+          fi
+          if [ "${{ matrix.part }}" = "B" ]; then
+            (cd harness/android && ./gradlew --no-daemon :app:assembleDebug $PROPS)
+            cp harness/android/app/build/outputs/apk/debug/app-debug.apk old-app-debug.apk
+          fi
+
+      - name: Start the fake server
+        if: steps.mode.outputs.mode == 'fake'
+        run: |
+          pip install -q -e backend
+          cd backend && nohup python ../tools/e2e/fake_server.py > "$RUNNER_TEMP/fake-server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/fake-server.log"; exit 1
+
+      - name: Wake the live server
+        if: steps.mode.outputs.mode == 'live'
+        run: |
+          for i in $(seq 1 18); do curl -fs --max-time 20 "$HONEY_SERVER_URL/health" > /dev/null && exit 0; sleep 10; done
+          echo "Server did not answer /health"; exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Deep test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ${{ matrix.part == 'C' && format('python3 tools/e2e/run_e2e.py --out deep-out --mode {0} --apk release-test.apk', steps.mode.outputs.mode) || format('cd tools/e2e && python3 deep_e2e.py --out ../../deep-out --mode {0} --part {1} --apk ../../android/app/build/outputs/apk/debug/app-debug.apk --old-apk ../../old-app-debug.apk --fake-apk ../../android/fakechat/build/outputs/apk/debug/fakechat-debug.apk', steps.mode.outputs.mode, matrix.part) }}
+
+      - name: Print the report and screen texts
+        if: always()
+        run: |
+          cat deep-out/report.md 2>/dev/null || true
+          echo "----- screen texts"; cat deep-out/ui-texts.log 2>/dev/null || true
+          echo "----- fake server"; cat "$RUNNER_TEMP/fake-server.log" 2>/dev/null || true
+
+      - name: Screenshots to the private draft release "e2e-deep-${{ matrix.part }}"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d deep-out ] || exit 0
+          (cd deep-out && zip -qr ../deep-report.zip .)
+          gh release delete "e2e-deep-${{ matrix.part }}" --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "e2e-deep-${{ matrix.part }}" deep-report.zip --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Deep e2e part ${{ matrix.part }} (${{ steps.mode.outputs.mode }} server, app ${APP_REF})" \
+            --notes "Deep pre-Play test. Made-up messages only."
