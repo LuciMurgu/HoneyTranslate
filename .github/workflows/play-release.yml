@@ -132,7 +132,7 @@ jobs:
       - name: Build the release bundle
         working-directory: android
         run: |
-          ./gradlew --no-daemon :app:bundleRelease \
+          ./gradlew --no-daemon :app:bundleRelease :app:assembleRelease \
             "-Phoney.serverUrl=${HONEY_SERVER_URL:-https://example.invalid}" \
             "-Phoney.appKey=$HONEY_APP_KEY" \
             "-Phoney.privacyPolicyUrl=$PRIVACY_POLICY_URL" \
@@ -152,6 +152,10 @@ jobs:
           cp "$aab" "$RUNNER_TEMP/$name"
           cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/mapping-${{ steps.cfg.outputs.version_name }}.txt" || true
           echo "AAB=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+          # Same build as an installable APK, for testers before Play is ready. Signed with the
+          # upload key, so testers uninstall it before installing from Play (Play re-signs).
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$apk" "$RUNNER_TEMP/HoneyTranslate-${{ steps.cfg.outputs.version_name }}.apk"
           rm -f "$RUNNER_TEMP/upload.jks"
 
       - name: Keep the bundle in a private draft release
@@ -162,7 +166,7 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="play-bundle") | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
-          gh release create play-bundle "$AAB" "$RUNNER_TEMP"/mapping-*.txt \
+          gh release create play-bundle "$AAB" "$RUNNER_TEMP"/HoneyTranslate-*.apk "$RUNNER_TEMP"/mapping-*.txt \
             --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Play bundle ${{ steps.cfg.outputs.version_name }} (versionCode ${{ steps.cfg.outputs.version_code }})" \
             --notes "Signed with the upload key, from ${GITHUB_SHA::7}. For Play Console only: it contains the app key, so keep this a draft."
