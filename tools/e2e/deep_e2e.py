@@ -141,6 +141,20 @@ def count_rows(name: str) -> int:
     return seen
 
 
+def wait_new_row(name: str, before: int, timeout: float) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if count_rows(name) > before:
+            return True
+        time.sleep(4)
+    return False
+
+
+def open_controls_visible() -> bool:
+    d = dump()
+    return bool(find(d, "Report", exact=True) or find(d, "Delete", exact=True))
+
+
 def boot_wait() -> None:
     adb("wait-for-device", timeout=300)
     for _ in range(120):
@@ -269,11 +283,12 @@ def main() -> int:
 
     @step("A4 A message longer than Android's 1024-character cut is flagged")
     def a_cut(rec):
+        before = count_rows("Alex")
         sh("input keyevent KEYCODE_HOME")
         burst("Alex", [LONG_ONE, "Are you there?", "Please answer.", "I mean it.", "Call me."], tag="a4")
-        assert row_appears("Alex", quiet + ai_wait), "no row"
+        assert wait_new_row("Alex", before, quiet + ai_wait), "no new row"
         time.sleep(3)
-        open_row("Alex")
+        open_row("Alex")  # newest row is on top
         flagged = wait_for("A message may be cut off", timeout=8)
         rec["shots"].append(shot("A-cut-off-flag"))
         assert flagged, "the cut-off message was not flagged"
@@ -413,7 +428,8 @@ def main() -> int:
         made = 0
         msg = None
         for i in range(5):
-            open_row("Alex")
+            if not open_controls_visible():
+                open_row("Alex")
             for _ in range(3):
                 c = find(dump(), "Create", exact=True) or find(dump(), "Make another", exact=True)
                 if c:
@@ -540,14 +556,21 @@ def main() -> int:
         before = count_rows("Alex")
         sh("input keyevent KEYCODE_HOME")
         time.sleep(1)
-        sh(f"am kill {PKG}")
-        time.sleep(2)
+        pid = sh(f"pidof {PKG}").strip()
+        if pid:
+            # am kill spares a process with a bound listener; kill it like low memory would.
+            sh(f"run-as {PKG} kill -9 {pid}")
+        time.sleep(3)
         note(rec, f"process after kill: '{sh(f'pidof {PKG}').strip() or 'gone'}'")
         sh(f"am start -W -n {ACTIVITY}")
         time.sleep(2)
         rec["shots"].append(shot("B-after-process-death"))
         after = count_rows("Alex")
         assert after >= before, "summaries lost after the process was killed"
+        sh("input keyevent KEYCODE_HOME")
+        burst("Alex", ["After the restart I still need you to hear me out about this whole thing,"
+                       " because it keeps coming back every single night and I can't sleep."] * 3, tag="b4")
+        assert wait_new_row("Alex", after, 120), "listener did not come back after the process died"
 
     @step("B5 Phone reboot: the listener comes back without opening the app")
     def b_reboot(rec):
