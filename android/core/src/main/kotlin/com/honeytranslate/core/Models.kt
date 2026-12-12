@@ -152,18 +152,29 @@ data class ScreenshotSummary(
 
 /** Which song to play in the app. Title and artist only, never message text. */
 @Serializable
-data class PlayRequest(val title: String, val artist: String)
+data class PlayRequest(
+    val title: String,
+    val artist: String,
+    /** The phone's country (2 letters), so the server picks a video that plays there. */
+    val region: String? = null,
+)
 
 /** Where to play a song inside the app (today: YouTube's embedded player). */
 @Serializable
 data class PlayResponse(
     val provider: String = "youtube",
     @SerialName("video_id") val videoId: String? = null,
+    /** Other videos of the same song, tried in turn if YouTube's player refuses one. */
+    @SerialName("backup_ids") val backupIds: List<String> = emptyList(),
     /** found | not_found | unavailable */
     val reason: String = "found",
 ) {
     /** The id, only if it has the shape of a real YouTube id (it goes into the player page). */
     val safeVideoId: String? get() = videoId?.takeIf { VIDEO_ID.matches(it) }
+
+    /** Every playable id, best first, each with the shape of a real YouTube id. */
+    val safeVideoIds: List<String>
+        get() = (listOfNotNull(safeVideoId) + backupIds.filter { VIDEO_ID.matches(it) }).distinct().take(5)
 
     companion object {
         private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
