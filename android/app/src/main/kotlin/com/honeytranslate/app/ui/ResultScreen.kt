@@ -351,6 +351,7 @@ internal fun Details(r: SummaryResult, senderName: String?, inSheet: Boolean = f
         if (open) {
             ModalBottomSheet(onDismissRequest = { open = false }, containerColor = Deep.Night) {
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
+                    SheetClose { open = false }
                     DetailsCard(r, senderName, mine)
                 }
             }

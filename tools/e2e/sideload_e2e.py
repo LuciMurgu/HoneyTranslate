@@ -235,7 +235,7 @@ def main() -> int:
         assert play and play.label.startswith("Play "), "no song to play"
         note(rec, play.label)
         r.tap_node(play)
-        n = wait_for("Playing from YouTube", "YouTube player", "Stop ", timeout=20)
+        n = wait_for("Playing from YouTube", "YouTube player", "Stop ", "can't be played", timeout=20)
         time.sleep(4)
         rec["shots"].append(shot("song-playing-in-app"))
         assert n, "the song didn't open in the app's player"
@@ -243,8 +243,10 @@ def main() -> int:
         stop = find(dump(), "Stop ")
         if stop:
             r.tap_node(stop)
-        if find(dump(), "Playing from YouTube"):
-            r.back()  # close the player sheet
+        c = find(dump(), "Close", exact=True)
+        assert c, "the player has no Close button"
+        r.tap_node(c)  # a visible way out, no swipe needed
+        time.sleep(1)
         assert not find(dump(), "Playing from YouTube"), "player sheet didn't close"
 
     @step("Make a song (instrumental) and play it; no 'Keep this song'")

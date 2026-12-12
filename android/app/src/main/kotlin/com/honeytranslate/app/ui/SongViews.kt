@@ -165,6 +165,7 @@ fun SongRow(
             is PlayState.Playing -> if (playerInSheet) {
                 ModalBottomSheet(onDismissRequest = { playback?.stop(song) }, containerColor = Deep.Night) {
                     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                        SheetClose { playback?.stop(song) }
                         Text(song.title, style = MaterialTheme.typography.titleLarge)
                         Text(
                             "${song.artist} · ${vibeWord(song.vibe)}",
@@ -329,6 +330,7 @@ private fun SongWavesSheet(song: SongPick, onDismiss: () -> Unit) {
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            SheetClose(onDismiss)
             Column {
                 Text(song.title, style = MaterialTheme.typography.headlineSmall)
                 Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

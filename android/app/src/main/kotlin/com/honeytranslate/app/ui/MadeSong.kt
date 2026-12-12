@@ -332,6 +332,7 @@ private fun SongChoices(
     var w by remember { mutableStateOf(words) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            SheetClose(onDismiss)
             SectionLabel("Vibe")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SongMaking.VIBES.forEach { option ->
