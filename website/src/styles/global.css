@@ -4,49 +4,41 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
 /* Brand tokens, "kitchen opera": the stage at night (deep plum, curtain red, honey spotlight)
-   and the kitchen (cream tiles, teal cabinets). Dark is the default; .kitchen sections switch to light. */
+   and the kitchen (cream tiles, teal cabinets). Everything is dark; .kitchen sections are one step deeper. */
 :root {
-  --c-bg: #150F1F;
-  --c-surface: #231A33;
-  --c-text: #F6EEDF;
-  --c-muted: #BDB1A4;
-  --c-accent: #F2B85B;
-  --c-accent-text: #F6C772;
+  --c-bg: #181122;
+  --c-surface: #261C37;
+  --c-text: #F3EAD8;
+  --c-muted: #BFB2A3;
+  --c-accent: #E6A645;
+  --c-accent-text: #EDB960;
   --c-on-accent: #1A1206;
-  --c-calm: #8FD9CC;
-  --c-dusk: #F2A7B3;
-  --c-line: rgba(255, 228, 200, 0.14);
-  --c-curtain: #A3182F;
-  --c-teal: #1F6F6B;
-  --c-plum: #2A1734;
+  --c-calm: #8CC2B8;
+  --c-dusk: #A3B4D6;
+  --c-line: rgba(243, 234, 216, 0.14);
+  --c-curtain: #7B1C2B;
+  --c-teal: #337473;
+  --c-plum: #2A1C2E;
+  --c-edge: rgba(243, 234, 216, 0.16);
+  --c-ember: #E07A5F;
   color-scheme: dark;
 }
 
-/* The kitchen: light sections, same tokens, so every utility (bg-bg, text-ink, glass...) follows. */
+/* The kitchen: same night, one step deeper, with faint wall tiles. Everything stays dark ("go deep mind"). */
 .kitchen {
-  --c-bg: #FBF3E4;
-  --c-surface: #FFFAF1;
-  --c-text: #2A1734;
-  --c-muted: #64505F;
-  --c-accent-text: #92530A;
-  --c-calm: #1B6E69;
-  --c-dusk: #5E4496;
-  --c-line: rgba(42, 23, 52, 0.13);
-  color-scheme: light;
+  --c-bg: #120D1B;
+  --c-surface: #221932;
   color: var(--c-text);
   background-color: var(--c-bg);
-  /* Big square wall tiles, very faint, with the odd honey and mint tile like the film. */
   background-image:
-    linear-gradient(rgba(42,23,52,.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(42,23,52,.055) 1px, transparent 1px);
+    linear-gradient(rgba(243,234,216,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243,234,216,.035) 1px, transparent 1px);
   background-size: 64px 64px;
   background-position: -1px -1px;
 }
-.kitchen .wave-text { background-image: linear-gradient(100deg, #1B6E69 0%, #5E4496 50%, #A3182F 100%); }
-.kitchen ::selection { background: var(--c-accent); color: var(--c-plum); }
 /* Scalloped curtain valance, gold-trimmed, for the top of a stage. */
 .valance { height: 34px; background:
-  radial-gradient(circle at 50% 0, var(--c-curtain) 0 26px, #E9B94F 26px 29px, transparent 29.5px) 0 0 / 56px 34px repeat-x,
+  radial-gradient(circle at 50% 0, var(--c-curtain) 0 26px, #E6A645 26px 29px, transparent 29.5px) 0 0 / 56px 34px repeat-x,
   linear-gradient(var(--c-curtain), var(--c-curtain)) 0 0 / 100% 8px no-repeat;
   filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
 
@@ -70,7 +62,7 @@ html { background: var(--c-bg); color: var(--c-text); scroll-padding-top: 5.5rem
 
 /* Sticky header only where there is room for it (not on landscape phones). */
 @media (min-width: 640px) and (min-height: 560px) { .site-header { position: sticky; top: 0; } }
-.site-header { background: rgba(21, 15, 31, .94); }
+.site-header { background: rgba(24, 17, 34, .94); }
 ::selection { background: var(--c-accent); color: var(--c-on-accent); }
 /* Film grain over everything, very faint. */
 body::after {
@@ -78,8 +70,8 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .glass { background: color-mix(in oklab, var(--c-surface) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--c-line); }
-.wave-text { background: linear-gradient(100deg, #FFE2A3 0%, #F2B85B 45%, #E2566A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.honey-text { background: linear-gradient(100deg, #FFE2A3 0%, #F2B85B 35%, #D98A1E 70%, #FFD58A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wave-text { background: linear-gradient(100deg, #8CC2B8 0%, #A3B4D6 50%, #E6A645 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.honey-text { background: linear-gradient(100deg, #F3D59A 0%, #E6A645 35%, #C98A2E 70%, #F3CD82 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Scroll reveal. Only hidden when JS runs, and never with reduced motion. */
 .js [data-reveal] { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1.2s cubic-bezier(.2,.7,.2,1), filter 1s; transition-delay: var(--d, 0ms); }
