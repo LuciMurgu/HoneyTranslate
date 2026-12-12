@@ -9,7 +9,7 @@ const { lang } = Astro.props;
 type Part = [string, boolean?];
 const c = {
   en: {
-    caps: ['11:42 pm. Honey is a storm tonight.', 'Breathe. Let the waves settle.', 'Under the noise, Honey means this.'],
+    caps: ['11:42 pm.', 'Breathe.', 'Heard.'],
     msgs: [
       [['Seriously?? ', false], ['I heard about Saturday from Sam', true]],
       [['not even from you. ', false], ['that hurt', true]],
@@ -26,16 +26,16 @@ const c = {
     ] as Part[][],
     from: 'Honey ❤️ · 14 messages',
     ai: 'AI summary · can be wrong',
-    summary: 'Honey feels left out of the weekend plans and is hurt to have heard about it from someone else. They want to be asked, not told, and they still want to come.',
+    summary: 'Honey feels left out, and hurt. They want to be asked, not told. They still want to come.',
     state: 'May be feeling: hurt, tired',
     intensity: 'Intensity',
     words: ['Settled', 'Stirred', 'Strong', 'Very strong'],
     original: 'Read the original',
-    song: 'For afterwards: a Calm me song',
+    song: 'Calm me ♪',
     label: 'Animated example: a burst of made-up messages turns into one calm summary as you scroll.',
   },
   ro: {
-    caps: ['23:42. Honey e o furtună în seara asta.', 'Respiră. Lasă undele să se liniștească.', 'Sub zgomot, Honey spune asta.'],
+    caps: ['23:42.', 'Respiră.', 'Înțeles.'],
     msgs: [
       [['Serios?? ', false], ['am aflat de sâmbătă de la Sam', true]],
       [['nici măcar de la tine. ', false], ['m-a durut', true]],
@@ -52,12 +52,12 @@ const c = {
     ] as Part[][],
     from: 'Honey ❤️ · 14 mesaje',
     ai: 'Rezumat AI · poate greși',
-    summary: 'Honey se simte pe dinafară din planurile de weekend și i-a fost greu să afle de la altcineva. Își dorește o întrebare, nu un anunț, și tot vrea să vină.',
+    summary: 'Honey se simte pe dinafară. Își dorește o întrebare, nu un anunț. Tot vrea să vină.',
     state: 'Ce ar putea simți: tristețe, oboseală',
     intensity: 'Intensitate',
     words: ['Liniștit', 'Agitat', 'Puternic', 'Foarte puternic'],
     original: 'Citește originalul',
-    song: 'Pentru după: o melodie Calmează-mă',
+    song: 'Calmează-mă ♪',
     label: 'Exemplu animat: un șir de mesaje inventate devine un singur rezumat calm pe măsură ce derulezi.',
   },
 }[lang];
@@ -92,7 +92,7 @@ const pos: [number, number, number][] = [
 
     <div class="caps absolute inset-x-0 top-[12vh] z-20 text-center" aria-hidden="true">
       {c.caps.map((cap, i) => (
-        <p class={`cap cap-${i} absolute inset-x-0 px-5 font-display text-3xl sm:text-5xl`}>{cap}</p>
+        <p class={`cap cap-${i} absolute inset-x-0 px-5 font-display text-5xl italic sm:text-7xl`}>{cap}</p>
       ))}
     </div>
 
