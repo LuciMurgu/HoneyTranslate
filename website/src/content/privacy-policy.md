@@ -3,7 +3,7 @@ _Last updated: 12 December 2026_
 Honey Translate ("the app") is made by Machine Learning Algorithm (MLA) ("we"), the data
 controller for the app and for this website. Our company identifiers and registered office are
 listed at the bottom of every page of honeytranslate.com. This policy explains what happens to your
-data when you use the app or visit the website. Contact: support@honeytranslate.com.
+data when you use the app or visit the website. Contact: murgu.lucian.a@gmail.com.
 
 ## The short version
 
@@ -179,7 +179,7 @@ Under the GDPR you have the right to:
 - object to processing based on our legitimate interest;
 - withdraw consent at any time, without affecting what was done before.
 
-Write to support@honeytranslate.com. We reply within one month. Because we don't store messages or
+Write to murgu.lucian.a@gmail.com. We reply within one month. Because we don't store messages or
 link data to you, there is usually nothing on our server to access or delete; we'll tell you if so.
 You can also complain to the Romanian data protection authority, ANSPDCP
 (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal,
@@ -204,7 +204,7 @@ on automated processing. The AI summaries are information for you only.
   otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
-  on the server. If you have a request, email support@honeytranslate.com.
+  on the server. If you have a request, email murgu.lucian.a@gmail.com.
 
 ## Security
 

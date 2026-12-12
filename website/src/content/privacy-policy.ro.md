@@ -3,7 +3,7 @@ _Ultima actualizare: 12 decembrie 2026_
 Honey Translate („aplicația”) este realizată de Machine Learning Algorithm (MLA) („noi”), operatorul
 datelor pentru aplicație și pentru acest site. Datele de identificare ale companiei și sediul social
 sunt afișate în partea de jos a fiecărei pagini de pe honeytranslate.com. Această politică explică ce
-se întâmplă cu datele tale când folosești aplicația sau vizitezi site-ul. Contact: support@honeytranslate.com.
+se întâmplă cu datele tale când folosești aplicația sau vizitezi site-ul. Contact: murgu.lucian.a@gmail.com.
 Această politică există în română și în engleză; cele două versiuni au același conținut.
 
 ## Pe scurt
@@ -190,7 +190,7 @@ Conform GDPR, ai dreptul:
 - să te opui prelucrării bazate pe interesul nostru legitim;
 - să îți retragi oricând consimțământul, fără să fie afectat ce s-a făcut înainte.
 
-Scrie-ne la support@honeytranslate.com. Răspundem în cel mult o lună. Pentru că nu stocăm mesaje și nu legăm
+Scrie-ne la murgu.lucian.a@gmail.com. Răspundem în cel mult o lună. Pentru că nu stocăm mesaje și nu legăm
 datele de tine, de obicei nu există nimic pe serverul nostru de accesat sau de șters; îți vom spune dacă este
 așa. Poți depune și o plângere la autoritatea română pentru protecția datelor, ANSPDCP
 (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal,
@@ -217,7 +217,7 @@ pe prelucrarea automată. Rezumatele AI sunt doar informații pentru tine.
 - Șterge toate rezumatele salvate din Setări sau dezinstalează aplicația ca să elimini tot ce este pe
   telefonul tău.
 - Pentru că nu stocăm mesaje și nu legăm datele de tine, în mod normal nu avem nimic de șters pe server.
-  Dacă ai o solicitare, scrie-ne la support@honeytranslate.com.
+  Dacă ai o solicitare, scrie-ne la murgu.lucian.a@gmail.com.
 
 ## Securitate
 

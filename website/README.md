@@ -34,7 +34,7 @@ Each file in `src/pages/` (and `src/pages/ro/`) just renders a view with a langu
 
 - Fill in `COMPANY` in `src/config.ts` (CUI, Trade Register number, registered address). Values still in
   `[brackets]` are hidden on the site and print a warning during the build.
-- Create the `support@honeytranslate.com` mailbox or forward.
+- Contact email is set in `SUPPORT_EMAIL` (src/config.ts).
 - Have a native speaker check the Romanian copy, and a lawyer check the Terms and privacy policy.
 - When the Play listing is public (live or open for pre-registration), set `PUBLIC_PLAY_LIVE=true`.
 
