@@ -54,6 +54,27 @@ sealed interface PlayState {
  * is drawn over it, it never plays in the background, and the app doesn't change
  * how the player looks or works. Spotify / YouTube buttons stay as the fallback.
  */
+/**
+ * One song at a time across the whole app: starting any song (a pick in any message, or a
+ * made song) stops the one that was playing, so the new one starts right away.
+ */
+object OnePlayer {
+    private var stopCurrent: (() -> Unit)? = null
+    private var owner: Any? = null
+
+    /** [who] starts playing; whatever else was playing is stopped first. */
+    fun claim(who: Any, stop: () -> Unit) {
+        if (owner !== who) stopCurrent?.invoke()
+        owner = who
+        stopCurrent = stop
+    }
+
+    /** [who] stopped by itself (pause, close, finished). */
+    fun release(who: Any) {
+        if (owner === who) { owner = null; stopCurrent = null }
+    }
+}
+
 @Stable
 class SongPlayback(
     private val lookup: suspend (SongPick) -> PlayResponse,
@@ -70,6 +91,7 @@ class SongPlayback(
         val k = key(song)
         nowPlaying?.takeIf { it != k }?.let { states[it] = PlayState.Idle }
         nowPlaying = k
+        OnePlayer.claim(this) { stopAll() }
         states[k] = PlayState.Finding
         val next = try {
             val r = lookup(song)
@@ -96,7 +118,13 @@ class SongPlayback(
     fun stop(song: SongPick) {
         val k = key(song)
         states[k] = PlayState.Idle
-        if (nowPlaying == k) nowPlaying = null
+        if (nowPlaying == k) { nowPlaying = null; OnePlayer.release(this) }
+    }
+
+    /** Another song started somewhere else in the app. */
+    private fun stopAll() {
+        nowPlaying?.let { states[it] = PlayState.Idle }
+        nowPlaying = null
     }
 
     private fun key(song: SongPick) = song.recordingId ?: "${song.title}\u0000${song.artist}"
