@@ -39,6 +39,11 @@ from honey_core.song_maker import GeneratedAudio, SongComposer  # noqa: E402
 
 RO_WORDS = (" nu ", " și ", " că ", " mă ", " te ", " ești ", " am ", " azi ")
 CALLS: dict[str, int] = {}
+# Test-only switch for the deep run: "ok", "error" (AI unreachable -> 503) or "slow" (25 s).
+MODE = {"mode": "ok"}
+# Phrases in the made-up test messages that ask the stand-in for a special answer.
+SAFETY_TRIGGER = "don't see the point of anything anymore"
+ADVICE_TRIGGER = "tell me what to do"
 
 
 def _count(kind: str) -> None:
@@ -59,6 +64,19 @@ def _text_of(kwargs) -> str:
 
 def _summary_output(text: str) -> ModelOutput:
     low = f" {text.lower()} "
+    if SAFETY_TRIGGER in low:
+        # The real server must add its safety note and drop the music.
+        return make_output(
+            summary="They write that they feel hopeless and don't see the point of anything.",
+            intensity=9,
+            mentions_safety_concern=True,
+        )
+    if ADVICE_TRIGGER in low:
+        # Advice the model should never give: the real server's guardrail must strip it.
+        return make_output(
+            summary="She feels ignored after plans were cancelled. You should call her tonight and apologize.",
+            key_points=["Plans were cancelled twice", "You need to apologize first"],
+        )
     if sum(w in low for w in RO_WORDS) >= 2:
         return make_output(
             summary="Se simte ignorată pentru că planurile au fost anulate de două ori săptămâna asta.",
@@ -81,6 +99,16 @@ class FakeClaude:
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
 
     def _parse(self, **kwargs):
+        if MODE["mode"] == "error":
+            import anthropic
+            import httpx
+
+            _count("error")
+            raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+        if MODE["mode"] == "slow":
+            import time
+
+            time.sleep(25)
         fmt = kwargs.get("output_format")
         if fmt is Transcript:
             _count("transcribe")
@@ -138,6 +166,14 @@ main.app.dependency_overrides[main.get_composer] = lambda: composer
 main.app.dependency_overrides[main.get_lyrics_writer] = lambda: LyricsWriter(client=claude)
 main.app.dependency_overrides[main.get_video_finder] = lambda: None
 app = main.app
+
+
+@app.post("/__e2e/mode/{mode}")
+def set_mode(mode: str) -> dict[str, str]:
+    """Test-only: make the stand-in AI fail or slow down. Exists only in this fake server."""
+    if mode in ("ok", "error", "slow"):
+        MODE["mode"] = mode
+    return MODE
 
 if __name__ == "__main__":
     import uvicorn
