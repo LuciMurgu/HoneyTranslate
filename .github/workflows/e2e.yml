@@ -19,7 +19,7 @@ on:
         options: [auto, fake, live]
         default: auto
   push:
-    branches: [claude/project-thread-d8244a, claude/project-thread-98e5df]
+    branches: [claude/project-thread-d8244a, claude/project-thread-98e5df, claude/project-thread-kw14gj]
     paths: ["android/**", "backend/**", "tools/e2e/**", ".github/workflows/e2e.yml"]
 
 permissions:
