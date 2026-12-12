@@ -707,6 +707,33 @@ def main() -> int:
         assert n, "no summary for shared text"
         assert find(dump(), "Jordan"), "shared summary isn't labelled with the sender's name"
 
+    @step("Paste my own message and get its vibe")
+    def own_message(rec):
+        ensure_home()
+        tap("More", exact=True)
+        tap("Vibe of my own message")
+        assert wait_for("My message", timeout=5), "paste screen didn't open in 'My message' mode"
+        field = wait_for("Your message", timeout=5)
+        if field:
+            tap_node(field)
+        sh("input keycombination 113 29")  # select all of a clipboard prefill, if any
+        clear_field()
+        type_text("I waited all evening and you changed the plans again without telling me")
+        rec["shots"].append(shot("own-message-paste"))
+        tap("Get the vibe", exact=True)
+        consent = wait_for("OK, summarize", timeout=4)
+        if consent:
+            tap_node(consent)
+        n = wait_for("You may come across", timeout=ai_wait)
+        time.sleep(1)
+        rec["shots"].append(shot("own-message-result"))
+        assert n, "no reading of my own message"
+        nodes = dump()
+        assert find(nodes, "Your message", exact=True), "own message row isn't titled 'Your message'"
+        assert not find(nodes, "They may be feeling"), "own message is described as someone else's"
+        swipe_up()
+        rec["shots"].append(shot("own-message-songs"))
+
     @step("Import an exported WhatsApp chat (English .txt)")
     def export_en(rec):
         share_from_fake("export", "Alex")
@@ -884,7 +911,7 @@ def main() -> int:
         assert wait_for("Alex", timeout=5), "history lost after relaunch"
 
     for fn in (install, first_run, connect, empty_list, sample, listener, open_in_place, make_song,
-               sung_song, report, delete_undo, share_text, export_en, export_ro, export_group, screenshot, catch_up,
+               sung_song, report, delete_undo, share_text, own_message, export_en, export_ro, export_group, screenshot, catch_up,
                pick_people, settings, back_behaviour, rotate):
         try:
             fn()
