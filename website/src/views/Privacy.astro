@@ -1,0 +1,82 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayButton from '../components/PlayButton.astro';
+import { SUPPORT_EMAIL, COMPANY } from '../config';
+import { pathFor, type Lang } from '../i18n/ui';
+// Full policy, copied from docs/privacy-policy.md in this repo. Keep the two in sync.
+import { Content as FullPolicy } from '../content/privacy-policy.md';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const c = {
+  en: {
+    title: 'Privacy',
+    description: 'What happens to your messages in Honey Translate: summarized, then discarded. Summaries stay on your phone for 7 days. No account, no ads.',
+    h1: 'Privacy, in plain words',
+    lead: 'The short version first. The full policy, which is the one that applies, is below.',
+    points: [
+      ['Your messages', 'Sent securely to our server and to Anthropic\'s Claude AI only to write the summary, then discarded. Never stored or logged.'],
+      ['Your summaries', 'Kept on your phone only, deleted after 7 days or sooner if you choose.'],
+      ['Who you are', 'No account. A random install ID is used for fair-use limits; it is not linked to your name, number or Google account.'],
+      ['Optional features', 'Automatic summaries, music taste, YouTube, pulse and songs are all off until you turn them on, and each says exactly what it uses.'],
+      ['Payments', 'Handled by Google Play. We never see your card details.'],
+      ['No selling, no ads', 'We do not sell or share your data for advertising.'],
+    ],
+    rightsTitle: 'Your rights (GDPR)',
+    rights: `You can ask to access, correct or delete your data, or object to how it is used, by emailing ${SUPPORT_EMAIL}. Because we do not store messages or link data to you, there is usually nothing on our server to delete. You can also complain to the Romanian data protection authority (ANSPDCP).`,
+    controller: `Data controller: ${COMPANY.name}.`,
+    fullTitle: 'Full privacy policy',
+    fullNote: '',
+    contact: 'Contact us',
+  },
+  ro: {
+    title: 'Confidențialitate',
+    description: 'Ce se întâmplă cu mesajele tale în Honey Translate: sunt rezumate, apoi șterse. Rezumatele rămân pe telefon 7 zile. Fără cont, fără reclame.',
+    h1: 'Confidențialitatea, pe înțelesul tuturor',
+    lead: 'Mai întâi varianta scurtă. Politica completă, cea care se aplică, este mai jos.',
+    points: [
+      ['Mesajele tale', 'Trimise securizat către serverul nostru și către Claude AI de la Anthropic doar pentru a scrie rezumatul, apoi șterse. Nu sunt niciodată stocate sau înregistrate.'],
+      ['Rezumatele tale', 'Păstrate doar pe telefonul tău, șterse după 7 zile sau mai devreme, dacă vrei.'],
+      ['Cine ești', 'Fără cont. Se folosește un ID aleator de instalare pentru limitele de utilizare; nu este legat de numele, numărul sau contul tău Google.'],
+      ['Funcții opționale', 'Rezumatele automate, gusturile muzicale, YouTube, pulsul și melodiile sunt oprite până le pornești tu, iar fiecare spune exact ce folosește.'],
+      ['Plăți', 'Gestionate de Google Play. Nu vedem niciodată datele cardului tău.'],
+      ['Nu vindem, fără reclame', 'Nu vindem și nu partajăm datele tale pentru publicitate.'],
+    ],
+    rightsTitle: 'Drepturile tale (GDPR)',
+    rights: `Poți cere acces la datele tale, corectarea sau ștergerea lor ori te poți opune modului în care sunt folosite, scriind la ${SUPPORT_EMAIL}. Pentru că nu stocăm mesaje și nu legăm datele de tine, de obicei nu există nimic de șters pe serverul nostru. Poți depune și o plângere la Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal (ANSPDCP).`,
+    controller: `Operator de date: ${COMPANY.name}.`,
+    fullTitle: 'Politica de confidențialitate completă',
+    fullNote: 'Politica completă este momentan disponibilă doar în limba engleză.',
+    contact: 'Contactează-ne',
+  },
+}[lang];
+---
+<Base lang={lang} slug="privacy" title={c.title} description={c.description}>
+  <div class="mx-auto max-w-4xl px-5 pt-14">
+    <h1 class="text-4xl sm:text-5xl">{c.h1}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">{c.lead}</p>
+
+    <dl class="mt-10 grid gap-6 sm:grid-cols-2">
+      {c.points.map(([h, p]) => (
+        <div class="rounded-3xl border border-line bg-surface p-6"><dt class="font-semibold text-calm">{h}</dt><dd class="mt-2 text-muted">{p}</dd></div>
+      ))}
+    </dl>
+
+    <h2 class="mt-12 text-2xl">{c.rightsTitle}</h2>
+    <p class="mt-3 max-w-prose text-muted">{c.rights}</p>
+    <p class="mt-2 text-sm text-muted">{c.controller}</p>
+
+    <div class="mt-8 flex flex-wrap items-center gap-6">
+      <PlayButton lang={lang} placement="privacy" />
+      <a class="text-accent-text underline" href={pathFor(lang, 'support')}>{c.contact}</a>
+    </div>
+
+    <hr class="my-14 border-line" />
+    <h2 class="text-3xl" id="full">{c.fullTitle}</h2>
+    {c.fullNote && <p class="mt-2 text-muted">{c.fullNote}</p>}
+    <article class="prose-honey mt-8" lang="en">
+      <FullPolicy />
+    </article>
+  </div>
+</Base>

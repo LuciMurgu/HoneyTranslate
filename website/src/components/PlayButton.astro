@@ -1,0 +1,26 @@
+---
+import { playUrl } from '../config';
+import { ui, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; placement: string; size?: 'md' | 'lg' }
+const { lang, placement, size = 'md' } = Astro.props;
+const t = ui[lang];
+const pad = size === 'lg' ? 'px-5 py-3' : 'px-4 py-2.5';
+---
+<a
+  href={playUrl(lang, placement)}
+  class={`group inline-flex items-center gap-3 rounded-xl bg-ink text-bg ${pad} no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}
+  data-analytics="play-click"
+  data-placement={placement}
+  rel="noopener"
+>
+  <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
+    <path d="M1 1.2 12.4 12 1 22.8c-.3-.2-.5-.6-.5-1.1V2.3c0-.5.2-.9.5-1.1Z" fill="#2BB0E9"/>
+    <path d="M16.2 8.2 12.4 12 1 1.2c.3-.2.8-.3 1.3 0l13.9 7Z" fill="#3BCB76"/>
+    <path d="M16.2 15.8 2.3 23c-.5.2-1 .2-1.3 0L12.4 12l3.8 3.8Z" fill="#F0414F"/>
+    <path d="M20.4 10.4c1 .6 1 2.6 0 3.2l-4.2 2.2L12.4 12l3.8-3.8 4.2 2.2Z" fill="#FFC23C"/>
+  </svg>
+  <span class="flex flex-col leading-tight text-left">
+    <span class="text-[0.7rem] uppercase tracking-wide opacity-80">{t.playSmall}</span>
+    <span class={`font-semibold ${size === 'lg' ? 'text-lg' : 'text-base'}`}>{t.playBig}</span>
+  </span>
+</a>

@@ -1,0 +1,138 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayButton from '../components/PlayButton.astro';
+import { pathFor, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const c = {
+  en: {
+    title: 'How it works',
+    description: 'Two ways to get a calm summary of long messages, what the 0 to 10 intensity means, and what Honey Translate will never do.',
+    h1: 'How Honey Translate works',
+    lead: 'Two ways in, one calm summary out. You are always the one who decides what happens next.',
+    waysTitle: 'Two ways to get a summary',
+    ways: [
+      {
+        h: 'Share (always available)',
+        p: 'Long-press the messages in WhatsApp, Messages or any chat app, tap Share and pick Honey Translate. You can also share an exported WhatsApp chat or screenshots of a conversation.',
+      },
+      {
+        h: 'Automatic summaries (optional, off by default)',
+        p: 'If you turn them on and allow Android\'s notification access, the app watches only the chat apps and people you choose. When one of them sends a long burst, you get a summary. Group chats are always skipped, and short messages are dropped without being sent anywhere.',
+      },
+    ],
+    getTitle: 'What you get',
+    get: [
+      ['A short summary', 'The main point in plain words, plus the key details such as dates, places or requests.'],
+      ['An intensity from 0 to 10', 'How strongly the messages are written, shown as a warm scale with a word: Settled, Stirred, Strong or Very strong.'],
+      ['How they may be feeling', 'A gentle guess at the sender\'s emotional state, such as tired, hurt or hopeful. It is a guess, not a label.'],
+      ['The original, one tap away', 'Open the chat itself whenever you want the full picture. The app does not keep the text of your messages.'],
+    ],
+    scaleTitle: 'Reading the intensity',
+    scale: [
+      ['0 to 3', 'Settled', 'Calm, everyday tone.'],
+      ['4 to 6', 'Stirred', 'Some feeling behind the words.'],
+      ['7 to 8', 'Strong', 'A lot of feeling; worth a slow read.'],
+      ['9 to 10', 'Very strong', 'Very charged; take your time before replying.'],
+    ],
+    scaleNote: 'The score describes the writing, not the person. It is made by AI and can be wrong.',
+    neverTitle: 'What Honey Translate will never do',
+    never: [
+      'Suggest a reply, write a message for you or tell you what to do.',
+      'Call anyone names or attach labels to them.',
+      'Diagnose anything. It is a reading tool, not a counselling or medical service.',
+      'Keep your messages. They are summarized, then discarded.',
+    ],
+    privacyCta: 'Read the privacy policy',
+  },
+  ro: {
+    title: 'Cum funcționează',
+    description: 'Două moduri de a primi un rezumat calm al mesajelor lungi, ce înseamnă intensitatea de la 0 la 10 și ce nu va face niciodată Honey Translate.',
+    h1: 'Cum funcționează Honey Translate',
+    lead: 'Două căi de intrare, un singur rezumat calm. Tu decizi mereu ce urmează.',
+    waysTitle: 'Două moduri de a primi un rezumat',
+    ways: [
+      {
+        h: 'Trimite (mereu disponibil)',
+        p: 'Ține apăsat pe mesaje în WhatsApp, Messages sau orice aplicație de chat, atinge Trimite și alege Honey Translate. Poți trimite și o conversație WhatsApp exportată sau capturi de ecran.',
+      },
+      {
+        h: 'Rezumate automate (opțional, oprite implicit)',
+        p: 'Dacă le pornești și permiți accesul Android la notificări, aplicația urmărește doar aplicațiile de chat și persoanele alese de tine. Când una dintre ele trimite un șir lung de mesaje, primești un rezumat. Conversațiile de grup sunt mereu ignorate, iar mesajele scurte sunt eliminate fără să fie trimise nicăieri.',
+      },
+    ],
+    getTitle: 'Ce primești',
+    get: [
+      ['Un rezumat scurt', 'Ideea principală în cuvinte simple, plus detaliile importante, cum ar fi date, locuri sau rugăminți.'],
+      ['O intensitate de la 0 la 10', 'Cât de puternic sunt scrise mesajele, arătat pe o scară caldă, cu un cuvânt: Liniștit, Agitat, Puternic sau Foarte puternic.'],
+      ['Cum s-ar putea simți', 'O presupunere blândă despre starea emoțională a celui care scrie, de exemplu obosit, rănit sau plin de speranță. Este o presupunere, nu o etichetă.'],
+      ['Originalul, la o atingere', 'Deschide conversația oricând vrei imaginea completă. Aplicația nu păstrează textul mesajelor tale.'],
+    ],
+    scaleTitle: 'Cum citești intensitatea',
+    scale: [
+      ['0–3', 'Liniștit', 'Ton calm, de zi cu zi.'],
+      ['4–6', 'Agitat', 'Există ceva emoție în spatele cuvintelor.'],
+      ['7–8', 'Puternic', 'Multă emoție; merită citit pe îndelete.'],
+      ['9–10', 'Foarte puternic', 'Foarte încărcat; ia-ți timp înainte să răspunzi.'],
+    ],
+    scaleNote: 'Scorul descrie felul în care e scris mesajul, nu persoana. Este făcut de AI și poate greși.',
+    neverTitle: 'Ce nu va face niciodată Honey Translate',
+    never: [
+      'Să îți sugereze un răspuns, să scrie un mesaj în locul tău sau să îți spună ce să faci.',
+      'Să pună cuiva etichete sau să îl judece.',
+      'Să pună vreun diagnostic. Este un instrument de citire, nu un serviciu de consiliere sau medical.',
+      'Să îți păstreze mesajele. Sunt rezumate, apoi șterse.',
+    ],
+    privacyCta: 'Citește politica de confidențialitate',
+  },
+}[lang];
+---
+<Base lang={lang} slug="how-it-works" title={c.title} description={c.description}>
+  <div class="mx-auto max-w-4xl px-5 pt-14">
+    <h1 class="text-4xl sm:text-5xl">{c.h1}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">{c.lead}</p>
+
+    <h2 class="mt-14 text-3xl">{c.waysTitle}</h2>
+    <div class="mt-6 grid gap-6 md:grid-cols-2">
+      {c.ways.map((w) => (
+        <div class="rounded-3xl border border-line bg-surface p-6"><h3 class="text-xl">{w.h}</h3><p class="mt-2 text-muted">{w.p}</p></div>
+      ))}
+    </div>
+
+    <h2 class="mt-14 text-3xl">{c.getTitle}</h2>
+    <dl class="mt-6 grid gap-6 sm:grid-cols-2">
+      {c.get.map(([h, p]) => (<div><dt class="font-semibold">{h}</dt><dd class="mt-1 text-muted">{p}</dd></div>))}
+    </dl>
+
+    <h2 class="mt-14 text-3xl">{c.scaleTitle}</h2>
+    <div class="mt-6 overflow-hidden rounded-3xl border border-line">
+      <table class="w-full text-left">
+        <tbody>
+          {c.scale.map(([range, word, p], i) => (
+            <tr class="border-b border-line last:border-0">
+              <td class="w-24 px-5 py-4 font-semibold tabular-nums">{range}</td>
+              <td class="px-5 py-4">
+                <span class="mr-2 inline-block h-3 w-10 rounded-full align-middle" style={`background: color-mix(in oklab, var(--c-accent) ${40 + i * 20}%, var(--c-line))`} aria-hidden="true"></span>
+                <strong>{word}</strong>
+              </td>
+              <td class="px-5 py-4 text-muted">{p}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-sm text-muted">{c.scaleNote}</p>
+
+    <h2 class="mt-14 text-3xl">{c.neverTitle}</h2>
+    <ul class="mt-6 space-y-3">
+      {c.never.map((n) => <li class="flex gap-3"><span aria-hidden="true" class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>{n}</li>)}
+    </ul>
+
+    <div class="mt-14 flex flex-wrap items-center gap-6">
+      <PlayButton lang={lang} placement="how-it-works" size="lg" />
+      <a class="text-accent-text underline" href={pathFor(lang, 'privacy')}>{c.privacyCta}</a>
+    </div>
+  </div>
+</Base>

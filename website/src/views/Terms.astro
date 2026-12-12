@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import { COMPANY, SUPPORT_EMAIL, BRAND } from '../config';
+import { pathFor, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+// DRAFT: have these terms reviewed by a Romanian lawyer before charging money.
+const updated = { en: '12 December 2026', ro: '12 decembrie 2026' }[lang];
+const company = `${COMPANY.name}, CUI ${COMPANY.cui}, ${COMPANY.regCom}, ${COMPANY.address}`;
+
+const c = {
+  en: {
+    title: 'Terms of use',
+    description: `The terms for using ${BRAND}: AI summaries that can be wrong, no advice, song purchases through Google Play.`,
+    h1: 'Terms of use',
+    updated: `Last updated: ${updated}`,
+    sections: [
+      ['Who we are', [`${BRAND} is provided by ${company} ("we"). Contact: ${SUPPORT_EMAIL}.`]],
+      ['What the app is', [
+        `${BRAND} writes AI-generated summaries of messages you choose to share, with an intensity estimate and the emotional state the sender may be in. It can also suggest songs and make short AI songs.`,
+        'Everything the app produces is made by AI. It can be wrong, incomplete or miss context. It is not advice, and it is not a counselling, legal or medical service. Always read the original messages before you act.',
+        'If you or someone else is in danger, contact local emergency services (112 in the EU).',
+      ]],
+      ['Using the app', [
+        'You must be 18 or older.',
+        'Only share messages you are allowed to share, and do not use the app to harass, monitor or harm anyone, or for anything unlawful.',
+        'We apply fair-use limits to keep the service running for everyone, and may suspend access that abuses the service.',
+      ]],
+      ['Songs and purchases', [
+        'Listening to suggested and AI-made songs is free. Keeping an AI-made song as a download ("Keep this song") is a one-time in-app purchase sold through Google Play, at the price shown in the app.',
+        'Google Play processes the payment, and refunds follow Google Play\'s refund policy. Because a download is digital content delivered immediately, you agree when buying that delivery starts straight away, which ends the 14-day right of withdrawal under EU consumer law once the download has begun.',
+        'AI-made songs are marked as AI-generated. A bought song is yours to keep and share for non-commercial purposes. Songs made with "Use words from the message" contain words someone else wrote and are for your personal use only.',
+      ]],
+      ['Your content', [
+        'You keep any rights you have in the messages you share. You let us process them only to provide the service, as described in the privacy policy.',
+      ]],
+      ['Availability and liability', [
+        'We work to keep the app available and accurate but cannot promise it will always work or always be right. To the extent the law allows, we are not liable for decisions you make based on a summary. Nothing in these terms limits rights you have as a consumer that cannot be limited by law.',
+      ]],
+      ['Changes', ['If these terms change, we will update this page and the date above. Important changes will also be shown in the app.']],
+      ['Law and disputes', [
+        'Romanian law applies, without taking away the protection of the consumer laws of the country where you live. Please write to us first so we can try to sort things out. You can also use the alternative dispute resolution service of ANPC (anpc.ro/ce-este-sal).',
+      ]],
+    ],
+  },
+  ro: {
+    title: 'Termeni de utilizare',
+    description: `Termenii de utilizare ${BRAND}: rezumate AI care pot greși, fără sfaturi, achiziții de melodii prin Google Play.`,
+    h1: 'Termeni de utilizare',
+    updated: `Ultima actualizare: ${updated}`,
+    sections: [
+      ['Cine suntem', [`${BRAND} este oferit de ${company} („noi”). Contact: ${SUPPORT_EMAIL}.`]],
+      ['Ce este aplicația', [
+        `${BRAND} scrie rezumate generate de AI ale mesajelor pe care alegi să le trimiți, cu o estimare a intensității și a stării emoționale în care s-ar putea afla cel care le-a scris. Poate sugera melodii și poate crea melodii scurte cu AI.`,
+        'Tot ce produce aplicația este făcut de AI. Poate fi greșit, incomplet sau poate scăpa contextul. Nu este un sfat și nu este un serviciu de consiliere, juridic sau medical. Citește întotdeauna mesajele originale înainte să acționezi.',
+        'Dacă tu sau altcineva sunteți în pericol, sunați la 112.',
+      ]],
+      ['Folosirea aplicației', [
+        'Trebuie să ai cel puțin 18 ani.',
+        'Trimite doar mesaje pe care ai dreptul să le trimiți și nu folosi aplicația pentru a hărțui, supraveghea sau face rău cuiva ori pentru orice activitate ilegală.',
+        'Aplicăm limite de utilizare corectă ca serviciul să meargă pentru toți și putem suspenda accesul în caz de abuz.',
+      ]],
+      ['Melodii și achiziții', [
+        'Ascultarea melodiilor sugerate și a celor create de AI este gratuită. Păstrarea unei melodii create de AI ca fișier („Păstrează melodia”) este o achiziție unică în aplicație, vândută prin Google Play, la prețul afișat în aplicație.',
+        'Plata este procesată de Google Play, iar rambursările urmează politica de rambursare Google Play. Pentru că descărcarea este conținut digital livrat imediat, la cumpărare ești de acord ca livrarea să înceapă imediat, ceea ce încheie dreptul de retragere de 14 zile din legislația UE privind protecția consumatorilor, odată ce descărcarea a început.',
+        'Melodiile create de AI sunt marcate ca generate de AI. O melodie cumpărată este a ta, o poți păstra și distribui în scop necomercial. Melodiile create cu „Folosește cuvinte din mesaj” conțin cuvinte scrise de altcineva și sunt doar pentru uz personal.',
+      ]],
+      ['Conținutul tău', [
+        'Îți păstrezi drepturile asupra mesajelor pe care le trimiți. Ne permiți să le prelucrăm doar pentru a oferi serviciul, așa cum este descris în politica de confidențialitate.',
+      ]],
+      ['Disponibilitate și răspundere', [
+        'Ne străduim ca aplicația să fie disponibilă și corectă, dar nu putem promite că va funcționa mereu sau că va avea mereu dreptate. În limitele permise de lege, nu răspundem pentru deciziile pe care le iei pe baza unui rezumat. Nimic din acești termeni nu limitează drepturile pe care le ai ca consumator și care nu pot fi limitate prin lege.',
+      ]],
+      ['Modificări', ['Dacă acești termeni se schimbă, actualizăm această pagină și data de mai sus. Schimbările importante vor fi anunțate și în aplicație.']],
+      ['Legea aplicabilă și litigii', [
+        'Se aplică legea română, fără a înlătura protecția oferită de legislația privind protecția consumatorilor din țara în care locuiești. Te rugăm să ne scrii mai întâi, ca să încercăm să rezolvăm problema. Poți folosi și serviciul de soluționare alternativă a litigiilor al ANPC (anpc.ro/ce-este-sal).',
+      ]],
+    ],
+  },
+}[lang];
+const privacyLabel = lang === 'en' ? 'Privacy policy' : 'Politica de confidențialitate';
+---
+<Base lang={lang} slug="terms" title={c.title} description={c.description}>
+  <article class="prose-honey mx-auto px-5 pt-14">
+    <h1 class="!text-4xl sm:!text-5xl">{c.h1}</h1>
+    <p class="text-sm text-muted">{c.updated} · <a href={pathFor(lang, 'privacy')}>{privacyLabel}</a></p>
+    {c.sections.map(([h, ps], i) => (
+      <section>
+        <h2>{i + 1}. {h}</h2>
+        {(ps as readonly string[]).map((p) => <p>{p}</p>)}
+      </section>
+    ))}
+  </article>
+</Base>

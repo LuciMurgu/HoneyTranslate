@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://honeytranslate.com/sitemap-index.xml

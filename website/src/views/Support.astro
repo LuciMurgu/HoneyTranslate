@@ -1,0 +1,89 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayButton from '../components/PlayButton.astro';
+import { SUPPORT_EMAIL, FORM_CONTACT } from '../config';
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const c = {
+  en: {
+    title: 'Support',
+    description: 'Help with Honey Translate: how to delete your data, report a wrong summary, turn off automatic summaries, or contact us.',
+    h1: 'Support',
+    lead: 'Answers to common questions. If yours is not here, write to us and a person will reply, usually within two working days.',
+    emailCta: 'Email support',
+    topics: [
+      ['How do I delete my data?', 'Open Settings in the app and tap Delete all summaries. Uninstalling the app removes everything kept on your phone. Our server does not store your messages, so there is normally nothing else to delete. For any other request, email us.'],
+      ['A summary looks wrong. What can I do?', 'Tap Report this summary under it and, if you like, add a note. We receive the summary and your note, never your messages. Reports help us improve the app.'],
+      ['How do I turn off automatic summaries?', 'In the app, open Settings and switch off Automatic summaries. You can also remove notification access in Android settings at any time.'],
+      ['Why didn\'t I get a summary?', 'Automatic summaries skip group chats, short messages and people you have not chosen. Check that the chat app and the person are ticked in Settings, or share the messages by hand.'],
+      ['I bought a song and something went wrong.', 'Purchases go through Google Play. Bought songs are saved in your phone\'s Music folder. For a refund, use Google Play\'s order history, or email us with the order number and we will help.'],
+      ['Is Honey Translate a counselling service?', 'No. It is an AI reading tool and never gives advice. If you or someone else is in danger, contact local emergency services.'],
+    ],
+    formTitle: 'Write to us',
+    name: 'Your name (optional)',
+    email: 'Your email',
+    message: 'Message',
+    send: 'Send',
+    formNote: 'Please do not paste private messages from other people here.',
+  },
+  ro: {
+    title: 'Ajutor',
+    description: 'Ajutor pentru Honey Translate: cum îți ștergi datele, cum raportezi un rezumat greșit, cum oprești rezumatele automate sau cum ne contactezi.',
+    h1: 'Ajutor',
+    lead: 'Răspunsuri la întrebările frecvente. Dacă nu o găsești pe a ta, scrie-ne și îți răspunde un om, de obicei în două zile lucrătoare.',
+    emailCta: 'Scrie-ne un email',
+    topics: [
+      ['Cum îmi șterg datele?', 'Deschide Setări în aplicație și atinge Șterge toate rezumatele. Dezinstalarea aplicației șterge tot ce e păstrat pe telefon. Serverul nostru nu stochează mesajele tale, deci de obicei nu mai e nimic de șters. Pentru orice altă cerere, scrie-ne.'],
+      ['Un rezumat pare greșit. Ce pot face?', 'Atinge Raportează acest rezumat sub el și, dacă vrei, adaugă o notă. Primim rezumatul și nota ta, niciodată mesajele. Rapoartele ne ajută să îmbunătățim aplicația.'],
+      ['Cum opresc rezumatele automate?', 'În aplicație, deschide Setări și oprește Rezumatele automate. Poți scoate oricând și accesul la notificări din setările Android.'],
+      ['De ce nu am primit un rezumat?', 'Rezumatele automate ignoră conversațiile de grup, mesajele scurte și persoanele pe care nu le-ai ales. Verifică dacă aplicația de chat și persoana sunt bifate în Setări sau trimite mesajele manual.'],
+      ['Am cumpărat o melodie și ceva n-a mers.', 'Achizițiile se fac prin Google Play. Melodiile cumpărate sunt salvate în folderul Music de pe telefon. Pentru rambursare, folosește istoricul comenzilor din Google Play sau scrie-ne cu numărul comenzii și te ajutăm.'],
+      ['Este Honey Translate un serviciu de consiliere?', 'Nu. Este un instrument AI de citire și nu dă niciodată sfaturi. Dacă tu sau altcineva sunteți în pericol, sunați la 112.'],
+    ],
+    formTitle: 'Scrie-ne',
+    name: 'Numele tău (opțional)',
+    email: 'Emailul tău',
+    message: 'Mesaj',
+    send: 'Trimite',
+    formNote: 'Te rugăm să nu lipești aici mesaje private ale altor persoane.',
+  },
+}[lang];
+---
+<Base lang={lang} slug="support" title={c.title} description={c.description}>
+  <div class="mx-auto max-w-4xl px-5 pt-14">
+    <h1 class="text-4xl sm:text-5xl">{c.h1}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-muted">{c.lead}</p>
+    <div class="mt-6 flex flex-wrap items-center gap-4">
+      <a class="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent no-underline" href={`mailto:${SUPPORT_EMAIL}`}>{c.emailCta}</a>
+      <span class="text-muted">{SUPPORT_EMAIL}</span>
+    </div>
+
+    <div class="mt-12 divide-y divide-line border-y border-line">
+      {c.topics.map(([q, a]) => (
+        <section class="py-6">
+          <h2 class="text-xl">{q}</h2>
+          <p class="mt-2 text-muted">{a}</p>
+        </section>
+      ))}
+    </div>
+
+    {FORM_CONTACT && (
+      <section class="mt-12 rounded-3xl border border-line bg-surface p-6 sm:p-8">
+        <h2 class="text-2xl">{c.formTitle}</h2>
+        <form action={FORM_CONTACT} method="POST" class="mt-5 grid gap-4">
+          <input type="hidden" name="lang" value={lang} />
+          <label class="grid gap-1 text-sm">{c.name}<input name="name" autocomplete="name" class="rounded-xl border border-line bg-bg px-4 py-3 text-base text-ink" /></label>
+          <label class="grid gap-1 text-sm">{c.email}<input type="email" name="email" required autocomplete="email" class="rounded-xl border border-line bg-bg px-4 py-3 text-base text-ink" /></label>
+          <label class="grid gap-1 text-sm">{c.message}<textarea name="message" required rows="5" class="rounded-xl border border-line bg-bg px-4 py-3 text-base text-ink"></textarea></label>
+          <p class="text-xs text-muted">{c.formNote}</p>
+          <button type="submit" class="justify-self-start rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent">{c.send}</button>
+        </form>
+      </section>
+    )}
+
+    <div class="mt-12"><PlayButton lang={lang} placement="support" /></div>
+  </div>
+</Base>

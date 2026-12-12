@@ -1,0 +1,244 @@
+---
+import Base from '../layouts/Base.astro';
+import PlayButton from '../components/PlayButton.astro';
+import WaveCanvas from '../components/WaveCanvas.astro';
+import Storm from '../components/Storm.astro';
+import WaitlistForm from '../components/WaitlistForm.astro';
+import { BRAND } from '../config';
+import { pathFor, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+// Vibe first: a few words per screen. The plain explanation lives on How it works.
+const c = {
+  en: {
+    title: `Hello, Honey! ${BRAND}`,
+    description: 'Long, emotional messages from someone you love, turned into a calm AI summary, a song, or music without words. No advice. No account.',
+    hello: 'Hello, Honey!',
+    line: 'Long messages, turned into calm. Or into music.',
+    fine: 'Free on Android · made by AI, can be wrong · never advice',
+    iphone: 'iPhone waitlist',
+    hint: 'Move closer',
+    hintTouch: 'Touch the waves',
+    waysKicker: 'Three ways in',
+    ways: [
+      { h: 'Read it', p: 'The heart of it, in a few calm lines.' },
+      { h: 'Hear it', p: 'A song, sung from what they meant.' },
+      { h: 'Just feel it', p: 'Music without words.' },
+    ],
+    moods: ['Calm me', 'Feel it', 'Lift me'],
+    you: 'You, first.',
+    youSmall: 'How it landed. Your pulse, if you want. Your sound. All on your phone.',
+    one: 'Their words. Your waves. One song.',
+    never: ['Advice.', 'Labels.', 'Judgement.'],
+    neverSmall: 'Never.',
+    chips: ['No account', 'No ads', 'Messages never stored', 'Gone in 7 days', 'Free · a song to keep $2.99'],
+    more: 'How it works',
+    final: 'Hello, Honey.',
+  },
+  ro: {
+    title: `Bună, Honey! ${BRAND}`,
+    description: 'Mesajele lungi și emoționale de la cineva drag, transformate într-un rezumat AI calm, într-un cântec sau în muzică fără cuvinte. Fără sfaturi. Fără cont.',
+    hello: 'Bună, Honey!',
+    line: 'Mesaje lungi, transformate în liniște. Sau în muzică.',
+    fine: 'Gratuit pe Android · făcut de AI, poate greși · niciodată sfaturi',
+    iphone: 'Listă de așteptare iPhone',
+    hint: 'Apropie-te',
+    hintTouch: 'Atinge undele',
+    waysKicker: 'Trei feluri',
+    ways: [
+      { h: 'Citește', p: 'Esența, în câteva rânduri calme.' },
+      { h: 'Ascultă', p: 'Un cântec, din ce a vrut să spună.' },
+      { h: 'Doar simte', p: 'Muzică fără cuvinte.' },
+    ],
+    moods: ['Calmează-mă', 'Simte', 'Ridică-mă'],
+    you: 'Tu, mai întâi.',
+    youSmall: 'Cum te-a atins. Pulsul, dacă vrei. Sunetul tău. Totul pe telefonul tău.',
+    one: 'Vorbele lui Honey. Undele tale. Un cântec.',
+    never: ['Sfaturi.', 'Etichete.', 'Judecăți.'],
+    neverSmall: 'Niciodată.',
+    chips: ['Fără cont', 'Fără reclame', 'Mesajele nu sunt stocate', 'Dispar în 7 zile', 'Gratuit · un cântec de păstrat 2,99 $'],
+    more: 'Cum funcționează',
+    final: 'Bună, Honey.',
+  },
+}[lang];
+const oneWords = c.one.split(' ');
+const goldIdx = oneWords.findIndex((w) => /waves|Undele/i.test(w));
+---
+<Base lang={lang} slug="" title={c.title} description={c.description}>
+  <!-- Hero: live brainwaves -->
+  <section class="hero relative isolate flex min-h-[calc(100svh-4.5rem)] items-center overflow-hidden">
+    <WaveCanvas />
+    <div class="pointer-events-none absolute inset-0 -z-[5] bg-bg/40 sm:bg-transparent sm:bg-gradient-to-r sm:from-bg/80 sm:via-bg/20 sm:to-transparent" aria-hidden="true"></div>
+    <div class="mx-auto w-full max-w-6xl px-5 pb-32 pt-16 sm:py-24">
+      <h1 class="max-w-5xl text-[clamp(3.6rem,12vw,10rem)] leading-[0.92] font-[520]">
+        {c.hello.split(' ').map((w, i) => (
+          <span class={`drip inline-block ${i === 1 ? 'honey-text italic' : ''}`} style={`--d:${120 + i * 180}ms`}>{w}&nbsp;</span>
+        ))}
+      </h1>
+      <p class="drip mt-6 max-w-xl font-display text-[clamp(1.4rem,2.6vw,2rem)] leading-snug text-ink/90" style="--d:650ms">{c.line}</p>
+      <div class="drip mt-10 flex flex-wrap items-center gap-x-6 gap-y-4" style="--d:850ms">
+        <PlayButton lang={lang} placement="hero" size="lg" />
+        <a href="#iphone" class="text-sm text-muted underline">{c.iphone}</a>
+      </div>
+      <p class="drip mt-5 text-xs uppercase tracking-[0.18em] text-muted" style="--d:1000ms">{c.fine}</p>
+    </div>
+    <div class="pointer-events-none absolute bottom-6 inset-x-0 flex flex-col items-center gap-2 px-5 text-center text-[0.7rem] uppercase tracking-[0.25em] text-muted" aria-hidden="true">
+      <span class="hidden [@media(hover:hover)]:inline">{c.hint}</span>
+      <span class="[@media(hover:hover)]:hidden">{c.hintTouch}</span>
+      <span class="scroll-cue mt-1 h-10 w-px bg-gradient-to-b from-calm to-transparent"></span>
+    </div>
+  </section>
+
+  <!-- The storm settles -->
+  <Storm lang={lang} />
+
+  <!-- Three ways in -->
+  <section class="mx-auto mt-24 max-w-6xl px-5" aria-labelledby="ways">
+    <h2 data-reveal id="ways" class="font-sans text-sm font-normal uppercase tracking-[0.25em] text-calm">{c.waysKicker}</h2>
+    <ul class="mt-8 grid gap-5 md:grid-cols-3">
+      {c.ways.map((w, i) => (
+        <li data-reveal style={`--d:${i * 140}ms`} class={`way way-${i} glass relative flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-[2rem] p-7`}>
+          <div class="way-art absolute inset-x-0 top-0 h-[60%]" aria-hidden="true">
+            {i === 0 && (
+              <div class="lines">{[0, 1, 2, 3].map((k) => <span style={`--k:${k}`} />)}</div>
+            )}
+            {i === 1 && (
+              <div class="bars sung">{Array.from({ length: 28 }, (_, k) => <span style={`--k:${k}`} />)}<em>♪</em></div>
+            )}
+            {i === 2 && (
+              <svg class="pure" viewBox="0 0 300 120" preserveAspectRatio="none">
+                {[0, 1, 2].map((k) => <path style={`--k:${k}`} d="M0 60 C 50 10, 100 110, 150 60 S 250 10, 300 60 S 400 110, 450 60 S 550 10, 600 60" />)}
+              </svg>
+            )}
+          </div>
+          <h3 class="text-[2.4rem] leading-none">{w.h}</h3>
+          <p class="mt-3 text-muted">{w.p}</p>
+        </li>
+      ))}
+    </ul>
+    <ul class="mt-5 grid gap-3 sm:grid-cols-3">
+      {c.moods.map((m, i) => (
+        <li data-reveal style={`--d:${i * 120}ms`} class={`mood mood-${i} glass flex items-center gap-4 rounded-2xl px-5 py-3`}>
+          <span class="w-24 shrink-0 text-sm font-semibold">{m}</span>
+          <span class="bars flex h-8 flex-1 items-center gap-[3px]" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <span style={`--k:${k}`} />)}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- You -->
+  <section class="mx-auto mt-32 grid max-w-6xl items-center gap-12 px-5 md:grid-cols-2" aria-labelledby="you">
+    <div class="you-rings relative mx-auto aspect-square w-full max-w-[24rem]" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => <span class="ring" style={`--k:${i}`} />)}
+      <svg class="absolute left-[10%] top-1/2 h-auto w-[80%] -translate-y-1/2" viewBox="0 0 200 60" fill="none">
+        <path class="pulse-line" d="M0 30 H60 L70 30 L78 12 L88 48 L96 22 L102 30 H200" stroke="url(#pl)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#7FD8EA" stop-opacity="0" /><stop offset=".5" stop-color="#7FD8EA" /><stop offset="1" stop-color="#A99BFF" stop-opacity="0" /></linearGradient></defs>
+      </svg>
+    </div>
+    <div>
+      <h2 data-reveal id="you" class="text-[clamp(3rem,8vw,6.5rem)] leading-[0.95]">{c.you}</h2>
+      <p data-reveal style="--d:150ms" class="mt-6 max-w-sm text-muted">{c.youSmall}</p>
+    </div>
+  </section>
+
+  <!-- One song -->
+  <section class="relative isolate mt-32 overflow-hidden py-28 text-center" aria-labelledby="one">
+    <svg class="converge absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 80 C 300 40, 450 160, 700 200 S 1000 200, 1200 200" stroke="#F2B85B" />
+      <path d="M0 200 C 250 260, 450 140, 700 200 S 1000 200, 1200 200" stroke="#7FD8EA" />
+      <path d="M0 320 C 300 360, 450 240, 700 200 S 1000 200, 1200 200" stroke="#A99BFF" />
+    </svg>
+    <h2 data-reveal id="one" class="mx-auto max-w-5xl px-5 text-[clamp(2.4rem,6.5vw,5.4rem)] leading-[1.02]">
+      {oneWords.map((w, i) => <span class={i === goldIdx ? 'wave-text' : ''}>{w} </span>)}
+    </h2>
+  </section>
+
+  <!-- Never -->
+  <section class="mx-auto mt-16 max-w-6xl px-5" aria-label={c.neverSmall}>
+    <ul class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+      {c.never.map((w, i) => (
+        <li data-reveal style={`--d:${i * 110}ms`} class="strike font-display text-[clamp(2.2rem,6vw,4.8rem)] leading-[1.05]"><s>{w}</s></li>
+      ))}
+      <li data-reveal style="--d:400ms" class="font-display text-[clamp(2.2rem,6vw,4.8rem)] italic leading-[1.05]"><span class="wave-text">{c.neverSmall}</span></li>
+    </ul>
+    <ul class="mt-14 flex flex-wrap gap-3" aria-label={lang === 'en' ? 'Privacy' : 'Confidențialitate'}>
+      {c.chips.map((chip, i) => (
+        <li data-reveal style={`--d:${i * 70}ms`} class="glass rounded-full px-4 py-2 text-sm">{chip}</li>
+      ))}
+      <li data-reveal style="--d:400ms"><a class="inline-block rounded-full border border-line px-4 py-2 text-sm text-calm" href={pathFor(lang, 'how-it-works')}>{c.more} →</a></li>
+    </ul>
+  </section>
+
+  <!-- Final -->
+  <section class="relative isolate mt-32 overflow-hidden px-5 py-32 text-center">
+    <div class="final-glow absolute inset-0 -z-10" aria-hidden="true"></div>
+    <h2 data-reveal class="text-[clamp(3.2rem,10vw,8rem)] leading-[0.95]">{c.final}</h2>
+    <div data-reveal class="mt-12 flex justify-center"><PlayButton lang={lang} placement="footer-cta" size="lg" /></div>
+  </section>
+  <div class="mx-auto max-w-3xl px-5"><WaitlistForm lang={lang} /></div>
+</Base>
+
+<style>
+  /* Three ways */
+  .way-art { display: flex; align-items: center; justify-content: center; padding: 2rem; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+  .way-0 .lines { width: 70%; display: grid; gap: 14px; }
+  .way-0 .lines span { display: block; height: 10px; border-radius: 9px; background: linear-gradient(90deg, #F2B85B, rgba(242,184,91,.2)); width: calc(100% - var(--k) * 18%); animation: write 4s ease-in-out infinite; animation-delay: calc(var(--k) * .35s); transform-origin: left; }
+  @keyframes write { 0% { transform: scaleX(0); opacity: 0; } 30%, 75% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+  .way-1 .sung { position: relative; display: flex; align-items: center; gap: 4px; height: 110px; width: 80%; --tempo: 1.6s; --step: -0.07s; --lo: 15%; --hi: 95%; --bar: #A99BFF; }
+  .way-1 .sung em { position: absolute; top: -18px; right: 0; font-style: normal; font-size: 28px; color: #F2B85B; animation: float 3s ease-in-out infinite; }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .6; } 50% { transform: translateY(-10px) rotate(6deg); opacity: 1; } }
+  .way-2 .pure { width: 100%; height: 120px; overflow: visible; }
+  .way-2 .pure path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; animation: drift calc(6s + var(--k) * 2s) linear infinite; opacity: calc(1 - var(--k) * .28); }
+  .way-2 .pure path:nth-child(1) { stroke: #7FD8EA; } .way-2 .pure path:nth-child(2) { stroke: #A99BFF; } .way-2 .pure path:nth-child(3) { stroke: #F2B85B; }
+  @keyframes drift { to { transform: translateX(-300px); } }
+
+  .drip { animation: drip 1.4s cubic-bezier(.2,.7,.1,1) both; animation-delay: var(--d, 0ms); }
+  @keyframes drip {
+    from { opacity: 0; transform: translateY(.45em) skewY(4deg); filter: blur(14px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  .scroll-cue { animation: cue 2.4s ease-in-out infinite; transform-origin: top; }
+  @keyframes cue { 0%, 100% { transform: scaleY(.3); opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }
+
+  .step-num { color: transparent; -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-dusk) 75%, transparent); }
+
+  .strike s { text-decoration: none; position: relative; }
+  .strike s::after {
+    content: ""; position: absolute; left: -2%; right: -2%; top: 55%; height: .07em; border-radius: 1em;
+    background: linear-gradient(90deg, #D98A1E, var(--c-accent));
+    transform: scaleX(0); transform-origin: left; transition: transform 1s cubic-bezier(.7,0,.2,1) .45s;
+    transition-delay: calc(var(--d, 0ms) + 450ms);
+  }
+  .strike.in s::after, html:not(.js) .strike s::after { transform: scaleX(1); }
+  .strike.in { color: color-mix(in oklab, var(--c-text) 55%, transparent); transition: color 1s, opacity 1s, transform 1.2s, filter 1s; }
+
+  .bars span { flex: 1; border-radius: 2px; height: 20%; background: var(--bar); animation: bar var(--tempo) ease-in-out infinite; animation-delay: calc(var(--k) * var(--step)); }
+  .mood-0 { --bar: #7FD8EA; --tempo: 4.8s; --step: -0.12s; --lo: 18%; --hi: 46%; }
+  .mood-1 { --bar: #A99BFF; --tempo: 2.4s; --step: -0.09s; --lo: 15%; --hi: 85%; }
+  .mood-2 { --bar: #F2B85B; --tempo: 0.9s; --step: -0.045s; --lo: 25%; --hi: 100%; }
+  @keyframes bar { 0%, 100% { height: var(--lo); opacity: .55; } 50% { height: var(--hi); opacity: 1; } }
+
+  .ring { position: absolute; inset: calc(var(--k) * 11%); border-radius: 9999px; border: 1px solid rgba(127,216,234, calc(.55 - var(--k) * .12)); animation: breath 8s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); box-shadow: inset 0 0 40px rgba(169,155,255,.06); }
+  .ring:last-of-type { background: radial-gradient(circle, rgba(127,216,234,.12), transparent 70%); }
+  @keyframes breath { 0%, 100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.03); opacity: 1; } }
+  .pulse-line { stroke-dasharray: 260; stroke-dashoffset: 260; animation: pulse 2.8s ease-in-out infinite; }
+  @keyframes pulse { 0% { stroke-dashoffset: 260; } 60%, 100% { stroke-dashoffset: -260; } }
+  .converge path { fill: none; stroke-width: 2; opacity: .55; vector-effect: non-scaling-stroke; stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw 6s ease-out forwards infinite alternate; }
+  .converge path:nth-child(2) { animation-delay: .4s; } .converge path:nth-child(3) { animation-delay: .8s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .node { background: var(--c-calm); box-shadow: 0 0 0 0 rgba(127,216,234,.6); animation: ping 2.4s ease-out infinite; animation-delay: calc(var(--k) * .5s); }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(127,216,234,.55); } 80%, 100% { box-shadow: 0 0 0 16px rgba(127,216,234,0); } }
+
+  .final-glow {
+    background: radial-gradient(45% 55% at 50% 60%, rgba(169,155,255,.26), transparent 70%),
+                conic-gradient(from var(--spin, 0deg) at 50% 60%, rgba(127,216,234,0), rgba(127,216,234,.16), rgba(242,184,91,.14), rgba(169,155,255,0));
+    filter: blur(40px);
+    animation: spin 18s linear infinite;
+    -webkit-mask-image: radial-gradient(60% 50% at 50% 55%, #000 30%, transparent 100%);
+    mask-image: radial-gradient(60% 50% at 50% 55%, #000 30%, transparent 100%);
+  }
+  @property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes spin { to { --spin: 360deg; } }
+</style>

@@ -1,0 +1,23 @@
+---
+// 0-10 intensity: amber ramp + word label, never red.
+import type { Lang } from '../i18n/ui';
+interface Props { value: number; lang: Lang }
+const { value, lang } = Astro.props;
+const words = {
+  en: ['Settled', 'Stirred', 'Strong', 'Very strong'],
+  ro: ['Liniștit', 'Agitat', 'Puternic', 'Foarte puternic'],
+}[lang];
+const word = value <= 3 ? words[0] : value <= 6 ? words[1] : value <= 8 ? words[2] : words[3];
+const label = lang === 'en' ? 'Intensity' : 'Intensitate';
+---
+<div>
+  <div class="flex items-baseline justify-between text-sm">
+    <span class="text-muted">{label}</span>
+    <span><strong class="font-semibold">{value}</strong><span class="text-muted">/10 · {word}</span></span>
+  </div>
+  <div class="mt-1.5 flex gap-1" role="img" aria-label={`${label} ${value}/10, ${word}`}>
+    {Array.from({ length: 10 }, (_, i) => (
+      <span class="h-2 flex-1 rounded-full" style={i < value ? `background: color-mix(in oklab, var(--c-accent) ${45 + i * 6}%, var(--c-accent-text))` : 'background: var(--c-line)'} />
+    ))}
+  </div>
+</div>
