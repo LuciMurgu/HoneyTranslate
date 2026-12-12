@@ -94,6 +94,9 @@ Health Connect app on Android 13 and older).
   Terms of Service (https://www.youtube.com/t/terms). The app uses YouTube API Services. Nothing
   reaches YouTube unless you tap Play, and your messages and summaries never do. You can manage
   data Google holds about you at https://myaccount.google.com/permissions.
+  If YouTube's player refuses to play a video inside the app, the app tells our server that
+  video's id and the player's error code, so the video isn't offered again. This isn't linked to
+  you or your messages, and the server keeps only the video id, in memory.
 
 - **Stability AI** (Stable Audio) makes the instrumental songs for "Hear this message as music".
   It receives only the fixed-word music description above, never your messages, names, summary or
