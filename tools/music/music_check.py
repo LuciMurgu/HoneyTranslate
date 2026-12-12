@@ -78,6 +78,7 @@ def main() -> int:
     lines += ["", "| Message | Lang | Feel it | Lift me | Calm me | Seconds |", "|---|---|---|---|---|---|"]
     first_song = None
     empty = 0
+    summaries: dict[str, dict] = {}
     for name, msgs in CASES.items():
         t0 = time.time()
         code, res = post("/v1/summarize", {"messages": [{"sender": "them", "text": m} for m in msgs],
@@ -86,6 +87,7 @@ def main() -> int:
         if code != 200:
             lines.append(f"| {name} | | HTTP {code} {json.dumps(res)[:120]} | | | {dt} |")
             continue
+        summaries[name] = res
         music = res.get("music") or {}
         if not music:
             lines.append(f"| {name} | {res.get('language')} | music: null (safety={res.get('mentions_safety_concern')}) | | | {dt} |")
@@ -112,6 +114,28 @@ def main() -> int:
             import base64
             open("instrumental-sample." + ("mp3" if "mpeg" in (song.get("mime") or "") else "wav"), "wb").write(
                 base64.b64decode(song["audio_b64"]))
+    if opts.get("lyrics_available"):
+        import base64
+        for case, lang, fname in (("EN hurt (plans)", "en", "sung-en"), ("RO dor", "ro", "sung-ro")):
+            r = summaries.get(case) or {}
+            story = {"summary": r.get("summary", "")[:2000] or "x",
+                     "key_points": (r.get("key_points") or [])[:8],
+                     "voice": (r.get("sender_voice") or "")[:120], "names": ["Alex"]}
+            emo = r.get("emotional_state") or {}
+            t0 = time.time()
+            code, song = post("/v1/song", {"intensity": r.get("intensity", 6),
+                                           "emotions": [emo.get("primary", "hurt")] + (emo.get("secondary") or [])[:2],
+                                           "style": "acoustic", "after_goal": "calm", "language": lang,
+                                           "words": True, "story": story}, token, timeout=300)
+            lines += ["", f"Sung song ({lang}): HTTP {code} in {round(time.time() - t0, 1)} s, "
+                          f"{song.get('duration_s')} s, '{song.get('describe')}', model {song.get('model')}"
+                          + ("" if code == 200 else f" {json.dumps(song)[:300]}")]
+            if code == 200:
+                ext = "mp3" if "mpeg" in (song.get("mime") or "") else "wav"
+                open(f"{fname}.{ext}", "wb").write(base64.b64decode(song["audio_b64"]))
+                lines += ["", "Words:", "", "```", song.get("lyrics") or "", "```"]
+    else:
+        lines += ["", "Songs with words: not available on the server (lyrics_available=false)."]
     out = "\n".join(lines)
     print(out)
     open("music-report.md", "w").write(out + "\n")

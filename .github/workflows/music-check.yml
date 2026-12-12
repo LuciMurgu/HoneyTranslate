@@ -31,5 +31,5 @@ jobs:
         run: |
           [ -f music-report.md ] || exit 0
           gh release delete music-check --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
-          gh release create music-check music-report.md $(ls instrumental-sample.* 2>/dev/null) --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+          gh release create music-check music-report.md $(ls instrumental-sample.* sung-*.* 2>/dev/null) --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Live music check" --notes "Made-up messages only."
