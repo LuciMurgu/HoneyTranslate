@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream
  *   --es kind export --es chat Alex     (WhatsApp Chat with Alex.txt)
  *   --es kind zip    --es chat Alex     (WhatsApp Chat with Alex.zip)
  *   --es kind shot                      (a drawn chat screenshot, PNG)
+ *   --es target com.honeytranslate.app.test   (which app gets it; default the main app)
  */
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,7 +48,8 @@ class ShareActivity : Activity() {
             if (kind != "shot") putExtra(Intent.EXTRA_SUBJECT, "WhatsApp Chat with $chat")
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setClassName("com.honeytranslate.app", "com.honeytranslate.app.MainActivity")
+            val target = intent.getStringExtra("target") ?: "com.honeytranslate.app"
+            setClassName(target, "com.honeytranslate.app.MainActivity")
         }
         startActivity(send)
         finish()

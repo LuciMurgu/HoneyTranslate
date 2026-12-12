@@ -21,6 +21,13 @@ import run_e2e as r  # noqa: E402
 PKG = "com.honeytranslate.app.test"
 r.PKG = PKG
 r.ACTIVITY = f"{PKG}/com.honeytranslate.app.MainActivity"
+FAKE_SHARE = "com.whatsapp/com.honeytranslate.fakechat.ShareActivity"
+
+
+def share_from_fake(kind: str, chat: str = "Alex") -> None:
+    """Like WhatsApp sharing a chat export or screenshot, to the test app."""
+    r.sh(f"am start --activity-clear-task -n {FAKE_SHARE} --es kind {kind} --es chat {chat} --es target {PKG}")
+    time.sleep(2)
 
 # Play Protect blocks file installs of apps declaring any of these.
 BLOCKED = ("BIND_NOTIFICATION_LISTENER_SERVICE", "RECEIVE_SMS", "READ_SMS", "BIND_ACCESSIBILITY_SERVICE")
@@ -123,20 +130,30 @@ def main() -> int:
 
     @step("Import an exported WhatsApp chat (.txt)")
     def export_en(rec):
-        r.share_from_fake("export", "Alex")
-        n = wait_for("From the chats you brought in", "Read it", "Alex", timeout=ai_wait)
+        r.ensure_home()
+        share_from_fake("export", "Alex")
+        n = wait_for("From the chats you brought in", "Read it", timeout=ai_wait)
         time.sleep(2)
         rec["shots"].append(shot("export-en"))
         assert n, "export not read"
+        assert not find(dump(), "No long messages here"), "no long moments found in the export"
 
     @step("Share a chat screenshot")
     def screenshot(rec):
-        r.share_from_fake("shot")
+        r.ensure_home()
+        share_from_fake("shot")
         consent_if_asked()
-        n = wait_for(*r.SUMMARY_MARKS, "Couldn't read these", timeout=ai_wait + 30)
-        time.sleep(2)
+        end = time.time() + ai_wait + 30
+        ok = False
+        while time.time() < end and not ok:
+            labels = r.texts()
+            # The drawn chat: Alex waited an hour, the phone died, feels like the only one trying.
+            ok = any(len(t) > 80 and any(w in t.lower() for w in ("hour", "phone", "only one")) for t in labels)
+            if any("Couldn't read these" in t for t in labels):
+                break
+            time.sleep(3)
         rec["shots"].append(shot("screenshot-result"))
-        assert n and "Couldn't" not in n.label, "screenshot not read"
+        assert ok, "no summary of Alex's screenshot"
 
     @step("Song picks: Calm me / Feel it / Lift me, play one in the app")
     def picks(rec):
@@ -164,13 +181,17 @@ def main() -> int:
         assert play and play.label.startswith("Play "), "no song to play"
         note(rec, play.label)
         r.tap_node(play)
-        n = wait_for("YouTube player", "Stop ", timeout=20)
+        n = wait_for("Playing from YouTube", "YouTube player", "Stop ", timeout=20)
         time.sleep(4)
         rec["shots"].append(shot("song-playing-in-app"))
         assert n, "the song didn't open in the app's player"
+        note(rec, "opened in the in-app YouTube player (the emulator shows no video picture)")
         stop = find(dump(), "Stop ")
         if stop:
             r.tap_node(stop)
+        if find(dump(), "Playing from YouTube"):
+            r.back()  # close the player sheet
+        assert not find(dump(), "Playing from YouTube"), "player sheet didn't close"
 
     @step("Make a song (instrumental) and play it; no 'Keep this song'")
     def make_song(rec):
