@@ -7,6 +7,16 @@ import org.junit.Test
 class ModelsTest {
 
     @Test
+    fun screenshotRequestAlwaysSendsMediaType() {
+        // The server requires media_type; a default value here would be left out of the JSON.
+        val body = HoneyApi.json.encodeToString(
+            ScreenshotRequest.serializer(),
+            ScreenshotRequest(listOf(ScreenshotImage("image/jpeg", "QUJD"))),
+        )
+        assertTrue(body, body.contains("\"media_type\":\"image/jpeg\""))
+    }
+
+    @Test
     fun decodesBackendResponse() {
         val body = """
         {"summary":"She feels ignored.","key_points":["Plans cancelled twice"],"intensity":7,
@@ -46,6 +56,10 @@ class ModelsTest {
         val s = HoneyApi.json.encodeToString(SummaryRequest.serializer(), req)
         assertTrue(s.contains("\"sender_name\":\"Ana\""))
         assertTrue(!s.contains("output_language"))
+        // Someone else's message is the default and isn't sent, so older servers see no change.
+        assertTrue(!s.contains("whose"))
+        val mine = HoneyApi.json.encodeToString(SummaryRequest.serializer(), req.copy(whose = "mine"))
+        assertTrue(mine.contains("\"whose\":\"mine\""))
     }
 
     @Test
@@ -53,6 +67,28 @@ class ModelsTest {
         val api = HoneyApi("http://x")
         assertEquals("Honey Translate couldn't connect to its server. Try updating the app.", api.errorMessage(401, ""))
         assertEquals("The model declined.", api.errorMessage(422, """{"detail":"The model declined."}"""))
+        assertEquals(
+            "Honey Translate's server is busy or restarting. Try again in a minute. (server busy, error 503)",
+            api.errorMessage(503, """{"detail":"Server is not configured (HONEY_APP_KEY)"}"""),
+        )
+        assertEquals(
+            "Honey Translate's server had a problem with this one. Try again in a few minutes. (server error 500)",
+            api.errorMessage(500, ""),
+        )
+        assertEquals(
+            "This isn't available on Honey Translate's server yet. Try again later.",
+            api.errorMessage(404, """{"detail":"Not Found"}"""),
+        )
+    }
+
+    @Test
+    fun networkFailuresSayWhatHappened() {
+        assertEquals(HoneyApi.NOT_FOUND, HoneyApi.networkMessage(java.net.UnknownHostException("x"), connected = false))
+        assertEquals(HoneyApi.NO_CONNECTION, HoneyApi.networkMessage(java.net.ConnectException("refused"), connected = false))
+        assertEquals(HoneyApi.NO_CONNECTION, HoneyApi.networkMessage(java.net.SocketTimeoutException("connect timed out"), connected = false))
+        assertEquals(HoneyApi.TOO_SLOW, HoneyApi.networkMessage(java.net.SocketTimeoutException("Read timed out"), connected = true))
+        assertEquals(HoneyApi.DROPPED, HoneyApi.networkMessage(java.io.IOException("unexpected end of stream"), connected = true))
+        assertEquals(HoneyApi.INSECURE, HoneyApi.networkMessage(javax.net.ssl.SSLHandshakeException("bad cert"), connected = false))
     }
 
     @Test
@@ -106,6 +142,12 @@ class ModelsTest {
         assertEquals(null, bad.safeVideoId)
         val none = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"video_id":null,"reason":"unavailable"}""")
         assertEquals(null, none.safeVideoId)
+        val many = HoneyApi.json.decodeFromString(
+            PlayResponse.serializer(),
+            """{"video_id":"dQw4w9WgXcQ","backup_ids":["aaaaaaaaaaa","bad id!","dQw4w9WgXcQ"]}""",
+        )
+        assertEquals(listOf("dQw4w9WgXcQ", "aaaaaaaaaaa"), many.safeVideoIds)
+        assertEquals(listOf("dQw4w9WgXcQ"), ok.safeVideoIds)
         assertEquals("unavailable", none.reason)
     }
 }

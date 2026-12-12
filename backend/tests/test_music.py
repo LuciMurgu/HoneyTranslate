@@ -54,7 +54,9 @@ def test_no_music_next_to_safety_concern():
 
 def test_catalog_failure_never_breaks_the_summary():
     result = Summarizer(client=FakeClient(), music_catalog=FakeCatalog(fail=True)).summarize(REQ)
-    assert result.summary and result.music is None
+    # The summary still arrives, and every choice still has a (hand-checked) song.
+    assert result.summary and result.music is not None
+    assert result.music.message_songs and result.music.gentle_songs and result.music.calm_songs
 
 
 def test_advice_in_why_is_removed():
@@ -223,3 +225,121 @@ def test_too_dark_gentle_songs_are_skipped():
 
     assert not allowed("gentle_song", idea("Dark", "X", valence=-0.95), None)
     assert allowed("after_song", idea("Dark", "X", valence=-0.95), None)
+
+
+def test_fill_gives_every_choice_a_song_when_the_catalog_is_down():
+    ideas = MusicIdeas(
+        message_song=[idea(title="Unknown A", artist="Nobody", valence=-0.3, arousal=0.8)],
+        gentle_song=[idea(title="Unknown B", artist="Nobody")],
+        after_song=[idea(title="Unknown C", artist="Nobody")],
+    )
+    picks = pick_songs(FakeCatalog(fail=True), ideas, fill=True)
+    assert picks.message_songs and picks.gentle_songs and picks.calm_songs
+    titles = [p.title for p in picks.message_songs + picks.gentle_songs + picks.calm_songs]
+    assert len(titles) == len(set(titles))
+    # A heated message gets a heated known song first.
+    assert picks.message_songs[0].vibe == "heat"
+    assert picks.after_song is picks.calm_songs[0] or picks.after_song == picks.calm_songs[0]
+
+
+def test_fill_speaks_romanian_and_respects_taste_filter():
+    ideas = MusicIdeas(message_song=[], gentle_song=[], after_song=[])
+    picks = pick_songs(FakeCatalog(fail=True), ideas, language="ro", fill=True,
+                       keep=lambda slot, i: i.title != "Holocene")
+    assert all("Holocene" != p.title for p in picks.calm_songs)
+    assert "ă" in picks.calm_songs[0].translation or "ș" in picks.calm_songs[0].translation or "î" in picks.calm_songs[0].translation
+
+
+def test_stray_translation_is_dropped():
+    from honey_core.music import clean_translation
+    assert clean_translation("x") == ""
+    assert clean_translation("Feeling unstoppable and on top of the world.") != ""
+
+
+def test_musicbrainz_busy_is_retried_once():
+    import httpx
+    from honey_core.music import MusicBrainzCatalog
+
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"recordings": [{
+            "id": "r1", "score": 100, "title": "Holocene", "first-release-date": "2011-06-17",
+            "artist-credit": [{"name": "Bon Iver"}]}]})
+
+    client = httpx.Client(base_url="https://mb.test/ws/2", transport=httpx.MockTransport(handler))
+    cat = MusicBrainzCatalog(client=client, min_interval=0)
+    match = cat.find("Holocene", "Bon Iver")
+    assert match and match.title == "Holocene" and len(calls) == 2
+
+
+def _deezer(handler):
+    import httpx
+    from honey_core.music import DeezerCatalog
+    return DeezerCatalog(client=httpx.Client(base_url="https://dz.test", transport=httpx.MockTransport(handler)))
+
+
+def test_deezer_finds_a_real_song_and_rejects_a_made_up_one():
+    import httpx
+
+    def handler(request):
+        q = request.url.params["q"]
+        if "Holocene" in q:
+            return httpx.Response(200, json={"data": [
+                {"id": 1, "title": "Holocene", "title_short": "Holocene", "link": "https://www.deezer.com/track/1",
+                 "artist": {"name": "Bon Iver"}}]})
+        return httpx.Response(200, json={"data": [
+            {"id": 2, "title": "Something Else", "artist": {"name": "Other"}}]})
+
+    cat = _deezer(handler)
+    m = cat.find("Holocene", "Bon Iver")
+    assert m and m.title == "Holocene" and "deezer.com" in m.source_url
+    assert cat.find("Invented Song", "Nobody Real") is None
+
+
+def test_chain_asks_the_next_catalog_only_when_one_fails():
+    import httpx
+    from honey_core.music import ChainCatalog
+
+    down = _deezer(lambda r: httpx.Response(200, json={"error": {"type": "Exception", "message": "Quota limit exceeded"}}))
+    chain = ChainCatalog(down, FakeCatalog())
+    assert chain.find("Holocene", "Bon Iver").title == "Holocene"
+    # Deezer saying "not found" is an answer, not a failure: the next catalog isn't asked.
+    empty = _deezer(lambda r: httpx.Response(200, json={"data": []}))
+    assert ChainCatalog(empty, FakeCatalog()).find("Holocene", "Bon Iver") is None
+
+
+def test_deezer_keeps_the_version_listeners_play_most():
+    import httpx
+
+    def handler(request):
+        return httpx.Response(200, json={"data": [
+            {"id": 1, "title": "Supermarket Flowers (live at Taratata)", "title_short": "Supermarket Flowers",
+             "rank": 90000, "artist": {"name": "Ed Sheeran"}},
+            {"id": 2, "title": "Supermarket Flowers", "title_short": "Supermarket Flowers",
+             "rank": 780000, "artist": {"name": "Ed Sheeran"}}]})
+
+    m = _deezer(handler).find("Supermarket Flowers", "Ed Sheeran")
+    assert m.popularity == 780000 and m.source_url.endswith("/2")
+
+
+def test_well_loved_songs_come_before_ones_few_people_play():
+    from honey_core.music import CatalogMatch
+
+    class Ranked:
+        ranks = {"deep cut": 20000, "classic": 800000, "hit": 650000, "another": 500000}
+
+        def find(self, title, artist):
+            return CatalogMatch(title, artist, None, "https://dz/x", popularity=self.ranks[title.lower()])
+
+    ideas = MusicIdeas(
+        message_song=[idea(title="Deep Cut", artist="A"), idea(title="Classic", artist="B"),
+                      idea(title="Hit", artist="C"), idea(title="Another", artist="D")],
+        after_song=[],
+    )
+    picks = pick_songs(Ranked(), ideas)
+    assert [p.title for p in picks.message_songs] == ["Classic", "Hit", "Another"]
+    assert picks.message_songs[0].popularity == 800000

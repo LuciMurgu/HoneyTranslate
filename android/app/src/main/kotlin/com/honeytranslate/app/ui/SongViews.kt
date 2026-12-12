@@ -165,6 +165,7 @@ fun SongRow(
             is PlayState.Playing -> if (playerInSheet) {
                 ModalBottomSheet(onDismissRequest = { playback?.stop(song) }, containerColor = Deep.Night) {
                     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                        SheetClose { playback?.stop(song) }
                         Text(song.title, style = MaterialTheme.typography.titleLarge)
                         Text(
                             "${song.artist} · ${vibeWord(song.vibe)}",
@@ -172,7 +173,12 @@ fun SongRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 10.dp),
                         )
-                        InlineYouTubePlayer(playState.videoId, song.title)
+                        InlineYouTubePlayer(
+                            playState.videoIds,
+                            song.title,
+                            onCantPlay = { playback?.cantPlayHere(song) },
+                            onRefused = { id, code -> playback?.refused(id, code) },
+                        )
                         Text(
                             "Playing from YouTube. Found by AI, so it may not be the exact recording.",
                             style = MaterialTheme.typography.bodySmall,
@@ -183,7 +189,13 @@ fun SongRow(
                 }
             } else {
                 // Nothing may be drawn over YouTube's player, so its label sits underneath.
-                InlineYouTubePlayer(playState.videoId, song.title, Modifier.padding(top = 4.dp))
+                InlineYouTubePlayer(
+                    playState.videoIds,
+                    song.title,
+                    Modifier.padding(top = 4.dp),
+                    onCantPlay = { playback?.cantPlayHere(song) },
+                    onRefused = { id, code -> playback?.refused(id, code) },
+                )
                 Text(
                     "Playing from YouTube. Found by AI, so it may not be the exact recording.",
                     style = MaterialTheme.typography.bodySmall,
@@ -324,6 +336,7 @@ private fun SongWavesSheet(song: SongPick, onDismiss: () -> Unit) {
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            SheetClose(onDismiss)
             Column {
                 Text(song.title, style = MaterialTheme.typography.headlineSmall)
                 Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

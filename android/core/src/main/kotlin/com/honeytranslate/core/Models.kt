@@ -21,6 +21,8 @@ data class SummaryRequest(
     val taste: TasteHints? = null,
     /** "Use words from the message" is on (personal-use opt-in): ask for up to 2 short phrases. */
     @SerialName("song_words") val songWords: Boolean = false,
+    /** "mine" = the reader's own message, to see how it reads. Default "theirs" isn't sent. */
+    val whose: String = "theirs",
 )
 
 @Serializable
@@ -123,25 +125,67 @@ data class SummaryResult(
     @SerialName("song_phrases") val songPhrases: List<String> = emptyList(),
 )
 
+/** One screenshot of a chat, as a base64 JPEG. Sent for one request, never stored. */
+@Serializable
+data class ScreenshotImage(
+    // No default value on purpose: the client's Json leaves out fields that equal their
+    // default, and the server requires media_type (it answered 422 to every screenshot).
+    @SerialName("media_type") val mediaType: String,
+    val data: String,
+)
+
+/** Screenshots of one chat (any messenger), to be read and summarized on the server. */
+@Serializable
+data class ScreenshotRequest(
+    val images: List<ScreenshotImage>,
+    @SerialName("output_language") val outputLanguage: String? = null,
+    @SerialName("include_music") val includeMusic: Boolean = true,
+    val taste: TasteHints? = null,
+    @SerialName("song_words") val songWords: Boolean = false,
+)
+
+/** The summary of screenshots, with who wrote and how many messages were read. Never the text. */
+@Serializable
+data class ScreenshotSummary(
+    @SerialName("sender_name") val senderName: String? = null,
+    @SerialName("message_count") val messageCount: Int = 0,
+    val result: SummaryResult,
+)
+
 /** Which song to play in the app. Title and artist only, never message text. */
 @Serializable
-data class PlayRequest(val title: String, val artist: String)
+data class PlayRequest(
+    val title: String,
+    val artist: String,
+    /** The phone's country (2 letters), so the server picks a video that plays there. */
+    val region: String? = null,
+)
 
 /** Where to play a song inside the app (today: YouTube's embedded player). */
 @Serializable
 data class PlayResponse(
     val provider: String = "youtube",
     @SerialName("video_id") val videoId: String? = null,
+    /** Other videos of the same song, tried in turn if YouTube's player refuses one. */
+    @SerialName("backup_ids") val backupIds: List<String> = emptyList(),
     /** found | not_found | unavailable */
     val reason: String = "found",
 ) {
     /** The id, only if it has the shape of a real YouTube id (it goes into the player page). */
     val safeVideoId: String? get() = videoId?.takeIf { VIDEO_ID.matches(it) }
 
+    /** Every playable id, best first, each with the shape of a real YouTube id. */
+    val safeVideoIds: List<String>
+        get() = (listOfNotNull(safeVideoId) + backupIds.filter { VIDEO_ID.matches(it) }).distinct().take(5)
+
     companion object {
         private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
     }
 }
+
+/** Videos YouTube's player refused inside the app. Video ids only. */
+@Serializable
+data class PlayRefused(@SerialName("video_ids") val videoIds: List<String>, val error: Int? = null)
 
 /** A user's report that a summary was wrong or harmful. Mirrors backend SummaryReport. */
 @Serializable

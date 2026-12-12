@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release builds (Google Play) leave Pulse out for the first release: without the two
+     Health Connect permissions Play doesn't ask for the health apps declaration and its
+     extra review. Pulse then simply reports that access wasn't given.
+     To ship Pulse later, delete this file and fill in the Health apps declaration
+     (docs/play-store-checklist.md, section 5). Debug and phone-test builds keep Pulse. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" tools:node="remove" />
+
+    <application>
+        <activity-alias android:name="ViewPermissionUsageActivity" tools:node="remove" />
+    </application>
+</manifest>

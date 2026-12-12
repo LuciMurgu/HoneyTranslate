@@ -99,3 +99,15 @@ fun Chip(text: String, color: Color) {
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
+
+
+/** A visible way out of a bottom sheet, so nothing depends on swiping it down or Back. */
+@androidx.compose.runtime.Composable
+fun SheetClose(onClose: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+    ) {
+        androidx.compose.material3.TextButton(onClick = onClose) { androidx.compose.material3.Text("Close") }
+    }
+}

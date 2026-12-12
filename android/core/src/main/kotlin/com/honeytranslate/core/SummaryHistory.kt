@@ -26,7 +26,14 @@ data class HistoryEntry(
     val sourceApp: String? = null,
     /** A message was at Android's notification length limit, so the text may have been cut off. */
     val maybeCut: Boolean = false,
-)
+    /** For a past message brought in from an exported chat: when it was sent. */
+    val sentAt: Long? = null,
+    /** The reader pasted a message they wrote themself, to get its vibe. */
+    val mine: Boolean = false,
+) {
+    /** The name shown on the row and the screen title. */
+    val title: String get() = if (mine) "Your message" else senderName ?: "Pasted messages"
+}
 
 /**
  * Recent summaries, kept in a private file on the phone and deleted after
@@ -54,8 +61,9 @@ class SummaryHistory(
     fun get(id: String): HistoryEntry? = all().firstOrNull { it.id == id }
 
     @Synchronized
-    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean): HistoryEntry {
-        val entry = HistoryEntry(UUID.randomUUID().toString(), clock(), senderName, messageCount, automatic, result)
+    fun add(result: SummaryResult, senderName: String?, messageCount: Int, automatic: Boolean, createdAt: Long? = null, mine: Boolean = false): HistoryEntry {
+        // [createdAt] lets a batch keep its order (newest message on top); never later than now.
+        val entry = HistoryEntry(UUID.randomUUID().toString(), minOf(createdAt ?: clock(), clock()), senderName, messageCount, automatic, result, mine = mine)
         save(fresh(listOf(entry) + entries).take(maxEntries))
         return entry
     }

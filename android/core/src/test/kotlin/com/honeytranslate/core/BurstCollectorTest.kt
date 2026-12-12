@@ -51,4 +51,14 @@ class BurstCollectorTest {
         c.add("k", null, listOf(them("b", 3), BurstCollector.Incoming("me", "a", 2)), 0)
         assertEquals(listOf("me", "them"), c.takeIfReady("k", 0)!!.messages.map { it.sender })
     }
+
+    @Test
+    fun catchUpUsesALowerBarAndNoQuietPeriod() {
+        val c = BurstCollector(quietMillis = 20_000)
+        c.add("k", null, listOf(them("are you there", 1), them("call me", 2)), 0)
+        assertEquals(null, c.takeIfReady("k", 1))
+        assertEquals(2, c.takeCatchUp("k")!!.messages.size)
+        c.add("j", null, listOf(them("ok", 3)), 0)
+        assertEquals(null, c.takeCatchUp("j"))
+    }
 }

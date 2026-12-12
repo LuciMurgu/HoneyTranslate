@@ -69,6 +69,7 @@ class HoneyNotificationListener : NotificationListenerService() {
         val key = "${sbn.packageName}:${extracted.conversationId}"
         val now = System.currentTimeMillis()
         if (!collector.add(key, extracted.senderName, extracted.items, now)) return
+        noteSeen(key, sbn)
 
         // Restart the quiet-period timer for this conversation.
         synchronized(pending) {
@@ -84,6 +85,11 @@ class HoneyNotificationListener : NotificationListenerService() {
 
     private suspend fun summarize(key: String) {
         val burst = collector.takeIfReady(key, System.currentTimeMillis()) ?: return
+        markRead(key)
+        summarize(key, burst, notify = true)
+    }
+
+    private suspend fun summarize(key: String, burst: BurstCollector.Burst, notify: Boolean) {
         val api = settings.api()
         val app = key.substringBefore(':')
         val cut = FailedBursts.looksCut(burst.messages)
@@ -94,11 +100,73 @@ class HoneyNotificationListener : NotificationListenerService() {
             val history = History.get(this)
             val added = history.add(result, burst.senderName, burst.messages.size, automatic = true)
             val entry = history.update(added.id) { it.copy(sourceApp = app, maybeCut = cut) } ?: added
-            SummaryNotifier.post(this, key, entry)
+            if (notify) SummaryNotifier.post(this, key, entry)
         } catch (e: HoneyApiException) {
             Log.w(TAG, "automatic summary failed: ${e.httpCode}") // never log content
             // Never fail silently: the list shows a row with Retry (text in memory only).
             FailedBursts.add(burst.senderName, app, burst.messages, cut)
+        }
+    }
+
+    // --- catch-up: messages already waiting when access is granted ---------------------
+
+    /** Notifications ("key@postTime", no text) behind each conversation's buffered messages. */
+    private val seenByKey = HashMap<String, MutableSet<String>>()
+
+    private fun noteSeen(key: String, sbn: StatusBarNotification) =
+        synchronized(seenByKey) { seenByKey.getOrPut(key) { linkedSetOf() } += "${sbn.key}@${sbn.postTime}" }
+
+    /** The conversation was summarized (or found too short): never read those notifications again. */
+    private fun markRead(key: String) {
+        val ids = synchronized(seenByKey) { seenByKey.remove(key) } ?: return
+        settings.readNotifications = (settings.readNotifications + ids).distinct()
+    }
+
+    /**
+     * Right after access is granted (or a person is chosen), the chosen people's messages
+     * still showing in the notification shade are read once, so the list starts with the
+     * person's own messages instead of an empty screen. Each notification is read at most
+     * once, ever; the same people-only and one-to-one rules apply.
+     */
+    private fun catchUp() {
+        if (!settings.autoEnabled || !settings.consentGiven) return
+        noteWaitingSenders()
+        if (!settings.everyone && settings.people.isEmpty()) return
+        val waiting = runCatching { activeNotifications?.toList() }.getOrNull().orEmpty()
+        val done = settings.readNotifications.toHashSet()
+        val keys = linkedSetOf<String>()
+        for (sbn in waiting.sortedBy { it.postTime }) {
+            if (sbn.packageName == packageName || sbn.packageName !in settings.autoPackages) continue
+            if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            if ("${sbn.key}@${sbn.postTime}" in done) continue
+            val extracted = extract(sbn) ?: continue
+            if (!settings.everyone && !People.matches(extracted.senderName, settings.people)) continue
+            val key = "${sbn.packageName}:${extracted.conversationId}"
+            collector.add(key, extracted.senderName, extracted.items, System.currentTimeMillis())
+            noteSeen(key, sbn)
+            keys += key
+        }
+        for (key in keys) {
+            synchronized(pending) { pending.remove(key)?.cancel() }
+            val burst = collector.takeCatchUp(key)
+            markRead(key)
+            if (burst != null) scope.launch { summarize(key, burst, notify = false) }
+        }
+    }
+
+    /**
+     * Notes the names of people (not chosen yet) whose one-to-one messages are showing in
+     * the notification shade, so the picker can offer them instead of asking for exact
+     * typing. Only names are kept; no message text is read or stored here.
+     */
+    private fun noteWaitingSenders() {
+        if (!settings.autoEnabled || !settings.consentGiven) return
+        val waiting = runCatching { activeNotifications?.toList() }.getOrNull().orEmpty()
+        for (sbn in waiting.sortedBy { it.postTime }) {
+            if (sbn.packageName == packageName || sbn.packageName !in settings.autoPackages) continue
+            if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            val name = extract(sbn)?.senderName ?: continue
+            if (!People.matches(name, settings.people)) settings.noteRecentSender(name)
         }
     }
 
@@ -107,6 +175,7 @@ class HoneyNotificationListener : NotificationListenerService() {
         val jobs = synchronized(pending) { pending.values.toList().also { pending.clear() } }
         jobs.forEach { it.cancel() }
         collector.clearAll()
+        synchronized(seenByKey) { seenByKey.clear() }
         FailedBursts.clear()
     }
 
@@ -147,6 +216,8 @@ class HoneyNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        instance = this
+        scope.launch { catchUp() }
         nowPlayingJob?.cancel()
         nowPlayingJob = scope.launch {
             TasteStore.get(this@HoneyNotificationListener).profile
@@ -168,6 +239,7 @@ class HoneyNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        if (instance === this) instance = null
         nowPlayingJob?.cancel()
         nowPlaying?.stop()
         nowPlaying = null
@@ -176,6 +248,7 @@ class HoneyNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         nowPlaying?.stop()
         nowPlaying = null
         scope.cancel()
@@ -185,5 +258,17 @@ class HoneyNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val TAG = "HoneyListener"
+
+        @Volatile private var instance: HoneyNotificationListener? = null
+
+        /** A person was just chosen: read what they already sent that is still waiting. */
+        fun catchUpNow() {
+            instance?.let { l -> l.scope.launch { l.catchUp() } }
+        }
+
+        /** Notes who wrote lately (names only), for the people picker. */
+        fun noteWaitingSendersNow() {
+            instance?.let { l -> l.scope.launch { l.noteWaitingSenders() } }
+        }
     }
 }

@@ -11,7 +11,20 @@ Recheck these whenever the app's data handling changes.
 - [ ] Privacy policy hosted at a public URL. Fill in the placeholders in `privacy-policy.md`.
       GitHub Pages (from a public repo), Google Sites or Notion all work. Set
       `honey.privacyPolicyUrl` so the link appears in the app's Settings too.
-- [ ] Signed release bundle: `./gradlew :app:bundleRelease`, using Play App Signing.
+- [ ] Signed release bundle: built by `.github/workflows/play-release.yml` (upload key kept
+      encrypted in a private draft release, Play App Signing for the real key). Step-by-step
+      for a phone: `play-release.md`. Store texts and graphics: `store-listing.md`.
+
+### Server for testers
+
+The free Render server works for a closed test, with limits: it sleeps after 15 idle minutes
+and the first summary after that takes about a minute (the app waits up to 2 minutes), and the
+whole server stops after `HONEY_GLOBAL_DAILY_LIMIT` = 100 summaries a day. With 12 to 20
+testers that cap can run out on a busy day, and a cold first summary feels broken. For the
+14-day closed test: switch the Render service to the $7/month instance (Render dashboard >
+honey-translate > Settings > Instance type; it no longer sleeps) and raise
+`HONEY_GLOBAL_DAILY_LIMIT` to 300 (Environment). The per-phone limits (20 an hour, 60 a day)
+can stay. For production, move to Cloud Run (`deploy.md`), with Play Integrity.
 
 ## 2. App content (Policy > App content)
 
@@ -35,7 +48,9 @@ sexual content created by the app, and no gambling.
 - The prompt forbids advice, labels and diagnoses. A filter strips advice that slips through, and
   self-harm mentions show a crisis-line note.
 
-**Health apps declaration:** Yes, because of the optional Pulse feature (Health Connect). Pick the
+**Health apps declaration:** for the first Play release, **No**: release builds drop the two
+Health Connect permissions (`android/app/src/release/AndroidManifest.xml`), so Pulse is off in
+Play builds and no health review is triggered. When Pulse ships, the answer becomes Yes, because of the optional Pulse feature (Health Connect). Pick the
 wellness feature that matches best (in the 2026 Console list, the stress management / relaxation
 wellbeing option). Don't pick anything medical. Still avoid "therapy", "diagnose" or "mental health"
 in the listing: the app describes pulse, it doesn't interpret or treat anything.
@@ -50,6 +65,7 @@ Users can request deletion: **Yes** (email in the privacy policy; on-device data
 | Data type (Play's names) | Collected | Shared | Ephemeral | Required or optional | Purposes |
 |---|---|---|---|---|---|
 | Messages > Other in-app messages | Yes | No* | **Yes** | Required | App functionality |
+| Photos and videos > Photos (chat screenshots the user shares) | Yes | No* | **Yes** | Optional | App functionality |
 | Personal info > Name (the sender's display name in the messages) | Yes | No* | **Yes** | Required | App functionality |
 | App activity > Other user-generated content (summary reports; music taste sent with requests) | Yes | No | No** | Optional | App functionality, Personalization |
 | App activity > Other actions (up to 10 artist names learned from YouTube likes or music apps, sent with requests) | Yes | No | **Yes** | Optional | Personalization |

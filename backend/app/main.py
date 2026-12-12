@@ -18,15 +18,16 @@ from typing import Literal
 
 import anthropic
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
 from honey_core.auth import InstallTokens, InvalidToken
-from honey_core.music import MusicBrainzCatalog
+from honey_core.music import ChainCatalog, DeezerCatalog, MusicBrainzCatalog
 from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
-from honey_core.schema import AfterGoal, Era, ReaderState, Vibe
+from honey_core.schema import MAX_TOTAL_CHARS, AfterGoal, Era, ReaderState, Taste, Vibe
+from honey_core.screenshots import MAX_IMAGES, ScreenshotError, ScreenshotImage, transcribe
 from honey_core.lyrics import LyricsError, LyricsWriter
 from honey_core.song_maker import (
     SONG_LABEL,
@@ -51,7 +52,8 @@ def get_summarizer() -> Summarizer | None:
     music_on = os.environ.get("HONEY_MUSIC", "on").lower() != "off"
     if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         return None  # answered as "not configured" instead of a bare 500
-    return Summarizer(music_catalog=MusicBrainzCatalog() if music_on else None)
+    # Deezer first (generous limits), MusicBrainz when Deezer is down.
+    return Summarizer(music_catalog=ChainCatalog(DeezerCatalog(), MusicBrainzCatalog()) if music_on else None)
 
 
 def check_app_key(x_honey_key: str | None = Header(default=None)) -> None:
@@ -187,8 +189,13 @@ def register(request: Request) -> RegisterResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, object]:
+    out: dict[str, object] = {"status": "ok"}
+    s = get_summarizer()
+    stats = getattr(getattr(s, "music_catalog", None), "stats", None)
+    if stats is not None:
+        out["music_catalogs"] = stats  # counts since start, no song titles
+    return out
 
 
 @app.post("/v1/summarize", response_model=SummaryResult)
@@ -207,6 +214,63 @@ def summarize(
         _refund_summary(install_id)
         if isinstance(exc, SummarizerError):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, anthropic.RateLimitError):
+            raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
+        if isinstance(exc, anthropic.APIStatusError):
+            raise HTTPException(status_code=502, detail="AI service error") from exc
+        if isinstance(exc, anthropic.APIConnectionError):
+            raise HTTPException(status_code=503, detail="AI service unreachable") from exc
+        raise
+
+
+class ScreenshotRequest(BaseModel):
+    """Screenshots of one chat, from any messenger. Used in memory for this request only."""
+
+    images: list[ScreenshotImage] = Field(min_length=1, max_length=MAX_IMAGES)
+    output_language: str | None = Field(default=None, pattern=r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+    include_music: bool = True
+    taste: Taste | None = None
+    song_words: bool = False
+
+
+class ScreenshotSummary(BaseModel):
+    """The summary, and who and how many messages it was read from. Never the text."""
+
+    sender_name: str | None
+    message_count: int
+    result: SummaryResult
+
+
+@app.post("/v1/summarize/screenshots", response_model=ScreenshotSummary)
+def summarize_screenshots(
+    request: ScreenshotRequest,
+    install_id: str = Depends(limit_summaries),
+    summarizer: Summarizer | None = Depends(get_summarizer),
+) -> ScreenshotSummary:
+    if summarizer is None:
+        _refund_summary(install_id)
+        raise HTTPException(status_code=503, detail="Server is not configured (ANTHROPIC_API_KEY)")
+    try:
+        name, messages = transcribe(summarizer.client, summarizer.model, request.images)
+        # Keep the newest messages within the usual size cap.
+        while len(messages) > 1 and sum(len(m.text) for m in messages) > MAX_TOTAL_CHARS:
+            messages = messages[1:]
+        summary_request = SummaryRequest(
+            messages=messages,
+            sender_name=name,
+            output_language=request.output_language,
+            include_music=request.include_music,
+            taste=request.taste,
+            song_words=request.song_words,
+        )
+        result = summarizer.summarize(summary_request)
+        return ScreenshotSummary(sender_name=name, message_count=len(messages), result=result)
+    except Exception as exc:
+        _refund_summary(install_id)
+        if isinstance(exc, (ScreenshotError, SummarizerError)):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, ValueError):  # e.g. what was read didn't make a valid conversation
+            raise HTTPException(status_code=422, detail="These screenshots couldn't be read as a chat.") from exc
         if isinstance(exc, anthropic.RateLimitError):
             raise HTTPException(status_code=429, detail="Busy, try again shortly") from exc
         if isinstance(exc, anthropic.APIStatusError):
@@ -273,12 +337,20 @@ class PlayRequest(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     artist: str = Field(min_length=1, max_length=200)
+    region: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{2}$",
+        description="The phone's country (ISO 3166-1 alpha-2), so the video plays there",
+    )
 
 
 class PlayResponse(BaseModel):
     provider: Literal["youtube"] = "youtube"
     video_id: str | None = Field(
         default=None, description="Embeddable YouTube video id, or null when none was found"
+    )
+    backup_ids: list[str] = Field(
+        default_factory=list, description="Other videos of the same song to try if the player refuses video_id"
     )
     reason: Literal["found", "not_found", "unavailable"] = "found"
 
@@ -295,7 +367,7 @@ def play(
     if wait := get_limits().plays_per_day.hit(install_id):
         raise _too_many(wait, "That's a lot of songs today. Open them in Spotify or YouTube instead.")
     try:
-        match = finder.find(body.title, body.artist)
+        match = finder.find(body.title, body.artist, region=body.region)
     except QuotaExhausted:
         return PlayResponse(reason="unavailable")
     except httpx.HTTPError:
@@ -303,7 +375,30 @@ def play(
         return PlayResponse(reason="unavailable")
     if match is None:
         return PlayResponse(reason="not_found")
-    return PlayResponse(video_id=match.video_id)
+    return PlayResponse(video_id=match.video_id, backup_ids=list(match.backups))
+
+
+class PlayRefused(BaseModel):
+    """Videos the app's YouTube player refused. Video ids only."""
+
+    video_ids: list[str] = Field(min_length=1, max_length=6)
+    error: int | None = Field(default=None, ge=0, le=999, description="The player's error code, for the log")
+
+
+@app.post("/v1/play/refused", status_code=204)
+def play_refused(
+    body: PlayRefused,
+    install_id: str = Depends(require_install),
+    finder: VideoFinder | None = Depends(get_video_finder),
+) -> Response:
+    """Stops offering videos that won't play inside the app, for every listener."""
+    if finder is not None:
+        if wait := get_limits().plays_per_day.hit(install_id):
+            raise _too_many(wait, "That's a lot of songs today.")
+        for vid in body.video_ids:
+            finder.refused(vid)
+        log.info("player refused %d video(s), error %s", len(body.video_ids), body.error)
+    return Response(status_code=204)
 
 
 # --- a song made from the message ------------------------------------------

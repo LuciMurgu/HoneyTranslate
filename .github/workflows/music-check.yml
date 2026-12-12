@@ -1,0 +1,43 @@
+name: Live music check
+
+# Asks the real server (HONEY_SERVER_URL + HONEY_APP_KEY) for song picks on a few made-up
+# messages, English and Romanian, and checks Play / Make a song availability.
+# Report: private draft release "music-check".
+
+on:
+  workflow_dispatch:
+    inputs:
+      sing:
+        description: "Also make one sung song in English and one in Romanian ($0.16)"
+        default: "no"
+  push:
+    branches: [claude/project-thread-d8244a]
+    paths: [".github/workflows/music-check.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+      # Sung songs cost $0.08 each: only on Run workflow, not on every push.
+      SING: ${{ inputs.sing == 'yes' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask the live server
+        run: |
+          pip install -q -e backend
+          python3 tools/music/music_check.py
+      - name: Report to the draft release "music-check"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f music-report.md ] || exit 0
+          gh release delete music-check --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create music-check music-report.md $(ls instrumental-sample.* sung-*.* 2>/dev/null) --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Live music check" --notes "Made-up messages only."

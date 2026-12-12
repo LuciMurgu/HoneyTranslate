@@ -1,14 +1,17 @@
 # Honey Translate privacy policy
 
-_Last updated: [DATE]_
+_Last updated: 12 December 2026_
 
-Honey Translate ("the app") is made by [DEVELOPER NAME] ("we"). This policy explains what
-happens to your data when you use the app. Contact: [CONTACT EMAIL].
+Honey Translate ("the app") is made by Lucian MLA ("we"). This policy explains what
+happens to your data when you use the app. Contact: murgu.lucian.a@gmail.com.
 
 ## The short version
 
 - Messages you share with the app are sent to our server and to Anthropic's Claude AI to be
   summarized. **We don't store your messages.**
+- You can also share an exported WhatsApp chat (read on your phone) or **screenshots** of a
+  chat. Screenshots are sent to our server and to Anthropic's Claude AI once, to read the
+  messages in them and summarize them. **We don't store the screenshots.**
 - Summaries stay **on your phone** for 7 days, then they're deleted. You can delete them sooner.
 - Your music taste (for song picks) stays **on your phone**. A small part of it travels with
   each summary request so the songs fit you, and our server doesn't keep it.
@@ -35,6 +38,8 @@ happens to your data when you use the app. Contact: [CONTACT EMAIL].
 | Data | When | Why | Kept |
 |---|---|---|---|
 | Message text and the sender's display name | When you share or paste messages, or when automatic summaries are on and a long message burst arrives in a chat app you picked | To create the summary | Not stored. It's processed in memory and discarded once the summary is returned. |
+| Screenshots of a chat you share to the app | Only when you share them | To read the messages in them and create the summary | Not stored. Sent once to our server and Anthropic, processed in memory and discarded. |
+| An exported WhatsApp chat (.txt or .zip) you share to the app | Only when you share it | To pick out the recent long messages to summarize | Read on your phone. Only the selected message text is sent, as above. |
 | AI summaries | After each summary | So you can reread recent summaries | On your phone only, deleted after 7 days or when you delete them in Settings. |
 | Your music taste: the answers you give (what music should do after a hard message, a music era, up to 5 artists) and what the app learns from your thumbs up/down and from which songs you open | Answers: only if you fill them in (you can skip). Learning: when you rate or open a song | To pick songs that fit you | On your phone only, until you tap "Forget my taste" in Settings or uninstall. With each summary request the app sends a short version: the answers, up to 5 liked and 10 avoided artist names, and a few numbers per music mood. The server uses it in memory to choose songs and doesn't store or log it. Turn "Songs that fit you" off in Settings and nothing about your taste is sent. |
 | Artists from your YouTube likes and playlists | Only if you tap **Connect YouTube** in Settings (Learn from your listening), agree, and allow read-only access on Google's screen. Read again only when you tap Refresh. | To pick songs that fit you | The app reads your liked videos (up to 200) and the first 50 videos of up to 10 of your own playlists, directly from YouTube to your phone, keeps only music videos, and saves **only the artists' names** with a count, on your phone. Video titles, watch history, comments, subscriptions and account details are not read or not kept. Up to 10 of the most frequent artist names (together with "What you play" below) go with summary requests, to our server and to Anthropic, which use them in memory and don't store them. Our server never receives your Google account or access token. **Disconnect** deletes the names and revokes the app's access at Google; "Forget my taste" deletes the names. |
@@ -54,7 +59,9 @@ but only keeps messages from **the people you choose** (by the name your phone s
 or their number), unless you switch on "Everyone". Messages from anyone else are ignored the
 moment they arrive: nothing is buffered or sent. Only the display names of the last few such
 senders (never their messages) are kept on your phone, so you can add them with one tap; they are
-deleted when you turn automatic summaries off. Group chats are skipped, and only long message
+deleted when you turn automatic summaries off. You can also pick someone with Android's contact
+picker; the app then reads only that one contact's name, keeps it on your phone, and never reads
+your contact list. Group chats are skipped, and only long message
 bursts from chosen people are sent for summarizing. Short messages are dropped from memory
 without being sent. The app never keeps the text of your messages: "Read the original" opens
 the chat app itself. If a summary can't be made (for example, no connection), the text
@@ -87,6 +94,9 @@ Health Connect app on Android 13 and older).
   Terms of Service (https://www.youtube.com/t/terms). The app uses YouTube API Services. Nothing
   reaches YouTube unless you tap Play, and your messages and summaries never do. You can manage
   data Google holds about you at https://myaccount.google.com/permissions.
+  If YouTube's player refuses to play a video inside the app, the app tells our server that
+  video's id and the player's error code, so the video isn't offered again. This isn't linked to
+  you or your messages, and the server keeps only the video id, in memory.
 
 - **Stability AI** (Stable Audio) makes the instrumental songs for "Hear this message as music".
   It receives only the fixed-word music description above, never your messages, names, summary or
@@ -135,7 +145,7 @@ We don't sell or share your data with anyone else, or use it for advertising.
   otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
-  on the server. If you have a request, email [CONTACT EMAIL].
+  on the server. If you have a request, email murgu.lucian.a@gmail.com.
 
 ## Security
 

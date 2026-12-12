@@ -35,6 +35,18 @@ class SummaryHistoryTest {
     }
 
     @Test
+    fun ownMessageIsMarkedAndTitled() {
+        val file = tempFile()
+        val h = SummaryHistory(file)
+        val mine = h.add(result("mine"), null, 1, automatic = false, mine = true)
+        val theirs = h.add(result("theirs"), "Ana", 1, automatic = false)
+        val reloaded = SummaryHistory(file)
+        assertTrue(reloaded.get(mine.id)!!.mine)
+        assertEquals("Your message", reloaded.get(mine.id)!!.title)
+        assertEquals("Ana", reloaded.get(theirs.id)!!.title)
+    }
+
+    @Test
     fun dropsEntriesOlderThanSevenDays() {
         var now = 1_000L * day
         val h = SummaryHistory(tempFile(), clock = { now })

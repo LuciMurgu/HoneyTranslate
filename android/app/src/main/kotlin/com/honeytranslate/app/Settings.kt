@@ -7,6 +7,7 @@ import com.honeytranslate.core.TokenStore
 
 /** Small user settings. Message text is never stored. */
 class Settings(context: Context) {
+    private val connectivity = context.applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
     private val prefs = context.getSharedPreferences("honey_settings", Context.MODE_PRIVATE)
 
     var serverUrl: String
@@ -58,6 +59,14 @@ class Settings(context: Context) {
     var people: Set<String>
         get() = prefs.getStringSet("people", null)?.toSet() ?: emptySet()
         set(v) = prefs.edit().putStringSet("people", v.take(com.honeytranslate.app.auto.People.MAX).toSet()).apply()
+
+    /**
+     * Notifications already read once ("key@postTime", no text), so the catch-up on
+     * connecting never summarizes the same waiting message twice. Newest 300 kept.
+     */
+    var readNotifications: List<String>
+        get() = prefs.getString("read_notifications", null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
+        set(v) = prefs.edit().putString("read_notifications", v.takeLast(300).joinToString("\n")).apply()
 
     /** Read one-to-one chats from everyone instead of only [people]. Off by default. */
     var everyone: Boolean
@@ -119,7 +128,14 @@ class Settings(context: Context) {
         }
     }
 
-    fun api(): HoneyApi = HoneyApi(serverUrl, appKey, tokenStore)
+    fun api(): HoneyApi = HoneyApi(serverUrl, appKey, tokenStore, isOnline = ::isOnline)
+
+    /** Any network that claims internet. Not "validated": a slow or captive network still gets a try. */
+    private fun isOnline(): Boolean = runCatching {
+        val cm = connectivity ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(true)
 
     companion object {
         private const val KEY_TOKEN = "install_token"

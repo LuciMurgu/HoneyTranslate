@@ -55,6 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +75,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.Screen
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.ReportStatus
@@ -108,12 +112,16 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
     // then the row itself brings its open part into view.
     val listState = rememberLazyListState()
     LaunchedEffect(state.expanded) {
+        // Closed a message: show the whole list again from the top.
+        if (state.expanded == null && listState.firstVisibleItemIndex > 0) listState.animateScrollToItem(0)
         val i = visible.indexOfFirst { it.id == state.expanded }
         if (i >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.key == state.expanded }) {
             listState.scrollToItem(i + 1) // +1 for the hint/invite item at the top
         }
     }
     val connected = state.autoEnabled && state.notificationAccess
+    // Test build: offer newly copied text when the person comes back (read only on their tap).
+    val (freshCopy, dismissCopy) = rememberFreshCopy()
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -121,6 +129,15 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
         topBar = {
             TopAppBar(
                 title = { Text("Messages", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() }) },
+                // With a message open, a visible way back to the whole list (not only the Back gesture).
+                navigationIcon = {
+                    val open = state.expanded
+                    if (open != null) {
+                        IconButton(onClick = { viewModel.toggleExpanded(open) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "All messages")
+                        }
+                    }
+                },
                 actions = {
                     IconButton(onClick = { menu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Deep.TextDim)
@@ -129,6 +146,14 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
                         DropdownMenuItem(
                             text = { Text("Paste a message") },
                             onClick = { menu = false; viewModel.openPaste(readClipboard(context)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Vibe of my own message") },
+                            onClick = { menu = false; viewModel.openPaste(readClipboard(context), mine = true) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("A past message") },
+                            onClick = { menu = false; viewModel.openPast() },
                         )
                         DropdownMenuItem(
                             text = { Text("Settings") },
@@ -140,7 +165,19 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             )
         },
     ) { padding ->
-        if (visible.isEmpty() && state.failed.isEmpty()) {
+        if (visible.isEmpty() && state.failed.isEmpty() && state.past.waiting.isEmpty()) {
+            if (!BuildConfig.AUTO_READ) {
+                Column(
+                    Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                ) {
+                    if (freshCopy) CopiedOffer(viewModel, dismissCopy)
+                    BringInCard(viewModel)
+                    TextButton(onClick = { viewModel.trySample() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("See an example")
+                    }
+                }
+                return@Scaffold
+            }
             EmptyHome(connected, Modifier.padding(padding), viewModel)
             return@Scaffold
         }
@@ -155,7 +192,14 @@ fun HomeScreen(state: UiState, viewModel: SummaryViewModel) {
             ),
         ) {
             item {
-                if (!connected) ConnectHint { viewModel.navigate(Screen.Settings) }
+                if (state.past.waiting.isNotEmpty()) {
+                    PastMomentsHint(state.past, viewModel)
+                }
+                if (!connected && BuildConfig.AUTO_READ) ConnectHint { viewModel.navigate(Screen.Settings) }
+                if (!BuildConfig.AUTO_READ) {
+                    if (freshCopy) CopiedOffer(viewModel, dismissCopy)
+                    BringInCard(viewModel)
+                }
                 // Once they've had a couple of summaries and caught their breath, offer the extras once.
                 if (!state.improveInviteDone && state.history.size >= 2) ImproveInvite(viewModel)
                 state.failed.forEach { f -> FailedRow(f, state.retrying == f.id, viewModel) }
@@ -232,14 +276,16 @@ private fun MessageRow(entry: HistoryEntry, open: Boolean, state: UiState, viewM
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        entry.senderName ?: "Pasted messages",
+                        entry.title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
-                        DateUtils.getRelativeTimeSpanString(entry.createdAt).toString(),
+                        // A past message brought in from an export shows when it was sent.
+                        entry.sentAt?.let { DateUtils.formatDateTime(LocalContext.current, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH) }
+                            ?: DateUtils.getRelativeTimeSpanString(entry.createdAt).toString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),
@@ -275,7 +321,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         r.safetyNote?.let { SafetyCard(it) }
         if (entry.maybeCut) CutNote(entry, context)
-        Text(feelingLine(r), style = MaterialTheme.typography.titleSmall)
+        Text(feelingLine(r, entry.mine), style = MaterialTheme.typography.titleSmall)
         Text(
             r.summary,
             style = SummaryTextStyle,
@@ -301,10 +347,21 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
                     ) { Text(label) }
                 }
             }
-            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
+            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo, viewModel::reportRefusedVideo) }
             val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
             CompositionLocalProvider(LocalSongPlayback provides playback) {
-                music.songsFor(need).take(2).forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+                val songs = music.songsFor(need).take(2)
+                songs.forEach { song -> LearningSongRow("", song, slot, entry.id, state, viewModel, playerInSheet = true) }
+                // Some picks can't be confirmed as real songs and are dropped: say so
+                // instead of leaving an empty space under the choice.
+                if (songs.isEmpty()) {
+                    Text(
+                        "No song for this one. Try another choice.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                }
             }
             if (state.extras && music.note.isNotBlank()) {
                 Text(
@@ -318,20 +375,24 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
         MadeSongRow(entry, state, viewModel)
         if (state.extras) {
             CheckInCard(entry, state, viewModel)
-            Details(r, entry.senderName, inSheet = true)
+            Details(r, entry.senderName, inSheet = true, mine = entry.mine)
         }
         // The only step away from this page: the original lives in the chat app,
         // because Honey Translate never keeps message text.
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (entry.automatic) {
-                TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }) {
+            if (entry.automatic || entry.sourceApp != null) {
+                TextButton(onClick = { OpenChat.openOrSay(context, entry.sourceApp) }) {
                     Text("Read the original", color = MaterialTheme.colorScheme.primary)
                 }
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { reporting = true }) { Text("Report", color = Deep.TextDim) }
+            TextButton(onClick = { viewModel.resetReport(); reporting = true }) { Text("Report", color = Deep.TextDim) }
             TextButton(onClick = { viewModel.deleteEntry(entry.id) }) { Text("Delete", color = Deep.TextDim) }
         }
+        OutlinedButton(
+            onClick = { viewModel.toggleExpanded(entry.id) },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp),
+        ) { Text("Back to all messages") }
     }
     if (reporting) {
         ReportDialog(
@@ -340,7 +401,13 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
             onDismiss = { reporting = false },
         )
     }
-    LaunchedEffect(state.report) { if (state.report == ReportStatus.Sent) reporting = false }
+    LaunchedEffect(state.report) {
+        // The dialog closes by itself once sent: say so, or it looks like nothing happened.
+        if (state.report == ReportStatus.Sent && reporting) {
+            reporting = false
+            android.widget.Toast.makeText(context, "Thanks. Your report was sent.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 }
 
 /**
@@ -364,7 +431,7 @@ private fun CutNote(entry: HistoryEntry, context: android.content.Context) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { OpenChat.open(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
+        TextButton(onClick = { OpenChat.openOrSay(context, entry.sourceApp) }, contentPadding = PaddingValues(0.dp)) {
             Text("Open ${OpenChat.label(entry.sourceApp)}")
         }
     }
@@ -416,15 +483,18 @@ private fun EmptyHome(connected: Boolean, modifier: Modifier, viewModel: Summary
         )
         Text(
             if (connected) "When someone sends you a long message, its gist and vibe will wait for you here."
+            else if (!BuildConfig.AUTO_READ) "Share a long message here from WhatsApp (press and hold it, then Share), or paste it. Its gist and vibe will wait for you here."
             else "Connect WhatsApp and long messages will wait for you here, with their gist and vibe.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
         )
-        if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
+        if (!BuildConfig.AUTO_READ) Button(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste a message") }
+        else if (!connected) Button(onClick = { viewModel.navigate(Screen.Settings) }) { Text("Connect WhatsApp") }
         Row(horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { viewModel.openPaste(readClipboard(context)) }) { Text("Paste a message") }
+            // Something they already lived through says more than a sample.
+            TextButton(onClick = viewModel::openPast) { Text("Try it with a past message") }
             TextButton(onClick = { viewModel.trySample() }) { Text("See an example") }
         }
     }
@@ -454,6 +524,8 @@ private fun ConnectHint(onClick: () -> Unit) {
 
 
 /** Text on the clipboard, if any. Android only lets the app read it while it is in front. */
+internal fun readClipboardText(context: Context): String? = readClipboard(context)
+
 private fun readClipboard(context: Context): String? {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
     val clip = cm.primaryClip ?: return null

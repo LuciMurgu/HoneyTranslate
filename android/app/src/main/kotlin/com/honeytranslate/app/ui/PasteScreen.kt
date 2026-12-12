@@ -19,6 +19,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -38,7 +41,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Messages to read") },
+                title = { Text(if (state.pasteMine) "Your message" else "Messages to read") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.back() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -58,11 +61,27 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.loading) {
-                Reading()
+                Reading(if (state.pasteMine) "Reading your message…" else "Reading the messages…")
                 return@Column
             }
+            // Whose words these are: someone else's messages, or one the reader wrote.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "Their messages", true to "My message").forEachIndexed { i, (mine, label) ->
+                    SegmentedButton(
+                        selected = state.pasteMine == mine,
+                        onClick = { viewModel.setPasteMine(mine) },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        icon = {},
+                    ) { Text(label) }
+                }
+            }
             Text(
-                "Paste a conversation copied from a chat, or share it straight from the chat app.",
+                if (state.pasteMine) {
+                    "Paste something you wrote, sent or not yet, to see how it may come across and the songs " +
+                        "that go with it. It's only a reading: no suggestions, and nothing is kept but the AI summary."
+                } else {
+                    "Paste a conversation copied from a chat, or share it straight from the chat app."
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -70,7 +89,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
                 value = state.input,
                 onValueChange = viewModel::onInputChange,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp),
-                label = { Text("Messages") },
+                label = { Text(if (state.pasteMine) "Your message" else "Messages") },
             )
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -79,7 +98,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
                 onClick = { viewModel.summarize() },
                 enabled = state.input.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Read it for me", style = MaterialTheme.typography.titleMedium) }
+            ) { Text(if (state.pasteMine) "Get the vibe" else "Read it for me", style = MaterialTheme.typography.titleMedium) }
             if (state.input.isNotBlank()) {
                 TextButton(onClick = { viewModel.onInputChange("") }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Clear")
@@ -90,7 +109,7 @@ fun PasteScreen(state: UiState, viewModel: SummaryViewModel) {
 }
 
 @Composable
-private fun Reading() {
+internal fun Reading(title: String = "Reading the messages…") {
     Column(
         Modifier.fillMaxWidth().padding(top = 80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +122,7 @@ private fun Reading() {
             settle = false,
             description = "Reading the messages",
         )
-        Text("Reading the messages…", style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(
             "Take a breath. This usually takes a few seconds.",
             style = MaterialTheme.typography.bodyMedium,

@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
@@ -124,10 +125,18 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     } else if (simple) {
+                        // One tap flips words on or off for this song, so an earlier "No words"
+                        // is never a dead end.
                         Text(
-                            if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental",
+                            (if (sings) "AI-made from this message, with words" else "AI-made from this message, instrumental") +
+                                if (canChooseWords) " · Change" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = if (!canChooseWords) Modifier else Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClickLabel = if (sings) "Make it instrumental" else "Make it with words") { words = !sings }
+                                .heightIn(min = 32.dp)
+                                .padding(vertical = 6.dp),
                         )
                     } else {
                         Text(
@@ -233,6 +242,8 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
     var showWords by remember(file) { mutableStateOf(false) }
     var playing by remember(file) { mutableStateOf(false) }
     var progress by remember(file) { mutableFloatStateOf(0f) }
+    // One song at a time: this player's own key for OnePlayer.
+    val me = remember(file) { Any() }
     val player = remember(file, file.lastModified()) {
         runCatching {
             MediaPlayer().apply {
@@ -244,11 +255,16 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
                 )
                 setDataSource(file.path)
                 prepare()
-                setOnCompletionListener { playing = false; progress = 0f }
+                setOnCompletionListener { playing = false; progress = 0f; OnePlayer.release(me) }
             }
         }.getOrNull()
     }
-    DisposableEffect(player) { onDispose { player?.release() } }
+    DisposableEffect(player) {
+        onDispose {
+            OnePlayer.release(me)
+            player?.release()
+        }
+    }
     LaunchedEffect(player, playing) {
         while (playing && player != null) {
             progress = runCatching { player.currentPosition.toFloat() / player.duration.coerceAtLeast(1) }.getOrDefault(0f)
@@ -261,7 +277,14 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
             enabled = player != null,
             onClick = {
                 val p = player ?: return@FilledTonalIconButton
-                if (playing) p.pause() else p.start()
+                if (playing) {
+                    p.pause()
+                    OnePlayer.release(me)
+                } else {
+                    // Stops a pick or another made song that is still playing.
+                    OnePlayer.claim(me) { runCatching { p.pause() }; playing = false }
+                    p.start()
+                }
                 playing = !playing
             },
         ) {
@@ -323,6 +346,7 @@ private fun SongChoices(
     var w by remember { mutableStateOf(words) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            SheetClose(onDismiss)
             SectionLabel("Vibe")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SongMaking.VIBES.forEach { option ->
@@ -350,7 +374,7 @@ private fun SongChoices(
                 }
             }
             if (messageWords != null && w != false) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.switchRow(checked = messageWords, onChange = onMessageWords).fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Use words from the message", style = MaterialTheme.typography.bodyMedium)
                         Text(
@@ -359,7 +383,7 @@ private fun SongChoices(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = messageWords, onCheckedChange = onMessageWords)
+                    Switch(checked = messageWords, onCheckedChange = null)
                 }
             }
             Text(
@@ -396,6 +420,8 @@ private fun PauseGlyph(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    // The file-installed test build has no Google Play, so nothing to buy: listen in the app.
+    if (!BuildConfig.SELL_SONGS) return
     LaunchedEffect(Unit) { viewModel.loadSale() }
     val made = entry.madeSong ?: return
     val sale = state.sale
