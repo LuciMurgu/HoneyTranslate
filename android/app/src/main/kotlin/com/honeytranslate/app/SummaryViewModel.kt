@@ -629,7 +629,13 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissFailed(id: String) = FailedBursts.remove(id)
 
-    fun clearHistory() = history.clear()
+    /** "Delete all summaries": also the failed ones waiting for Retry and any moments waiting from an export. */
+    fun clearHistory() {
+        history.clear()
+        FailedBursts.clear()
+        pastJob?.cancel()
+        _state.update { it.copy(past = PastState()) }
+    }
 
     fun report(entry: HistoryEntry, reason: String, note: String) {
         val s = _state.value

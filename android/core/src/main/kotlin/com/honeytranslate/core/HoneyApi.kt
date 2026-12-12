@@ -40,9 +40,12 @@ class HoneyApi(
     private val tokenStore: TokenStore? = null,
     // Long enough for a free-tier server that has to wake up first (about a minute).
     private val timeoutMs: Int = 120_000,
+    /** False when the phone has no network: fail at once instead of waiting on DNS/connect. */
+    private val isOnline: () -> Boolean = { true },
 ) {
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        const val OFFLINE = "Can't reach Honey Translate right now. Check your internet connection and try again."
     }
 
     suspend fun summarize(request: SummaryRequest): SummaryResult =
@@ -120,6 +123,7 @@ class HoneyApi(
         readTimeoutMs: Int = timeoutMs,
         parse: (String) -> T,
     ): T = withContext(Dispatchers.IO) {
+        if (!isOnline()) throw HoneyApiException(OFFLINE)
         var conn: HttpURLConnection? = null
         try {
             // Inside the try: a malformed server address must become a friendly error,
@@ -150,7 +154,7 @@ class HoneyApi(
         } catch (e: HoneyApiException) {
             throw e
         } catch (e: IOException) {
-            throw HoneyApiException("Can't reach Honey Translate right now. Check your internet connection and try again.")
+            throw HoneyApiException(OFFLINE)
         } catch (e: SerializationException) {
             throw HoneyApiException("The server sent an answer the app doesn't understand. Is the server address right?")
         } catch (e: IllegalArgumentException) {
