@@ -68,6 +68,9 @@ fun PeoplePicker(state: UiState, viewModel: SummaryViewModel, showEveryone: Bool
     val context = LocalContext.current
     var typed by rememberSaveable { mutableStateOf("") }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // Opened by typing: the list must not take focus, so typing carries on while it filters.
+    // Opened with the arrow: it takes focus, so TalkBack and the keyboard can reach it.
+    var fromTyping by rememberSaveable { mutableStateOf(false) }
     val add = { viewModel.addPerson(typed); typed = ""; menuOpen = false }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         val name = uri?.let { contactName(context, it) }
@@ -108,13 +111,14 @@ fun PeoplePicker(state: UiState, viewModel: SummaryViewModel, showEveryone: Bool
                             if (it.length <= 60) {
                                 typed = it
                                 menuOpen = it.isNotBlank() && seen.any { n -> n.contains(it.trim(), ignoreCase = true) }
+                                fromTyping = true
                             }
                         },
                         singleLine = true,
                         label = { Text("Name or number") },
                         placeholder = { Text("As it shows in WhatsApp") },
                         trailingIcon = {
-                            IconButton(onClick = { menuOpen = !menuOpen }) {
+                            IconButton(onClick = { fromTyping = false; menuOpen = !menuOpen }) {
                                 Icon(Icons.Filled.ArrowDropDown, contentDescription = "Show people to choose from")
                             }
                         },
@@ -127,8 +131,7 @@ fun PeoplePicker(state: UiState, viewModel: SummaryViewModel, showEveryone: Bool
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                    // Not focusable, so typing carries on while the list filters.
-                    properties = PopupProperties(focusable = false),
+                    properties = PopupProperties(focusable = !fromTyping),
                 ) {
                     if (suggestions.isEmpty()) {
                         DropdownMenuItem(
