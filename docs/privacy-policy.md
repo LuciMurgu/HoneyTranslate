@@ -59,7 +59,9 @@ but only keeps messages from **the people you choose** (by the name your phone s
 or their number), unless you switch on "Everyone". Messages from anyone else are ignored the
 moment they arrive: nothing is buffered or sent. Only the display names of the last few such
 senders (never their messages) are kept on your phone, so you can add them with one tap; they are
-deleted when you turn automatic summaries off. Group chats are skipped, and only long message
+deleted when you turn automatic summaries off. You can also pick someone with Android's contact
+picker; the app then reads only that one contact's name, keeps it on your phone, and never reads
+your contact list. Group chats are skipped, and only long message
 bursts from chosen people are sent for summarizing. Short messages are dropped from memory
 without being sent. The app never keeps the text of your messages: "Read the original" opens
 the chat app itself. If a summary can't be made (for example, no connection), the text
