@@ -32,15 +32,22 @@ log = logging.getLogger(__name__)
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
+REGION = re.compile(r"^[A-Z]{2}$")
+
+
 @dataclass(frozen=True)
 class VideoMatch:
     video_id: str
     channel: str
+    # Other recordings of the same song, best first. The app tries them in turn
+    # when YouTube's player refuses one (some owners block playback inside apps,
+    # which no API call reveals in advance).
+    backups: tuple[str, ...] = ()
 
 
 class VideoFinder(Protocol):
-    def find(self, title: str, artist: str) -> VideoMatch | None:
-        """An embeddable video of this exact song, or None when unsure."""
+    def find(self, title: str, artist: str, region: str | None = None) -> VideoMatch | None:
+        """An embeddable video of this exact song, playable in `region`, or None when unsure."""
 
 
 class QuotaExhausted(Exception):
@@ -96,7 +103,7 @@ class YouTubeFinder:
         self._daily = daily_searches
         self._region = region
         self._lock = threading.Lock()
-        self._cache: OrderedDict[tuple[str, str], VideoMatch | None] = OrderedDict()
+        self._cache: OrderedDict[tuple[str, str, str], VideoMatch | None] = OrderedDict()
         self._cache_size = cache_size
         self._day = self._today()
         self._used = 0
@@ -105,8 +112,9 @@ class YouTubeFinder:
     def _today() -> int:
         return int(time.time() // 86_400)
 
-    def find(self, title: str, artist: str) -> VideoMatch | None:
-        key = (normalize(title), normalize(artist))
+    def find(self, title: str, artist: str, region: str | None = None) -> VideoMatch | None:
+        region = region if region and REGION.match(region) else self._region
+        key = (normalize(title), normalize(artist), region or "")
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
@@ -116,14 +124,14 @@ class YouTubeFinder:
             if self._used >= self._daily:
                 raise QuotaExhausted
             self._used += 1
-        match = self._search(title, artist)
+        match = self._search(title, artist, region)
         with self._lock:
             self._cache[key] = match
             if len(self._cache) > self._cache_size:
                 self._cache.popitem(last=False)
         return match
 
-    def _search(self, title: str, artist: str) -> VideoMatch | None:
+    def _search(self, title: str, artist: str, region: str | None) -> VideoMatch | None:
         params = {
             "part": "snippet",
             "q": f"{artist} {title}",
@@ -131,12 +139,12 @@ class YouTubeFinder:
             "videoEmbeddable": "true",  # playable inside other apps
             "videoSyndicated": "true",  # playable outside youtube.com
             "videoCategoryId": "10",  # Music
-            "maxResults": "8",
+            "maxResults": "10",
             "fields": "items(id/videoId,snippet/title,snippet/channelTitle)",
             "key": self._key,
         }
-        if self._region:
-            params["regionCode"] = self._region
+        if region:
+            params["regionCode"] = region  # only videos viewable in that country
         r = self._http.get("/search", params=params)
         if r.status_code == 403:
             # quotaExceeded or a bad key: stop searching for today.
@@ -145,8 +153,8 @@ class YouTubeFinder:
                 self._used = self._daily
             raise QuotaExhausted
         r.raise_for_status()
-        best: tuple[int, VideoMatch] | None = None
-        for item in r.json().get("items", []):
+        ranked: list[tuple[int, int, VideoMatch]] = []
+        for i, item in enumerate(r.json().get("items", [])):
             vid = item.get("id", {}).get("videoId")
             snip = item.get("snippet", {})
             if not vid or not VIDEO_ID.match(vid):
@@ -154,9 +162,66 @@ class YouTubeFinder:
             s = _score(title, artist, _unescape(snip.get("title", "")), _unescape(snip.get("channelTitle", "")))
             if s is None:
                 continue
-            if best is None or s > best[0]:
-                best = (s, VideoMatch(video_id=vid, channel=snip.get("channelTitle", "")))
-        return best[1] if best else None
+            ranked.append((-s, i, VideoMatch(video_id=vid, channel=snip.get("channelTitle", ""))))
+        ranked.sort(key=lambda t: (t[0], t[1]))
+        matches = [m for _, _, m in ranked][:MAX_CANDIDATES]
+        matches = self._playable(matches, region)
+        if not matches:
+            return None
+        best = matches[0]
+        return VideoMatch(best.video_id, best.channel, tuple(m.video_id for m in matches[1:]))
+
+    def _playable(self, matches: list[VideoMatch], region: str | None) -> list[VideoMatch]:
+        """Drops videos that can't play in the app: not embeddable, private, still
+        processing, age-restricted (never plays embedded) or blocked in the
+        listener's country. Costs 1 quota unit. If the check itself fails, the
+        search order stands and the app's own fallback handles refusals."""
+        if not matches:
+            return matches
+        try:
+            r = self._http.get(
+                "/videos",
+                params={
+                    "part": "status,contentDetails",
+                    "id": ",".join(m.video_id for m in matches),
+                    "fields": "items(id,status(embeddable,privacyStatus,uploadStatus),"
+                    "contentDetails(regionRestriction,contentRating/ytRating))",
+                    "key": self._key,
+                },
+            )
+            r.raise_for_status()
+            info = {it["id"]: it for it in r.json().get("items", []) if isinstance(it.get("id"), str)}
+        except (httpx.HTTPError, ValueError):
+            log.warning("YouTube video check failed; using search order", exc_info=True)
+            return matches
+        return [m for m in matches if _can_play(info.get(m.video_id), region)]
+
+
+MAX_CANDIDATES = 4
+
+
+def _can_play(item: dict | None, region: str | None) -> bool:
+    if not item:
+        return False  # deleted or hidden since the search
+    status = item.get("status", {})
+    details = item.get("contentDetails", {})
+    if status.get("embeddable") is False:
+        return False
+    if status.get("privacyStatus", "public") != "public":
+        return False
+    if status.get("uploadStatus", "processed") != "processed":
+        return False
+    if details.get("contentRating", {}).get("ytRating") == "ytAgeRestricted":
+        return False
+    rr = details.get("regionRestriction") or {}
+    if region:
+        if "allowed" in rr and region not in rr["allowed"]:
+            return False
+        if region in rr.get("blocked", []):
+            return False
+    elif "allowed" in rr and len(rr["allowed"]) < 50:
+        return False  # unknown listener country and the video plays in only a few
+    return True
 
 
 def _unescape(text: str) -> str:

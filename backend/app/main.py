@@ -337,12 +337,20 @@ class PlayRequest(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     artist: str = Field(min_length=1, max_length=200)
+    region: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{2}$",
+        description="The phone's country (ISO 3166-1 alpha-2), so the video plays there",
+    )
 
 
 class PlayResponse(BaseModel):
     provider: Literal["youtube"] = "youtube"
     video_id: str | None = Field(
         default=None, description="Embeddable YouTube video id, or null when none was found"
+    )
+    backup_ids: list[str] = Field(
+        default_factory=list, description="Other videos of the same song to try if the player refuses video_id"
     )
     reason: Literal["found", "not_found", "unavailable"] = "found"
 
@@ -359,7 +367,7 @@ def play(
     if wait := get_limits().plays_per_day.hit(install_id):
         raise _too_many(wait, "That's a lot of songs today. Open them in Spotify or YouTube instead.")
     try:
-        match = finder.find(body.title, body.artist)
+        match = finder.find(body.title, body.artist, region=body.region)
     except QuotaExhausted:
         return PlayResponse(reason="unavailable")
     except httpx.HTTPError:
@@ -367,7 +375,7 @@ def play(
         return PlayResponse(reason="unavailable")
     if match is None:
         return PlayResponse(reason="not_found")
-    return PlayResponse(video_id=match.video_id)
+    return PlayResponse(video_id=match.video_id, backup_ids=list(match.backups))
 
 
 # --- a song made from the message ------------------------------------------
