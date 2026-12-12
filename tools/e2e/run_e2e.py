@@ -296,6 +296,41 @@ def share_from_fake(kind: str, chat: str = "Alex") -> None:
     time.sleep(2)
 
 
+def open_our_notification(rec: dict | None = None) -> bool:
+    """Taps Honey Translate's summary notification in the shade; True once the app is in front.
+
+    A heads-up copy of a new notification sits at the top of the screen for a few seconds;
+    a dump taken while it shows can point the tap at a spot that is empty a moment later
+    (that was the "tapping the notification didn't open the app" flake). So: let the
+    heads-up go, find our row in the open shade, tap it, wait for the app, retry twice.
+    """
+    time.sleep(8)
+    for attempt in range(3):
+        sh("cmd statusbar expand-notifications")
+        time.sleep(2.5)
+        nodes = dump()
+        target = next((x for x in nodes if "/10" in x.label and "may be feeling" in x.label), None) \
+            or next((x for x in nodes if "/10" in x.label or "AI summary" in x.label), None)
+        if rec is not None and attempt == 0:
+            rec["shots"].append(shot("summary-notification"))
+        if target is None:
+            print(f"  notification attempt {attempt + 1}: our row not in the shade", flush=True)
+            sh("cmd statusbar collapse")
+            continue
+        tap_node(target)
+        end = time.time() + 10
+        while time.time() < end:
+            if foreground_pkg() == PKG:
+                if attempt and rec is not None:
+                    note(rec, f"the app opened on tap attempt {attempt + 1}")
+                return True
+            time.sleep(1)
+        print(f"  notification attempt {attempt + 1}: app not in front after the tap", flush=True)
+        sh("cmd statusbar collapse")
+        time.sleep(1)
+    return False
+
+
 def our_notifications() -> list[str]:
     out = sh("dumpsys notification --noredact")
     found = []
@@ -518,23 +553,12 @@ def main() -> int:
                 break
             time.sleep(3)
         note(rec, f"Honey Translate notifications: {titles}")
-        sh("cmd statusbar expand-notifications")
-        time.sleep(2)
-        rec["shots"].append(shot("summary-notification"))
         assert titles, "no summary notification after the quiet period"
         assert any("Alex" in t for t in titles), "summary notification isn't about Alex"
         assert not any("Bob" in t or "Family" in t for t in titles), "a not-chosen person or a group was summarized"
-        n = wait_for("Alex", timeout=5)
-        # Tap our notification (the one mentioning intensity) to open the summary.
-        nodes = dump()
-        target = next((x for x in nodes if "/10" in x.label or "intensity" in x.label.lower() or "AI summary" in x.label), None) or n
-        assert target, "notification not visible in the shade"
-        tap_node(target)
-        time.sleep(2)
-        if foreground_pkg() != PKG:
-            sh("cmd statusbar collapse")
+        opened = open_our_notification(rec)
         rec["shots"].append(shot("opened-from-notification"))
-        assert foreground_pkg() == PKG, "tapping the notification didn't open the app"
+        assert opened, "tapping the notification didn't open the app"
         assert wait_for("Alex", timeout=5), "Alex's summary not shown after tapping"
 
     @step("Open a message in place; Calm me / Feel it / Lift me songs")
@@ -566,9 +590,14 @@ def main() -> int:
             n = wait_for("Make a song", "Hear this message as music", timeout=2)
             tries += 1
         assert n, "no 'Make a song' (server says songs unavailable?)"
-        tap_node(n)
+        # Bring the row up from the screen edge so its Create button is fully visible.
+        swipe_up()
+        n = wait_for("Make a song", "Hear this message as music", timeout=3) or n
+        c = find(dump(), "Create", exact=True)
+        if not c:
+            tap_node(n)
+            c = wait_for("Create", timeout=8, exact=True)
         rec["shots"].append(shot("make-song-options"))
-        c = wait_for("Create", timeout=8, exact=True)
         assert c, "no Create button"
         tap_node(c)
         # Words are on by default when the server can sing: the consent pop-up comes first.

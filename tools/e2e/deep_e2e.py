@@ -895,14 +895,10 @@ def main() -> int:
         end = time.time() + quiet + ai_wait
         while time.time() < end and len(our_notifications()) <= before:
             time.sleep(3)
-        sh("cmd statusbar expand-notifications")
-        time.sleep(2)
-        t = next((x for x in dump() if "/10" in x.label or "AI summary" in x.label), None)
-        assert t, "no summary notification"
-        tap_node(t)
-        time.sleep(2)
+        assert len(our_notifications()) > before, "no new summary notification"
+        ok = rj.open_our_notification(rec)
         rec["shots"].append(shot("D-from-notification"))
-        assert foreground_pkg() == PKG, "the notification didn't open the app"
+        assert ok, "the notification didn't open the app"
         opened = bool(find(dump(), "Calm me") or find(dump(), "Report", exact=True))
         note(rec, "the message opened directly" if opened else "the app opened on the list, message not opened")
         presses = []
