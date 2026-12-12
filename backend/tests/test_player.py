@@ -12,8 +12,17 @@ def item(vid, title, channel):
     return {"id": {"videoId": vid}, "snippet": {"title": title, "channelTitle": channel}}
 
 
-def finder_with(items, status=200, calls=None, **kw):
+def finder_with(items, status=200, calls=None, videos=None, videos_status=200, **kw):
+    """videos: id -> /videos item; default = every found video plays fine."""
+
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/videos"):
+            ids = request.url.params["id"].split(",")
+            if videos is None:
+                found = [{"id": i, "status": {"embeddable": True, "privacyStatus": "public", "uploadStatus": "processed"}} for i in ids]
+            else:
+                found = [videos[i] for i in ids if i in videos]
+            return httpx.Response(videos_status, json={"items": found})
         if calls is not None:
             calls.append(request)
         return httpx.Response(status, json={"items": items})
@@ -29,7 +38,57 @@ def test_prefers_topic_channel_and_skips_covers():
         item("topic000001", "Nothing Compares 2 U", "Sinéad O'Connor - Topic"),
     ])
     m = f.find("Nothing Compares 2 U", "Sinead O'Connor")
-    assert m == VideoMatch("topic000001", "Sinéad O'Connor - Topic")
+    assert (m.video_id, m.channel) == ("topic000001", "Sinéad O'Connor - Topic")
+    assert m.backups == ("live0000001",)  # a live take still beats silence
+
+
+def ok(vid, **extra):
+    item = {"id": vid, "status": {"embeddable": True, "privacyStatus": "public", "uploadStatus": "processed"}, "contentDetails": {}}
+    for k, v in extra.items():
+        item[k].update(v) if k in item else item.update({k: v})
+    return item
+
+
+def test_skips_videos_that_cannot_play_here_and_keeps_backups():
+    found = [
+        item("topic000001", "Hurt", "Johnny Cash - Topic"),
+        item("vevo0000001", "Johnny Cash - Hurt (Official Video)", "JohnnyCashVEVO"),
+        item("chan0000001", "Johnny Cash - Hurt", "Johnny Cash"),
+        item("age00000001", "Johnny Cash - Hurt (Official)", "Johnny Cash"),
+    ]
+    videos = {
+        "topic000001": ok("topic000001", contentDetails={"regionRestriction": {"blocked": ["RO"]}}),
+        "vevo0000001": ok("vevo0000001"),
+        "chan0000001": ok("chan0000001", contentDetails={"regionRestriction": {"allowed": ["RO", "DE"]}}),
+        "age00000001": ok("age00000001", contentDetails={"contentRating": {"ytRating": "ytAgeRestricted"}}),
+    }
+    calls = []
+    f = finder_with(found, videos=videos, calls=calls)
+    m = f.find("Hurt", "Johnny Cash", region="RO")
+    assert m.video_id == "vevo0000001"
+    assert m.backups == ("chan0000001",)
+    assert calls[0].url.params["regionCode"] == "RO"
+    # Another country gets its own lookup.
+    assert f.find("Hurt", "Johnny Cash", region="DE").video_id == "topic000001"
+
+
+def test_not_embeddable_or_private_dropped():
+    found = [item("aaaaaaaaaaa", "Johnny Cash - Hurt", "Johnny Cash"), item("bbbbbbbbbbb", "Johnny Cash - Hurt", "Johnny Cash")]
+    videos = {"aaaaaaaaaaa": ok("aaaaaaaaaaa", status={"embeddable": False}), "bbbbbbbbbbb": ok("bbbbbbbbbbb", status={"privacyStatus": "unlisted"})}
+    assert finder_with(found, videos=videos).find("Hurt", "Johnny Cash") is None
+
+
+def test_video_check_failure_keeps_search_order():
+    found = [item("aaaaaaaaaaa", "Johnny Cash - Hurt", "Johnny Cash")]
+    m = finder_with(found, videos={}, videos_status=500).find("Hurt", "Johnny Cash")
+    assert m.video_id == "aaaaaaaaaaa"
+
+
+def test_bad_region_ignored():
+    calls = []
+    f = finder_with([item("aaaaaaaaaaa", "Johnny Cash - Hurt", "Johnny Cash")], calls=calls)
+    assert f.find("Hurt", "Johnny Cash", region="ro; drop") is not None
+    assert "regionCode" not in calls[0].url.params
 
 
 def test_unrelated_results_give_none():
@@ -76,8 +135,8 @@ class FakeFinder:
     def __init__(self, result=None, exc=None):
         self.result, self.exc, self.seen = result, exc, []
 
-    def find(self, title, artist):
-        self.seen.append((title, artist))
+    def find(self, title, artist, region=None):
+        self.seen.append((title, artist) if region is None else (title, artist, region))
         if self.exc:
             raise self.exc
         return self.result
@@ -107,8 +166,17 @@ def test_play_found(headers):
     fake = FakeFinder(VideoMatch("abcdefghijk", "Johnny Cash"))
     app.dependency_overrides[get_video_finder] = lambda: fake
     r = client.post("/v1/play", json=SONG, headers=headers)
-    assert r.json() == {"provider": "youtube", "video_id": "abcdefghijk", "reason": "found"}
+    assert r.json() == {"provider": "youtube", "video_id": "abcdefghijk", "backup_ids": [], "reason": "found"}
     assert fake.seen == [("Hurt", "Johnny Cash")]
+
+
+def test_play_passes_region_and_backups(headers):
+    fake = FakeFinder(VideoMatch("abcdefghijk", "Johnny Cash", ("bbbbbbbbbbb",)))
+    app.dependency_overrides[get_video_finder] = lambda: fake
+    r = client.post("/v1/play", json={**SONG, "region": "RO"}, headers=headers).json()
+    assert r["video_id"] == "abcdefghijk" and r["backup_ids"] == ["bbbbbbbbbbb"]
+    assert fake.seen == [("Hurt", "Johnny Cash", "RO")]
+    assert client.post("/v1/play", json={**SONG, "region": "romania"}, headers=headers).status_code == 422
 
 
 def test_play_without_key_or_quota_is_unavailable(headers):

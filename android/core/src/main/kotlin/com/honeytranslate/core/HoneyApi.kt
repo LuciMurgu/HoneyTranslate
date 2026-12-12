@@ -45,6 +45,7 @@ class HoneyApi(
 ) {
     companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        private val REGION = Regex("^[A-Z]{2}$")
         const val OFFLINE = "Can't reach Honey Translate right now. Check your internet connection and try again."
     }
 
@@ -65,8 +66,14 @@ class HoneyApi(
     }
 
     /** Finds a video of the song for the in-app player (title and artist are sent). */
-    suspend fun findVideo(title: String, artist: String): PlayResponse =
-        authed("/v1/play", json.encodeToString(PlayRequest.serializer(), PlayRequest(title.take(200), artist.take(200)))) { body ->
+    suspend fun findVideo(title: String, artist: String, region: String? = null): PlayResponse =
+        authed(
+            "/v1/play",
+            json.encodeToString(
+                PlayRequest.serializer(),
+                PlayRequest(title.take(200), artist.take(200), region?.uppercase()?.takeIf { REGION.matches(it) }),
+            ),
+        ) { body ->
             json.decodeFromString(PlayResponse.serializer(), body)
         }
 

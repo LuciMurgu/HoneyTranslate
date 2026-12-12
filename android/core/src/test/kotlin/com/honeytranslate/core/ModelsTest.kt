@@ -128,6 +128,12 @@ class ModelsTest {
         assertEquals(null, bad.safeVideoId)
         val none = HoneyApi.json.decodeFromString(PlayResponse.serializer(), """{"video_id":null,"reason":"unavailable"}""")
         assertEquals(null, none.safeVideoId)
+        val many = HoneyApi.json.decodeFromString(
+            PlayResponse.serializer(),
+            """{"video_id":"dQw4w9WgXcQ","backup_ids":["aaaaaaaaaaa","bad id!","dQw4w9WgXcQ"]}""",
+        )
+        assertEquals(listOf("dQw4w9WgXcQ", "aaaaaaaaaaa"), many.safeVideoIds)
+        assertEquals(listOf("dQw4w9WgXcQ"), ok.safeVideoIds)
         assertEquals("unavailable", none.reason)
     }
 }
