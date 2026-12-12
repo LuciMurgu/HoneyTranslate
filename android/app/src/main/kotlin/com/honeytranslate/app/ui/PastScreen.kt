@@ -49,6 +49,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.honeytranslate.app.R
 import com.honeytranslate.app.PastPhase
 import com.honeytranslate.app.PastState
 import com.honeytranslate.app.SHOTS
@@ -143,73 +149,113 @@ fun PastScreen(state: UiState, viewModel: SummaryViewModel) {
 
 private val EXPORT_TYPES = arrayOf("text/plain", "application/zip", "application/x-zip-compressed")
 
-/** The taps in WhatsApp, as a row of small pills. */
-private val TAPS = listOf("⋮", "More", "Export chat", "Without media", "Honey Translate")
+/** The taps in WhatsApp for a whole chat, as a row of small pills (the last is this app). */
+private val TAPS = listOf("⋮", "More", "Export chat", "Without media")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.Howto(state: UiState, viewModel: SummaryViewModel, chooseFile: () -> Unit, chooseShots: () -> Unit) {
     val context = LocalContext.current
+    val appName = stringResource(R.string.app_name)
     // A chosen person saved by full number can be opened straight at their chat.
     val person = state.people.singleOrNull { it.trim().startsWith("+") || it.trim().startsWith("00") }
+    // Set when we send the person to WhatsApp to copy: back here, pasting is the one big button.
+    var wentToCopy by rememberSaveable { mutableStateOf(false) }
+    val paste = { pasteNow(context, viewModel) } // the clipboard is read only on this tap
+
     Text(
-        "Try it with a past message",
+        "Bring in messages",
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
+
+    // --- a few messages: copy and paste ------------------------------------------------
+    Text("A few messages", style = MaterialTheme.typography.titleSmall)
+    if (wentToCopy) {
+        Text(
+            "Copied them in WhatsApp? Tap below to read them.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = paste, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text("Paste what I copied", style = MaterialTheme.typography.titleMedium)
+        }
+        TextButton(
+            onClick = { OpenChat.openOrSay(context, null, person ?: "") },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) { Text("Back to WhatsApp") }
+    } else {
+        Text(
+            "1. In WhatsApp, press and hold a message. Tap more messages to add them.\n" +
+                "2. Tap Copy at the top.\n" +
+                "3. Come back to $appName and tap Paste what I copied.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = { wentToCopy = true; OpenChat.openOrSay(context, null, person ?: "") },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Text("Open WhatsApp to copy", style = MaterialTheme.typography.titleMedium) }
+        OutlinedButton(onClick = paste, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text("Paste what I copied")
+        }
+    }
+
+    // --- a whole chat: export ---------------------------------------------------------------
+    HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(vertical = 4.dp))
+    Text("A whole chat", style = MaterialTheme.typography.titleSmall)
     Text(
         "Open the chat in WhatsApp, then tap:",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val taps = TAPS + appName
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = "Tap the three dots, More, Export chat, Without media, then Honey Translate."
+            contentDescription = "Tap the three dots, More, Export chat, Without media, then $appName."
         },
     ) {
-        TAPS.forEachIndexed { i, tap ->
+        taps.forEachIndexed { i, tap ->
             Text(
                 tap,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (i == TAPS.lastIndex) Deep.Honey else MaterialTheme.colorScheme.onSurface,
+                color = if (i == taps.lastIndex) Deep.Honey else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(Deep.CardHigh)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
-            if (i < TAPS.lastIndex) {
+            if (i < taps.lastIndex) {
                 Text("›", color = Deep.TextDim, modifier = Modifier.align(Alignment.CenterVertically))
             }
         }
     }
     Text(
-        "The newest long message is read right away. Others from that chat wait here to tap.",
+        "The chat comes back here by itself. The newest long message is read right away; others wait here to tap.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(
+    OutlinedButton(
         onClick = { OpenChat.openOrSay(context, null, person ?: "") },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-    ) { Text(if (person != null) "Open the chat in WhatsApp" else "Open WhatsApp", style = MaterialTheme.typography.titleMedium) }
-    OutlinedButton(onClick = chooseFile, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+    ) { Text("Open WhatsApp to export") }
+    TextButton(onClick = chooseFile, modifier = Modifier.align(Alignment.CenterHorizontally)) {
         Text("Choose a saved export")
     }
+
+    // --- any other app: screenshots ---------------------------------------------------------
     HorizontalDivider(color = Deep.Line, modifier = Modifier.padding(vertical = 4.dp))
     Text("Any other app", style = MaterialTheme.typography.titleSmall)
     Text(
-        "Take screenshots of the messages, then pick them here or share them to Honey Translate.",
+        "Take screenshots of the messages, then pick them here or share them to $appName.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     OutlinedButton(onClick = chooseShots, modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Text("Choose screenshots")
     }
-    TextButton(
-        onClick = { viewModel.openPaste(readClip(context)) },
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-    ) { Text("Or paste one message") }
     Text(
         "A chat is read on this phone and let go; screenshots are read once by the AI and never kept. Only the summary stays, for 7 days.",
         style = MaterialTheme.typography.bodySmall,

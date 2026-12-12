@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.core.HistoryEntry
@@ -331,6 +332,7 @@ private fun SongChoices(
     var w by remember { mutableStateOf(words) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            SheetClose(onDismiss)
             SectionLabel("Vibe")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SongMaking.VIBES.forEach { option ->
@@ -404,6 +406,8 @@ private fun PauseGlyph(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun KeepSong(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel) {
+    // The file-installed test build has no Google Play, so nothing to buy: listen in the app.
+    if (!BuildConfig.SELL_SONGS) return
     LaunchedEffect(Unit) { viewModel.loadSale() }
     val made = entry.madeSong ?: return
     val sale = state.sale

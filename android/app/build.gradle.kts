@@ -37,6 +37,10 @@ android {
         val youtubeConnect = providers.gradleProperty("honey.youtubeConnect").orElse("false").get().toBoolean()
         buildConfigField("boolean", "YOUTUBE_CONNECT", youtubeConnect.toString())
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyUrl.replace("\"", "")}\"")
+        // Automatic reading of chat notifications and "Keep this song". Both on in every build
+        // here; the separate file-installed test app ("Honey Test") turns them off.
+        buildConfigField("boolean", "AUTO_READ", "true")
+        buildConfigField("boolean", "SELL_SONGS", "true")
     }
 
     // A fixed debug key, so every CI test build installs over the previous one without

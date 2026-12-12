@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.honeytranslate.app.BuildConfig
 import com.honeytranslate.app.SummaryViewModel
 import com.honeytranslate.app.UiState
 import com.honeytranslate.app.auto.KnownApps
@@ -89,7 +90,9 @@ private val eras = listOf(null to "Anything", "1990s" to "90s", "2000s" to "2000
 fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
     var step by rememberSaveable { mutableStateOf(0) }
     // Back steps back through the first run (connect -> name) instead of closing the app.
-    BackHandler(enabled = step > 0) { step = if (step == 3) 2 else 0 }
+    // The file-installed test build has no automatic reading: name -> done, no connect step.
+    val auto = BuildConfig.AUTO_READ
+    BackHandler(enabled = step > 0) { step = if (step == 3 && auto) 2 else 0 }
     Column(
         Modifier
             .fillMaxSize()
@@ -98,7 +101,8 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
             .padding(horizontal = 24.dp),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Dots(if (step == 0) 0 else if (step == 2) 1 else 2, 3)
+            if (auto) Dots(if (step == 0) 0 else if (step == 2) 1 else 2, 3)
+            else Dots(if (step == 0) 0 else 1, 2)
             Spacer(Modifier.weight(1f))
             if (step == 2) {
                 TextButton(onClick = {
@@ -115,7 +119,7 @@ fun OnboardingScreen(state: UiState, viewModel: SummaryViewModel) {
         ) { s ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (s) {
-                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = 2 }
+                    0 -> NameStep(state.myName) { name -> viewModel.saveMyName(name); step = if (auto) 2 else 3 }
                     1 -> TasteStep { era, goal -> viewModel.saveFirstRunTaste(era, goal); step = 2 }
                     2 -> ConnectStep(state, viewModel) { step = 3 }
                     else -> FirstSummaryStep(state, viewModel)
@@ -325,6 +329,10 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
         colors = listOf(Deep.Calm, Deep.Mind),
         modifier = Modifier.fillMaxWidth().height(120.dp),
     )
+    if (!BuildConfig.AUTO_READ) {
+        ShareFirstStep(viewModel)
+        return
+    }
     if (connected) {
         Title("You're all set.", "Long messages will wait for you.")
         Hint("Each one waits in your list with a short gist. Tap it to read it, then pick Calm me, Feel it or Lift me for songs that fit.")
@@ -342,6 +350,26 @@ private fun ColumnScope.FirstSummaryStep(state: UiState, viewModel: SummaryViewM
         onClick = viewModel::trySample,
         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp),
     ) { Text("See an example", color = Deep.TextDim) }
+}
+
+/** Test build (installed from a file): led straight to sharing from WhatsApp, or pasting. */
+@Composable
+private fun ColumnScope.ShareFirstStep(viewModel: SummaryViewModel) {
+    Title("Got a long message?", "Bring it here in a few taps.")
+    BringInFirstRun(viewModel)
+    TextButton(
+        onClick = viewModel::openPast,
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp),
+    ) { Text("A whole chat or screenshots") }
+    TextButton(
+        onClick = viewModel::trySample,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    ) { Text("See an example first", color = Deep.TextDim) }
+    TextButton(
+        onClick = viewModel::finishOnboarding,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    ) { Text("Go to my messages", color = Deep.TextDim) }
+    Hint("This test version doesn't read WhatsApp by itself: you choose each message you bring in.")
 }
 
 @Composable
