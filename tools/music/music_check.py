@@ -86,7 +86,10 @@ def main() -> int:
         if code != 200:
             lines.append(f"| {name} | | HTTP {code} {json.dumps(res)[:120]} | | | {dt} |")
             continue
-        ms, gs, cs = res.get("message_songs"), res.get("gentle_songs"), res.get("calm_songs")
+        music = res.get("music") or {}
+        if not music:
+            lines.append(f"| {name} | {res.get('language')} | music: null (safety={res.get('mentions_safety_concern')}) | | | {dt} |")
+        ms, gs, cs = music.get("message_songs"), music.get("gentle_songs"), music.get("calm_songs")
         empty += sum(1 for x in (ms, gs, cs) if not x)
         first_song = first_song or (ms or gs or cs or [None])[0]
         lines.append(f"| {name} | {res.get('language')} | {songs(ms)} | {songs(gs)} | {songs(cs)} | {dt} |")
@@ -97,6 +100,18 @@ def main() -> int:
         code, play = post("/v1/play", {"title": first_song["title"], "artist": first_song["artist"]}, token)
         lines += ["", f"Play '{first_song['title']}': {code} {json.dumps(play)}"]
     lines += ["", f"Empty choices: {empty} of {3 * len(CASES)}"]
+    if opts.get("instrumental_available"):
+        t0 = time.time()
+        code, song = post("/v1/song", {"intensity": 7, "emotions": ["hurt", "lonely"], "style": "piano",
+                                       "after_goal": "calm", "language": "en"}, token, timeout=300)
+        size = len(song.get("audio_b64", "")) * 3 // 4
+        lines += ["", f"One instrumental: HTTP {code} in {round(time.time() - t0, 1)} s, {size // 1024} KB "
+                      f"{song.get('mime')}, {song.get('duration_s')} s, '{song.get('describe')}', model {song.get('model')}"
+                      + ("" if code == 200 else f" {json.dumps(song)[:200]}")]
+        if code == 200:
+            import base64
+            open("instrumental-sample." + ("mp3" if "mpeg" in (song.get("mime") or "") else "wav"), "wb").write(
+                base64.b64decode(song["audio_b64"]))
     out = "\n".join(lines)
     print(out)
     open("music-report.md", "w").write(out + "\n")
