@@ -6,6 +6,10 @@ name: Live music check
 
 on:
   workflow_dispatch:
+    inputs:
+      sing:
+        description: "Also make one sung song in English and one in Romanian ($0.16)"
+        default: "no"
   push:
     branches: [claude/project-thread-d8244a]
     paths: [".github/workflows/music-check.yml"]
@@ -21,7 +25,7 @@ jobs:
       HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
       HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
       # Sung songs cost $0.08 each: only on Run workflow, not on every push.
-      SING: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      SING: ${{ inputs.sing == 'yes' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - name: Ask the live server
