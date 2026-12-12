@@ -10,9 +10,9 @@
 <style>
   .wave-fallback {
     background:
-      radial-gradient(50% 40% at 70% 45%, rgba(110,200,235,.18), transparent 70%),
-      radial-gradient(40% 40% at 40% 60%, rgba(155,140,255,.18), transparent 70%),
-      radial-gradient(40% 40% at 20% 20%, rgba(226,86,106,.10), transparent 70%),
+      radial-gradient(50% 40% at 70% 45%, rgba(140,194,184,.18), transparent 70%),
+      radial-gradient(40% 40% at 40% 60%, rgba(163,180,214,.18), transparent 70%),
+      radial-gradient(40% 40% at 20% 20%, rgba(200,85,61,.10), transparent 70%),
       var(--c-bg);
   }
 </style>
@@ -49,11 +49,11 @@ void main(){
   ag = min(ag, 1.6);
   float chaos = (1. - uCalm) + ag;
 
-  // Colour tells the story: warm (curtain rose, honey) while nervous, cool brainwave cyan and violet once calm.
-  vec3 cyan = vec3(.42, .86, .95);
-  vec3 violet = vec3(.62, .55, 1.);
-  vec3 rose = vec3(.97, .36, .44);
-  vec3 amber = vec3(1., .74, .36);
+  // Colour tells the story (palette taken from the film): ember and honey while nervous, sea glass and dusk blue once calm.
+  vec3 cyan = vec3(.55, .76, .72);   // sea glass
+  vec3 violet = vec3(.64, .71, .84);  // dusk blue
+  vec3 rose = vec3(.80, .34, .24);    // ember
+  vec3 amber = vec3(.90, .65, .27);   // honey
   vec3 col = uBg;
   col += vec3(.17, .09, .07) * smoothstep(1.1, 0., length(p - vec2(.35, .05)));
 
@@ -123,7 +123,7 @@ void main(){
     const uTime = gl.getUniformLocation(prog, 'uTime');
     const uTrail = gl.getUniformLocation(prog, 'uTrail');
     const uCalm = gl.getUniformLocation(prog, 'uCalm');
-    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 21 / 255, 15 / 255, 31 / 255);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uBg'), 24 / 255, 17 / 255, 34 / 255);
 
     // Software rendering (no GPU) can't afford a live shader: draw one still frame instead.
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');

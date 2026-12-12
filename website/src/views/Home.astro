@@ -93,7 +93,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
     <div class="hero-spot pointer-events-none absolute inset-0 -z-[4]" aria-hidden="true"></div>
     <div class="pointer-events-none absolute inset-0 -z-[5] bg-bg/40 sm:bg-transparent sm:bg-gradient-to-r sm:from-bg/80 sm:via-bg/20 sm:to-transparent" aria-hidden="true"></div>
     <div class="mx-auto w-full max-w-6xl px-5 pb-32 pt-12 sm:py-24">
-      <p class="drip mb-5 text-xs uppercase tracking-[0.22em] text-calm [text-shadow:0_1px_10px_rgba(11,10,18,.9)]" style="--d:0ms">{c.eyebrow}</p>
+      <p class="drip mb-5 text-xs uppercase tracking-[0.22em] text-calm [text-shadow:0_1px_10px_rgba(24,17,34,.9)]" style="--d:0ms">{c.eyebrow}</p>
       <h1 class="max-w-5xl text-[clamp(3.6rem,12vw,10rem)] leading-[0.92] font-[520]">
         {c.hello.split(' ').map((w, i) => (
           <span class={`drip inline-block ${i === 1 ? 'honey-text clip-safe italic' : ''}`} style={`--d:${120 + i * 180}ms`}>{w}&nbsp;</span>
@@ -104,7 +104,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
         <PlayButton lang={lang} placement="hero" size="lg" onHome />
         {PLAY_LIVE && <a href="#notify" class="inline-block py-2 text-sm text-muted underline">{c.iphone}</a>}
       </div>
-      <p class="drip mt-5 text-xs uppercase tracking-[0.18em] text-muted [text-shadow:0_1px_10px_rgba(11,10,18,.95),0_0_2px_rgba(11,10,18,.9)]" style="--d:1000ms">{c.fine}</p>
+      <p class="drip mt-5 text-xs uppercase tracking-[0.18em] text-muted [text-shadow:0_1px_10px_rgba(24,17,34,.95),0_0_2px_rgba(24,17,34,.9)]" style="--d:1000ms">{c.fine}</p>
     </div>
     <div class="pointer-events-none absolute bottom-6 inset-x-0 flex flex-col items-center gap-2 px-5 text-center text-[0.7rem] uppercase tracking-[0.25em] text-muted" aria-hidden="true">
       <span class="hidden [@media(hover:hover)]:inline">{c.hint}</span>
@@ -141,14 +141,14 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
             )}
           </div>
           <span class="knob" aria-hidden="true"></span>
-          <h3 class="text-[2.4rem] leading-none text-[#FFF3DC]">{w.h}</h3>
-          <p class="mt-3 text-[#D8EDE9]">{w.p}</p>
+          <h3 class="text-[2.4rem] leading-none text-[#F8F2E5]">{w.h}</h3>
+          <p class="mt-3 text-[#D6E9E4]">{w.p}</p>
         </li>
       ))}
     </ul>
     <ul class="mt-5 grid gap-3 sm:grid-cols-3">
       {c.moods.map((m, i) => (
-        <li data-reveal style={`--d:${i * 120}ms`} class={`mood mood-${i} flex items-center gap-4 rounded-2xl border-2 border-[var(--c-plum)] bg-surface px-5 py-3 shadow-[4px_5px_0_rgba(42,23,52,.14)]`}>
+        <li data-reveal style={`--d:${i * 120}ms`} class={`mood mood-${i} flex items-center gap-4 rounded-2xl border-2 border-[var(--c-plum)] bg-surface px-5 py-3 shadow-[4px_5px_0_rgba(42,28,46,.14)]`}>
           <span class="w-24 shrink-0 text-sm font-semibold">{m}</span>
           <span class="bars flex h-8 flex-1 items-center gap-[3px]" aria-hidden="true">{Array.from({ length: 24 }, (_, k) => <span style={`--k:${k}`} />)}</span>
         </li>
@@ -162,7 +162,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
       {[0, 1, 2, 3].map((i) => <span class="ring" style={`--k:${i}`} />)}
       <svg class="absolute left-[10%] top-1/2 h-auto w-[80%] -translate-y-1/2" viewBox="0 0 200 60" fill="none">
         <path class="pulse-line" d="M0 30 H60 L70 30 L78 12 L88 48 L96 22 L102 30 H200" stroke="url(#pl)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-        <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#1B6E69" stop-opacity="0" /><stop offset=".5" stop-color="#1B6E69" /><stop offset="1" stop-color="#A3182F" stop-opacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#2C6866" stop-opacity="0" /><stop offset=".5" stop-color="#2C6866" /><stop offset="1" stop-color="#7B1C2B" stop-opacity="0" /></linearGradient></defs>
       </svg>
     </div>
     <div>
@@ -174,9 +174,9 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   <!-- One song -->
   <section class="relative isolate mt-32 overflow-hidden py-28 text-center" aria-labelledby="one" data-anim>
     <svg class="converge absolute inset-0 -z-10 h-full w-full" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 80 C 300 40, 450 160, 700 200 S 1000 200, 1200 200" stroke="#E9A33E" />
-      <path d="M0 200 C 250 260, 450 140, 700 200 S 1000 200, 1200 200" stroke="#157D8C" />
-      <path d="M0 320 C 300 360, 450 240, 700 200 S 1000 200, 1200 200" stroke="#A3182F" />
+      <path d="M0 80 C 300 40, 450 160, 700 200 S 1000 200, 1200 200" stroke="#E6A645" />
+      <path d="M0 200 C 250 260, 450 140, 700 200 S 1000 200, 1200 200" stroke="#2C6866" />
+      <path d="M0 320 C 300 360, 450 240, 700 200 S 1000 200, 1200 200" stroke="#7B1C2B" />
     </svg>
     <h2 data-reveal id="one" class="mx-auto max-w-5xl px-5 text-[clamp(2.4rem,6.5vw,5.4rem)] leading-[1.02]">
       {oneWords.map((w, i) => <span class={i === goldIdx ? 'wave-text' : ''}>{w} </span>)}
@@ -195,7 +195,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
       {c.chips.map((chip, i) => (
         <li data-reveal style={`--d:${i * 70}ms; --tilt:${[-2, 1.5, -1, 2, -1.5][i % 5]}deg`} class={`magnet magnet-${i % 5} rounded-xl px-4 py-2 text-sm font-semibold`}>{chip}</li>
       ))}
-      <li data-reveal style="--d:400ms"><a class="inline-block rounded-full border-2 border-[var(--c-plum)] px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-[var(--c-plum)] hover:text-[#FFF3DC]" href={pathFor(lang, 'how-it-works')}>{c.more} →</a></li>
+      <li data-reveal style="--d:400ms"><a class="inline-block rounded-full border-2 border-[var(--c-plum)] px-4 py-2 text-sm font-semibold text-ink no-underline hover:bg-[var(--c-plum)] hover:text-[#F8F2E5]" href={pathFor(lang, 'how-it-works')}>{c.more} →</a></li>
     </ul>
   </section>
   </div>
@@ -205,12 +205,12 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   <section class="px-5 pt-24">
     <div class="honey-card relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:py-24">
       <svg data-reveal class="mx-auto h-auto w-full max-w-xl" viewBox="0 0 600 80" fill="none" aria-hidden="true">
-        <path d="M10 40 L22 40 L28 18 L34 62 L40 14 L46 66 L52 20 L58 60 L64 12 L70 68 L76 22 L82 58 L88 16 L94 64 L100 24 L106 56 L112 18 L118 62 L124 26 L130 54 L136 20 L142 60 L148 28 L154 52 L160 32 L166 48 L172 40 L250 40" stroke="#9B1B30" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
-        <rect x="252" y="22" width="22" height="36" rx="5" stroke="#3A1F3D" stroke-width="4" fill="#F7D58A" />
-        <circle cx="263" cy="40" r="3.2" fill="#3A1F3D" />
-        <path class="calm-line" d="M276 40 C 306 40, 316 22, 346 22 S 386 58, 416 58 S 456 22, 486 22 S 526 40, 590 40" stroke="#FFF8EA" stroke-width="4" stroke-linecap="round" />
+        <path d="M10 40 L22 40 L28 18 L34 62 L40 14 L46 66 L52 20 L58 60 L64 12 L70 68 L76 22 L82 58 L88 16 L94 64 L100 24 L106 56 L112 18 L118 62 L124 26 L130 54 L136 20 L142 60 L148 28 L154 52 L160 32 L166 48 L172 40 L250 40" stroke="#7B1C2B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" />
+        <rect x="252" y="22" width="22" height="36" rx="5" stroke="#2A1C2E" stroke-width="4" fill="#F3D59A" />
+        <circle cx="263" cy="40" r="3.2" fill="#2A1C2E" />
+        <path class="calm-line" d="M276 40 C 306 40, 316 22, 346 22 S 386 58, 416 58 S 456 22, 486 22 S 526 40, 590 40" stroke="#F8F2E5" stroke-width="4" stroke-linecap="round" />
       </svg>
-      <h2 data-reveal class="mt-8 text-[clamp(3rem,9vw,7rem)] leading-[0.95] text-[#2A1734]">{c.final}</h2>
+      <h2 data-reveal class="mt-8 text-[clamp(3rem,9vw,7rem)] leading-[0.95] text-[#2A1C2E]">{c.final}</h2>
       <div data-reveal class="mt-10 flex justify-center"><PlayButton lang={lang} placement="footer-cta" size="lg" onHome tone="plum" /></div>
     </div>
   </section>
@@ -221,14 +221,14 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   /* Three ways */
   .way-art { display: flex; align-items: center; justify-content: center; padding: 2rem; -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
   .way-0 .lines { width: 70%; display: grid; gap: 14px; }
-  .way-0 .lines span { display: block; height: 10px; border-radius: 9px; background: linear-gradient(90deg, #F2B85B, rgba(242,184,91,.2)); width: calc(100% - var(--k) * 18%); animation: write 4s ease-in-out infinite; animation-delay: calc(var(--k) * .35s); transform-origin: left; }
+  .way-0 .lines span { display: block; height: 10px; border-radius: 9px; background: linear-gradient(90deg, #E6A645, rgba(230,166,69,.2)); width: calc(100% - var(--k) * 18%); animation: write 4s ease-in-out infinite; animation-delay: calc(var(--k) * .35s); transform-origin: left; }
   @keyframes write { 0% { transform: scaleX(0); opacity: 0; } 30%, 75% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
-  .way-1 .sung { position: relative; display: flex; align-items: center; gap: 4px; height: 110px; width: 80%; --tempo: 1.6s; --step: -0.07s; --lo: .15; --hi: .95; --bar: #F2B85B; }
-  .way-1 .sung em { position: absolute; top: -18px; right: 0; font-style: normal; font-size: 28px; color: #F2B85B; animation: float 3s ease-in-out infinite; }
+  .way-1 .sung { position: relative; display: flex; align-items: center; gap: 4px; height: 110px; width: 80%; --tempo: 1.6s; --step: -0.07s; --lo: .15; --hi: .95; --bar: #E6A645; }
+  .way-1 .sung em { position: absolute; top: -18px; right: 0; font-style: normal; font-size: 28px; color: #E6A645; animation: float 3s ease-in-out infinite; }
   @keyframes float { 0%, 100% { transform: translateY(0) rotate(-8deg); opacity: .6; } 50% { transform: translateY(-10px) rotate(6deg); opacity: 1; } }
   .way-2 .pure { width: 100%; height: 120px; overflow: visible; }
   .way-2 .pure path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; animation: drift calc(6s + var(--k) * 2s) linear infinite; opacity: calc(1 - var(--k) * .28); }
-  .way-2 .pure path:nth-child(1) { stroke: #FFF3DC; } .way-2 .pure path:nth-child(2) { stroke: #9FE0D4; } .way-2 .pure path:nth-child(3) { stroke: #F2B85B; }
+  .way-2 .pure path:nth-child(1) { stroke: #F8F2E5; } .way-2 .pure path:nth-child(2) { stroke: #8CC2B8; } .way-2 .pure path:nth-child(3) { stroke: #E6A645; }
   @keyframes drift { to { transform: translateX(-300px); } }
 
   .drip { animation: drip 1.4s cubic-bezier(.2,.7,.1,1) both; animation-delay: var(--d, 0ms); }
@@ -244,7 +244,7 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   .strike s { text-decoration: none; position: relative; }
   .strike s::after {
     content: ""; position: absolute; left: -2%; right: -2%; top: 55%; height: .07em; border-radius: 1em;
-    background: linear-gradient(90deg, #D98A1E, var(--c-accent));
+    background: linear-gradient(90deg, #C98A2E, var(--c-accent));
     transform: scaleX(0); transform-origin: left; transition: transform 1s cubic-bezier(.7,0,.2,1) .45s;
     transition-delay: calc(var(--d, 0ms) + 450ms);
   }
@@ -252,14 +252,14 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   .strike.in { color: color-mix(in oklab, var(--c-text) 55%, transparent); transition: color 1s, opacity 1s, transform 1.2s, filter 1s; }
 
   .bars span { flex: 1; border-radius: 2px; height: 100%; background: var(--bar); transform: scaleY(var(--lo)); animation: bar var(--tempo) ease-in-out infinite; animation-delay: calc(var(--k) * var(--step)); }
-  .mood-0 { --bar: #1B6E69; --tempo: 4.8s; --step: -0.12s; --lo: .18; --hi: .46; }
-  .mood-1 { --bar: #5E4496; --tempo: 2.4s; --step: -0.09s; --lo: .15; --hi: .85; }
-  .mood-2 { --bar: #D98A1E; --tempo: 0.9s; --step: -0.045s; --lo: .25; --hi: 1; }
+  .mood-0 { --bar: #2C6866; --tempo: 4.8s; --step: -0.12s; --lo: .18; --hi: .46; }
+  .mood-1 { --bar: #4D5F80; --tempo: 2.4s; --step: -0.09s; --lo: .15; --hi: .85; }
+  .mood-2 { --bar: #C98A2E; --tempo: 0.9s; --step: -0.045s; --lo: .25; --hi: 1; }
   /* transform + opacity only: no layout work per frame. */
   @keyframes bar { 0%, 100% { transform: scaleY(var(--lo)); opacity: .55; } 50% { transform: scaleY(var(--hi)); opacity: 1; } }
 
-  .ring { position: absolute; inset: calc(var(--k) * 11%); border-radius: 9999px; border: 2px solid rgba(27,110,105, calc(.6 - var(--k) * .12)); animation: breath 8s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); }
-  .ring:last-of-type { background: radial-gradient(circle, rgba(242,184,91,.35), transparent 70%); }
+  .ring { position: absolute; inset: calc(var(--k) * 11%); border-radius: 9999px; border: 2px solid rgba(51,116,115, calc(.6 - var(--k) * .12)); animation: breath 8s ease-in-out infinite; animation-delay: calc(var(--k) * -.6s); }
+  .ring:last-of-type { background: radial-gradient(circle, rgba(230,166,69,.35), transparent 70%); }
   @keyframes breath { 0%, 100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.03); opacity: 1; } }
   .pulse-line { stroke-dasharray: 260; stroke-dashoffset: 260; animation: pulse 2.8s ease-in-out infinite; }
   @keyframes pulse { 0% { stroke-dashoffset: 260; } 60%, 100% { stroke-dashoffset: -260; } }
@@ -268,20 +268,20 @@ const jsonLd = [{ '@context': 'https://schema.org', '@graph': [org, app] }];
   .converge path { fill: none; stroke-width: 2; opacity: .55; vector-effect: non-scaling-stroke; stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw 6s ease-out forwards infinite alternate; }
   .converge path:nth-child(2) { animation-delay: .4s; } .converge path:nth-child(3) { animation-delay: .8s; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
-  .node { background: var(--c-calm); box-shadow: 0 0 0 0 rgba(127,216,234,.6); animation: ping 2.4s ease-out infinite; animation-delay: calc(var(--k) * .5s); }
-  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(127,216,234,.55); } 80%, 100% { box-shadow: 0 0 0 16px rgba(127,216,234,0); } }
+  .node { background: var(--c-calm); box-shadow: 0 0 0 0 rgba(140,194,184,.6); animation: ping 2.4s ease-out infinite; animation-delay: calc(var(--k) * .5s); }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(140,194,184,.55); } 80%, 100% { box-shadow: 0 0 0 16px rgba(140,194,184,0); } }
 
   /* Hero: the stage. A warm spotlight from above. */
-  .hero-spot { background: radial-gradient(38% 60% at 30% 0%, rgba(255,214,150,.16), transparent 70%), radial-gradient(60% 50% at 80% 100%, rgba(163,24,47,.22), transparent 70%); }
+  .hero-spot { background: radial-gradient(38% 60% at 30% 0%, rgba(243,205,130,.16), transparent 70%), radial-gradient(60% 50% at 80% 100%, rgba(123,28,43,.22), transparent 70%); }
   /* Three ways: kitchen cabinet doors, teal with a brass knob. */
-  .cabinet { background: linear-gradient(180deg, #23807A, #1A6460); border: 3px solid var(--c-plum); box-shadow: inset 0 0 0 10px rgba(255,255,255,.06), 6px 8px 0 rgba(42,23,52,.18); }
-  .knob { position: absolute; top: 1.4rem; right: 1.4rem; width: 14px; height: 14px; border-radius: 9999px; background: radial-gradient(circle at 35% 35%, #FFE7A8, #D9A23A); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
-  .way-0 .lines span { background: linear-gradient(90deg, #FFF3DC, rgba(255,243,220,.25)) !important; }
+  .cabinet { background: linear-gradient(180deg, #3A7F7D, #2E6766); border: 3px solid var(--c-plum); box-shadow: inset 0 0 0 10px rgba(255,255,255,.06), 6px 8px 0 rgba(42,28,46,.18); }
+  .knob { position: absolute; top: 1.4rem; right: 1.4rem; width: 14px; height: 14px; border-radius: 9999px; background: radial-gradient(circle at 35% 35%, #F3D59A, #C98A2E); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .way-0 .lines span { background: linear-gradient(90deg, #F8F2E5, rgba(248,242,229,.25)) !important; }
   /* Chips: fridge magnets. */
-  .magnet { rotate: var(--tilt); border: 2px solid var(--c-plum); box-shadow: 3px 4px 0 rgba(42,23,52,.2); color: var(--c-plum); }
-  .magnet-0 { background: #F6C266; } .magnet-1 { background: #9FD8CF; } .magnet-2 { background: #FFFAF1; } .magnet-3 { background: #F4A3AE; } .magnet-4 { background: #FFE2A3; }
+  .magnet { rotate: var(--tilt); border: 2px solid var(--c-plum); box-shadow: 3px 4px 0 rgba(42,28,46,.2); color: var(--c-plum); }
+  .magnet-0 { background: #ECBB64; } .magnet-1 { background: #9CC5BD; } .magnet-2 { background: #F8F2E5; } .magnet-3 { background: #D49A7E; } .magnet-4 { background: #F3D59A; }
   .strike s::after { background: var(--c-curtain) !important; }
-  .honey-card { background: radial-gradient(70% 90% at 50% 0%, #FFD98F 0%, transparent 70%), linear-gradient(160deg, #F6C266 0%, #E9A33E 100%); box-shadow: 0 30px 90px -30px rgba(242,184,91,.55); }
+  .honey-card { background: radial-gradient(70% 90% at 50% 0%, #F3CD82 0%, transparent 70%), linear-gradient(160deg, #ECBB64 0%, #E6A645 100%); box-shadow: 0 30px 90px -30px rgba(230,166,69,.55); }
   .calm-line { stroke-dasharray: 360; stroke-dashoffset: 0; }
   .honey-card svg.in .calm-line { animation: calm-draw 2.2s cubic-bezier(.2,.7,.2,1) .6s both; }
   @keyframes calm-draw { from { stroke-dashoffset: 360; } to { stroke-dashoffset: 0; } }

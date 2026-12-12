@@ -1,6 +1,9 @@
 ---
 // "Kitchen opera": the 40-second film, on a lit stage between red curtains.
-// Click to play, with sound. Nothing loads but the poster until then, and it never autoplays.
+// Plays muted and looping while it is on screen, like product films on big brand sites, with a
+// "Sound on" button that restarts it from the top with sound. With reduced motion, "Pause motion",
+// or Data Saver it does not autoplay: the poster shows a play button instead. Nothing but the poster
+// loads until the film is on screen.
 import type { Lang } from '../i18n/ui';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -9,12 +12,20 @@ const c = {
     kicker: 'A kitchen opera',
     title: 'Same energy. Better translation.',
     play: 'Play the kitchen opera, 40 seconds, with sound',
+    soundOn: 'Sound on',
+    soundOff: 'Mute',
+    pause: 'Pause',
+    resume: 'Play',
     label: 'Animated film, 40 seconds: an argument in a kitchen turns into an opera, then both people smile.',
   },
   ro: {
     kicker: 'O operă în bucătărie',
     title: 'Aceeași energie. O traducere mai bună.',
     play: 'Pornește opera din bucătărie, 40 de secunde, cu sunet',
+    soundOn: 'Cu sunet',
+    soundOff: 'Fără sunet',
+    pause: 'Pauză',
+    resume: 'Redă',
     label: 'Film animat, 40 de secunde: o ceartă în bucătărie devine operă, apoi amândoi zâmbesc.',
   },
 }[lang];
@@ -31,22 +42,37 @@ const c = {
     <div class="curtain curtain-r" aria-hidden="true"></div>
     <div class="screen relative overflow-hidden rounded-[1.4rem]">
       <video
-        class="block aspect-video h-auto w-full bg-[#2a1d33]"
+        class="block aspect-video h-auto w-full bg-[#261C37]"
         preload="none"
+        muted
+        loop
         playsinline
+        disablepictureinpicture
         poster="/video/kitchen-opera-poster.jpg"
         aria-label={c.label}
         width="1280"
         height="720"
-      >
-        <source src="/video/kitchen-opera-720.mp4" type="video/mp4" />
-      </video>
-      <button type="button" class="play absolute inset-0 grid place-items-center plausible-event-name=Video+Play" data-umami-event="Video Play" aria-label={c.play}>
+        data-src="/video/kitchen-opera-720.mp4"
+      ></video>
+      <!-- Shown only when the film doesn't autoplay: one tap plays it with sound. -->
+      <button type="button" class="play absolute inset-0 grid place-items-center plausible-event-name=Video+Play" data-umami-event="Video Play" aria-label={c.play} hidden>
         <span class="play-dot grid h-20 w-20 place-items-center rounded-full sm:h-24 sm:w-24" aria-hidden="true">
           <svg width="30" height="30" viewBox="0 0 14 14"><path d="M3.5 2.2v9.6a.6.6 0 0 0 .9.5l7.7-4.8a.6.6 0 0 0 0-1L4.4 1.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/></svg>
         </span>
-        <span class="absolute bottom-4 right-5 rounded-full bg-black/55 px-3 py-1 text-xs text-white/90" aria-hidden="true">0:40 · ♪</span>
       </button>
+      <!-- Controls while it plays -->
+      <div class="vbar absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 p-3 sm:p-4" hidden>
+        <button type="button" class="vbtn v-sound plausible-event-name=Video+Sound" data-umami-event="Video Sound" aria-pressed="false" data-on={c.soundOn} data-off={c.soundOff}>
+          <svg class="i-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m23 9-6 6M17 9l6 6"/></svg>
+          <svg class="i-sound" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+          <span class="v-sound-label">{c.soundOn}</span>
+        </button>
+        <button type="button" class="vbtn v-pause" aria-pressed="false" aria-label={c.pause} data-pause={c.pause} data-resume={c.resume}>
+          <svg class="i-pause" width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8.5" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg>
+          <svg class="i-play" width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.2v9.6a.6.6 0 0 0 .9.5l7.7-4.8a.6.6 0 0 0 0-1L4.4 1.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="vprog absolute inset-x-0 bottom-0 h-[3px]" aria-hidden="true"><span></span></div>
     </div>
     <div class="floor" aria-hidden="true"></div>
   </div>
@@ -55,33 +81,92 @@ const c = {
 
 <style>
   /* Warm spotlight from above, like the film's stage. */
-  .stage-band { background: radial-gradient(60% 50% at 50% 0%, rgba(255,214,150,.10), transparent 70%), var(--c-bg); }
-  .spot { background: radial-gradient(40% 55% at 50% 0%, rgba(255,214,140,.22), transparent 70%), radial-gradient(70% 60% at 50% 60%, rgba(178,34,52,.18), transparent 70%); filter: blur(10px); }
-  .screen { box-shadow: 0 0 0 1px rgba(242,184,91,.35), 0 30px 80px -20px rgba(0,0,0,.8), 0 0 120px -30px rgba(242,184,91,.35); }
+  .stage-band { background: radial-gradient(60% 50% at 50% 0%, rgba(243,205,130,.10), transparent 70%), var(--c-bg); }
+  .spot { background: radial-gradient(40% 55% at 50% 0%, rgba(243,205,130,.22), transparent 70%), radial-gradient(70% 60% at 50% 60%, rgba(123,28,43,.18), transparent 70%); filter: blur(10px); }
+  .screen { box-shadow: 0 0 0 1px rgba(230,166,69,.35), 0 30px 80px -20px rgba(0,0,0,.8), 0 0 120px -30px rgba(230,166,69,.35); }
   /* Velvet curtains peeking in at the sides (hidden on small screens, where every pixel goes to the film). */
   .curtain { position: absolute; top: -1.5rem; bottom: -1rem; width: 7%; z-index: 2; pointer-events: none; display: none;
-    background: repeating-linear-gradient(90deg, #7d1023 0 14px, #a8182f 14px 24px, #8e1428 24px 34px); border-radius: 0 0 40% 40%;
+    background: repeating-linear-gradient(90deg, #5E1420 0 14px, #8A2232 14px 24px, #6E1826 24px 34px); border-radius: 0 0 40% 40%;
     box-shadow: inset 0 -30px 40px rgba(0,0,0,.45); }
   .curtain-l { left: -3%; transform-origin: top left; }
   .curtain-r { right: -3%; transform-origin: top right; }
   @media (min-width: 768px) { .curtain { display: block; } }
-  .floor { height: 2.5rem; margin: 0 6%; background: radial-gradient(50% 100% at 50% 0%, rgba(242,184,91,.18), transparent 70%); }
-  .play { background: linear-gradient(to top, rgba(11,10,18,.35), transparent 50%); transition: opacity .3s; }
-  .play-dot { background: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 0 0 10px rgba(242,184,91,.22), 0 10px 40px rgba(0,0,0,.5); transition: transform .25s; }
+  .floor { height: 2.5rem; margin: 0 6%; background: radial-gradient(50% 100% at 50% 0%, rgba(230,166,69,.18), transparent 70%); }
+  .play { background: linear-gradient(to top, rgba(24,17,34,.35), transparent 50%); transition: opacity .3s; }
+  .play-dot { background: var(--c-accent); color: var(--c-on-accent); box-shadow: 0 0 0 10px rgba(230,166,69,.22), 0 10px 40px rgba(0,0,0,.5); transition: transform .25s; }
   .play:hover .play-dot, .play:focus-visible .play-dot { transform: scale(1.07); }
   .stage.playing .play { opacity: 0; pointer-events: none; }
+  .vbar { background: linear-gradient(to top, rgba(24,17,34,.55), transparent); }
+  @media (min-width: 768px) { .vbar { padding-left: 6%; padding-right: 6%; } }
+  .vbtn { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; min-width: 44px; justify-content: center; padding: .55rem .95rem; border-radius: 9999px;
+    background: rgba(24,17,34,.72); color: #F3EAD8; font-size: .875rem; font-weight: 600; border: 1px solid rgba(243,234,216,.25); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .vbtn:hover { background: rgba(24,17,34,.88); }
+  .v-sound[aria-pressed="false"] { background: #E6A645; color: #2A1C2E; border-color: transparent; box-shadow: 0 6px 20px -6px rgba(230,166,69,.7); }
+  .v-sound .i-sound, .v-sound[aria-pressed="true"] .i-muted { display: none; }
+  .v-sound[aria-pressed="true"] .i-sound { display: block; }
+  .v-pause .i-play, .v-pause[aria-pressed="true"] .i-pause { display: none; }
+  .v-pause[aria-pressed="true"] .i-play { display: block; }
+  .vprog span { display: block; height: 100%; width: calc(var(--t, 0) * 100%); background: #E6A645; }
 </style>
 
 <script>
   document.querySelectorAll<HTMLElement>('.stage').forEach((stage) => {
     const video = stage.querySelector('video')!;
-    const btn = stage.querySelector<HTMLButtonElement>('.play')!;
-    btn.addEventListener('click', () => {
-      stage.classList.add('playing');
-      video.controls = true;
-      video.play().catch(() => {});
-      video.focus();
+    const big = stage.querySelector<HTMLButtonElement>('.play')!;
+    const bar = stage.querySelector<HTMLElement>('.vbar')!;
+    const sound = stage.querySelector<HTMLButtonElement>('.v-sound')!;
+    const soundLabel = stage.querySelector<HTMLElement>('.v-sound-label')!;
+    const pauseBtn = stage.querySelector<HTMLButtonElement>('.v-pause')!;
+    const prog = stage.querySelector<HTMLElement>('.vprog')!;
+    const root = document.documentElement;
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    const saveData = (navigator as any).connection?.saveData === true;
+    const still = () => mq.matches || root.classList.contains('motion-off') || saveData;
+    let userPaused = false, visible = false;
+
+    const load = () => { if (!video.src) { video.src = video.dataset.src || ''; } };
+    const setSound = (on: boolean) => {
+      video.muted = !on;
+      sound.setAttribute('aria-pressed', String(on));
+      soundLabel.textContent = (on ? sound.dataset.off : sound.dataset.on) || '';
+    };
+    const setPaused = (p: boolean) => {
+      pauseBtn.setAttribute('aria-pressed', String(p));
+      pauseBtn.setAttribute('aria-label', (p ? pauseBtn.dataset.resume : pauseBtn.dataset.pause) || '');
+    };
+    const play = () => { load(); video.play().then(() => setPaused(false)).catch(() => showBig()); };
+    const showBig = () => { big.hidden = false; bar.hidden = true; stage.classList.remove('playing'); };
+    const showBar = () => { big.hidden = true; bar.hidden = false; stage.classList.add('playing'); };
+
+    // Autoplay muted while on screen; pause when it scrolls away (unless sound is on).
+    const decide = () => {
+      if (still() && video.paused) { showBig(); return; }
+      if (!still()) {
+        showBar();
+        if (visible && !userPaused) play();
+        else if (!visible && video.muted) video.pause();
+      }
+    };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; decide(); }, { threshold: 0.35 }).observe(video);
+    mq.addEventListener('change', decide);
+    addEventListener('motionchange', () => { if (still() && video.muted) { video.pause(); setPaused(true); } decide(); });
+
+    // Big play (no autoplay): play from the top with sound.
+    big.addEventListener('click', () => { showBar(); video.loop = false; setSound(true); video.currentTime = 0; userPaused = false; play(); });
+    // Sound on: start again from the top with sound, play once. Mute: keep playing silently.
+    sound.addEventListener('click', () => {
+      if (video.muted) { video.loop = false; video.currentTime = 0; setSound(true); userPaused = false; play(); }
+      else { setSound(false); video.loop = true; }
     });
-    video.addEventListener('ended', () => { stage.classList.remove('playing'); video.controls = false; video.load(); });
+    pauseBtn.addEventListener('click', () => {
+      if (video.paused) { userPaused = false; play(); } else { userPaused = true; video.pause(); setPaused(true); }
+    });
+    // After the sound version ends, go back to the silent loop (or the poster when motion is off).
+    video.addEventListener('ended', () => {
+      setSound(false); video.loop = true; video.currentTime = 0;
+      if (still()) { setPaused(true); showBig(); } else if (visible) play();
+    });
+    video.addEventListener('timeupdate', () => prog.style.setProperty('--t', String(video.duration ? video.currentTime / video.duration : 0)));
+    decide();
   });
 </script>
