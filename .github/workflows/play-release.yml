@@ -58,11 +58,16 @@ jobs:
         id: cfg
         env:
           HEAD_MSG: ${{ github.event.head_commit.message }}
+          VAR_APP_KEY: ${{ vars.HONEY_APP_KEY != '' && 'yes' || '' }}
+          VAR_UPLOAD_PW: ${{ vars.HONEY_UPLOAD_KEY_PASSWORD != '' && 'yes' || '' }}
         run: |
           missing=""
           for s in HONEY_SERVER_URL HONEY_APP_KEY HONEY_UPLOAD_KEY_PASSWORD; do
             [ -n "${!s}" ] || missing="$missing $s"
           done
+          # Common mix-up: a value saved on the Variables tab instead of Secrets.
+          [ -n "$VAR_APP_KEY" ] && echo "::warning::HONEY_APP_KEY exists as a repository VARIABLE, not a secret. Delete it there and add it under Secrets."
+          [ -n "$VAR_UPLOAD_PW" ] && echo "::warning::HONEY_UPLOAD_KEY_PASSWORD exists as a repository VARIABLE, not a secret. Delete it there and add it under Secrets."
           if [ -n "$missing" ]; then
             echo "::warning::Missing repository secrets:$missing. Building an UNSIGNED bundle only (nothing is uploaded)."
             echo "signed=false" >> "$GITHUB_OUTPUT"
