@@ -3,8 +3,8 @@
 // "Coming soon to Android · Get notified" and jumps to the notify-me form instead of Play's 404.
 import { playUrl, PLAY_LIVE } from '../config';
 import { ui, pathFor, type Lang } from '../i18n/ui';
-interface Props { lang: Lang; placement: string; size?: 'md' | 'lg'; onHome?: boolean }
-const { lang, placement, size = 'md', onHome = false } = Astro.props;
+interface Props { lang: Lang; placement: string; size?: 'md' | 'lg'; onHome?: boolean; tone?: 'cream' | 'plum' }
+const { lang, placement, size = 'md', onHome = false, tone = 'cream' } = Astro.props;
 const t = ui[lang];
 const pad = size === 'lg' ? 'px-5 py-3' : 'px-4 py-2.5';
 const href = PLAY_LIVE ? playUrl(lang, placement) : onHome ? '#notify' : `${pathFor(lang, '')}#notify`;
@@ -14,7 +14,7 @@ const plausible = `plausible-event-name=${event.replace(' ', '+')} plausible-eve
 ---
 <a
   href={href}
-  class={`play-btn group inline-flex items-center gap-3 rounded-xl bg-ink text-bg ${pad} no-underline transition hover:-translate-y-0.5 ${plausible}`}
+  class={`play-btn ${tone === 'plum' ? 'plum' : ''} group inline-flex items-center gap-3 rounded-xl bg-ink text-bg ${pad} no-underline transition hover:-translate-y-0.5 ${plausible}`}
   data-umami-event={event}
   data-umami-event-placement={placement}
   rel={PLAY_LIVE ? 'noopener' : undefined}
@@ -41,4 +41,6 @@ const plausible = `plausible-event-name=${event.replace(' ', '+')} plausible-eve
   /* A soft honey glow, so the main action is the brightest thing on screen. */
   .play-btn { box-shadow: 0 0 0 1px rgba(242,184,91,.35), 0 8px 30px -6px rgba(242,184,91,.45); }
   .play-btn:hover { box-shadow: 0 0 0 1px rgba(242,184,91,.6), 0 12px 40px -6px rgba(242,184,91,.6); }
+  /* On the honey-yellow card. */
+  .play-btn.plum { background: #2A1734; color: #FFF3DC; box-shadow: 0 10px 30px -8px rgba(42,23,52,.6); }
 </style>
