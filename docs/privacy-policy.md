@@ -1,9 +1,9 @@
 # Honey Translate privacy policy
 
-_Last updated: 11 December 2026_
+_Last updated: 12 December 2026_
 
-Honey Translate ("the app") is made by [DEVELOPER NAME] ("we"). This policy explains what
-happens to your data when you use the app. Contact: [CONTACT EMAIL].
+Honey Translate ("the app") is made by Lucian MLA ("we"). This policy explains what
+happens to your data when you use the app. Contact: murgu.lucian.a@gmail.com.
 
 ## The short version
 
@@ -140,7 +140,7 @@ We don't sell or share your data with anyone else, or use it for advertising.
   otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
-  on the server. If you have a request, email [CONTACT EMAIL].
+  on the server. If you have a request, email murgu.lucian.a@gmail.com.
 
 ## Security
 
