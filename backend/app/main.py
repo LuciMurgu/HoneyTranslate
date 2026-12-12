@@ -189,8 +189,13 @@ def register(request: Request) -> RegisterResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, object]:
+    out: dict[str, object] = {"status": "ok"}
+    s = get_summarizer()
+    stats = getattr(getattr(s, "music_catalog", None), "stats", None)
+    if stats is not None:
+        out["music_catalogs"] = stats  # counts since start, no song titles
+    return out
 
 
 @app.post("/v1/summarize", response_model=SummaryResult)

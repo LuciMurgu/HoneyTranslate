@@ -262,14 +262,24 @@ class ChainCatalog:
 
     def __init__(self, *catalogs: MusicCatalog) -> None:
         self._catalogs = catalogs
+        # Counts only (no titles), shown on /health so the operator can see which
+        # catalog actually answers from this server.
+        self.stats: dict[str, dict[str, object]] = {
+            type(c).__name__: {"found": 0, "not_found": 0, "errors": 0, "last_error": ""} for c in catalogs
+        }
 
     def find(self, title: str, artist: str) -> CatalogMatch | None:
         error: Exception | None = None
         for cat in self._catalogs:
+            st = self.stats[type(cat).__name__]
             try:
-                return cat.find(title, artist)
+                match = cat.find(title, artist)
+                st["found" if match else "not_found"] += 1  # type: ignore[operator]
+                return match
             except Exception as e:  # noqa: BLE001
                 log.warning("music catalog %s failed: %s", type(cat).__name__, e)
+                st["errors"] += 1  # type: ignore[operator]
+                st["last_error"] = f"{type(e).__name__}: {str(e)[:80]}"
                 error = e
         if error:
             raise error

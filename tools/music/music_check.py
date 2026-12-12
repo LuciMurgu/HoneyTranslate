@@ -70,9 +70,20 @@ def main() -> int:
             break
         except Exception:  # noqa: BLE001
             time.sleep(10)
+    # Does Deezer's search answer the way the server's DeezerCatalog expects? (from this runner)
+    try:
+        sys.path.insert(0, "backend")
+        from honey_core.music import DeezerCatalog
+        dz = DeezerCatalog()
+        probe = [(t, a, dz.find(t, a)) for t, a in (("Holocene", "Bon Iver"), ("Fix You", "Coldplay"),
+                                                     ("Leaving on a Jet Plane", "John Denver"))]
+        deezer_line = "Deezer from the runner: " + "; ".join(f"{t}: {'found' if m else 'NOT found'}" for t, a, m in probe)
+    except Exception as e:  # noqa: BLE001
+        deezer_line = f"Deezer from the runner: error {e}"
+    print(deezer_line)
     code, reg = post("/v1/register", {})
     token = reg.get("token")
-    lines = ["# Live music check", "", f"register: {code}", ""]
+    lines = ["# Live music check", "", f"register: {code}", "", deezer_line, ""]
     code, opts = post("/v1/song/options", {}, token)
     lines.append(f"Make a song options: {code} {json.dumps(opts)[:300]}")
     lines += ["", "| Message | Lang | Feel it | Lift me | Calm me | Seconds |", "|---|---|---|---|---|---|"]
@@ -121,7 +132,7 @@ def main() -> int:
             import base64
             open("instrumental-sample." + ("mp3" if "mpeg" in (song.get("mime") or "") else "wav"), "wb").write(
                 base64.b64decode(song["audio_b64"]))
-    if opts.get("lyrics_available"):
+    if opts.get("lyrics_available") and os.environ.get("SING", "1") == "1":
         import base64
         for case, lang, fname in (("EN hurt (plans)", "en", "sung-en"), ("RO dor", "ro", "sung-ro")):
             r = summaries.get(case) or {}
@@ -143,6 +154,10 @@ def main() -> int:
                 lines += ["", "Words:", "", "```", song.get("lyrics") or "", "```"]
     else:
         lines += ["", "Songs with words: not available on the server (lyrics_available=false)."]
+    try:
+        lines += ["", "Server /health: " + urllib.request.urlopen(URL + "/health", timeout=20).read().decode()[:600]]
+    except Exception as e:  # noqa: BLE001
+        lines += ["", f"Server /health: {e}"]
     out = "\n".join(lines)
     print(out)
     open("music-report.md", "w").write(out + "\n")
