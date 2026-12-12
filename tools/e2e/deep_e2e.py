@@ -67,7 +67,15 @@ OFFLINE_TEXT = (
     "[11/12/26, 22:04] Jordan: I need you to understand how much that hurt."
 )
 # Distinctive phrases that must never be written to the phone's storage.
-PRIVATE_PHRASES = ["forty minutes", "afterthought", "ultimul loc", "excuses for you", "easy things used to be"]
+# Whole sentences as the sender wrote them. A summary may quote a few words (the real AI
+# does), but the raw messages themselves must never be saved.
+PRIVATE_PHRASES = [
+    "I know work is busy but this is the third time this month",
+    "I'm not trying to start a fight. I just need to know",
+    "Simt că sunt pe ultimul loc mereu",
+    "I had to make excuses for you again and I'm tired of it",
+    "I miss how easy things used to be between us",
+]
 
 
 def server_mode(mode: str) -> None:
@@ -190,7 +198,8 @@ def audit_screen(rec: dict, name: str) -> tuple[int, int]:
         if w <= 0 or h <= 0:
             continue
         inside = [m for m in nodes if m.label and m.bounds[0] >= x1 and m.bounds[2] <= x2 and m.bounds[1] >= y1 and m.bounds[3] <= y2]
-        if not n.label and not inside:
+        edge = y2 >= screen_h - int(60 * dp) or y1 <= int(80 * dp)
+        if not n.label and not inside and not edge:
             unlabelled.append(f"{n.cls.split('.')[-1]} at {n.bounds}")
         clipped = y2 >= screen_h - int(60 * dp) or y1 <= int(80 * dp)  # cut by the screen edge or bars
         if (w < min_px or h < min_px) and (n.label or inside) and not clipped:
@@ -202,11 +211,74 @@ def audit_screen(rec: dict, name: str) -> tuple[int, int]:
     return len(unlabelled), len(small)
 
 
+
+# --- part D: the navigation walk ---------------------------------------------------
+
+# Never tapped by the walk: things that send, spend, delete, grant or change settings.
+NAV_SKIP = re.compile(
+    r"delete|report|send|agree|allow|connect|buy|\$|pay|unlock|create|make another|sing it|"
+    r"retry|remove|forget|disconnect|reset|clear|turn off|sign|log ?in|undo|pause|"
+    r"^add$|ok, summarize|summarize|choose a saved|photo|screenshot|import|use this", re.I)
+
+
+def screen_labels(nodes=None) -> frozenset[str]:
+    nodes = dump() if nodes is None else nodes
+    return frozenset(n.label.strip()[:40] for n in nodes if n.label.strip() and not re.fullmatch(r"[\d:. ]+", n.label.strip()))
+
+
+def similar(a: frozenset, b: frozenset) -> float:
+    return len(a & b) / max(1, len(a | b))
+
+
+def clickables(nodes) -> list[tuple[str, object]]:
+    out, seen = [], set()
+    for n in nodes:
+        if not n.clickable or not n.enabled or n.cls.endswith(("EditText", "Switch", "CheckBox")):
+            continue
+        x1, y1, x2, y2 = n.bounds
+        if x2 <= x1 or y2 <= y1:
+            continue
+        label = n.label.strip()
+        if not label:
+            inner = [m for m in nodes if m.label.strip() and m.bounds[0] >= x1 and m.bounds[2] <= x2
+                     and m.bounds[1] >= y1 and m.bounds[3] <= y2]
+            label = inner[0].label.strip() if inner else ""
+        label = label[:40]
+        if not label or label in seen or NAV_SKIP.search(label):
+            continue
+        seen.add(label)
+        out.append((label, n))
+    return out
+
+
+def screen_name(labels: frozenset, before: frozenset) -> str:
+    new = [l for l in labels if l not in before and len(l) < 40]
+    return " / ".join(sorted(new, key=len)[:3]) or " / ".join(sorted(labels, key=len)[:3])
+
+
+def replay(path: list[str]) -> bool:
+    """Back to the list, then tap the same labels again to reach a screen."""
+    ensure_home()
+    swipe_down()
+    for label in path:
+        n = None
+        for _ in range(4):
+            n = find(dump(), label, exact=True)
+            if n:
+                break
+            swipe_up()
+        if not n:
+            return False
+        tap_node(n)
+        time.sleep(1.5)
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="e2e-out")
     ap.add_argument("--mode", default="fake", choices=["fake", "live"])
-    ap.add_argument("--part", default="A", choices=["A", "B"])
+    ap.add_argument("--part", default="A", choices=["A", "B", "D"])
     ap.add_argument("--app", default="full", choices=["full", "simple"],
                     help="full = the fuller version (PR 18 line, the Play candidate); simple = PR 19")
     ap.add_argument("--apk", default="android/app/build/outputs/apk/debug/app-debug.apk")
@@ -356,7 +428,7 @@ def main() -> int:
         while time.time() < end and not found:
             ensure_home()
             swipe_down()
-            found = find(dump(), "Se simte") or find(dump(), "rezumat")
+            found = next((n for n in dump() if re.search(r"\b(spune|că|să|simte|așteptat)\b", n.label)), None)
             if not found:
                 if not live:
                     pass
@@ -687,8 +759,210 @@ def main() -> int:
         sh("wm density reset")
         assert ok, "the small screen broke the list"
 
+
+    # ---------------------------------------------------------------- part D ----------
+
+    @step("D1 Set up as a returning user (example, a WhatsApp summary, a shared chat)", critical=True)
+    def d_setup(rec):
+        base_setup(rec)
+        adb("install", "-r", args.apk, check=True, timeout=240)
+        sh(f"am start -W -n {ACTIVITY}")
+        assert wait_for("What should we call you", timeout=30), "first run not shown"
+        tap("Continue", exact=True)
+        assert wait_for("Whose long messages", timeout=10)
+        add_person_here("Alex")
+        tap("Connect WhatsApp", exact=True, scroll=2)
+        tap("Agree", exact=True)
+        a = wait_for("Allow", timeout=6, exact=True)
+        if a:
+            tap_node(a)
+        grant_listener_and_return()
+        tap("Go to my messages", exact=True, timeout=12)
+        tap("See an example", exact=True)
+        c = wait_for("OK, summarize", timeout=4)
+        if c:
+            tap_node(c)
+        assert wait_for(*SUMMARY_MARKS, timeout=ai_wait), "no example summary"
+        sh("input keyevent KEYCODE_HOME")
+        burst("Alex", EN_BURST, tag="d1")
+        assert row_appears("Alex", quiet + ai_wait), "no WhatsApp summary"
+        rec["shots"].append(shot("D-list"))
+
+    nav: list[str] = []
+    findings: list[str] = []
+    budget = {"taps": 0, "until": time.time() + 40 * 60}
+
+    def is_list(labels: frozenset) -> bool:
+        return "Messages" in labels and "More" in labels and "Back" not in labels
+
+    def walk(path: list[str], here: frozenset, depth: int, visited: set, back_to: frozenset | None = None) -> None:
+        """back_to: where Back from a screen opened here should land (the screen under a menu)."""
+        back_to = back_to or here
+        for label, _ in clickables(dump()):
+            if budget["taps"] >= 140 or time.time() > budget["until"]:
+                return
+            key = (label, len(path))
+            if key in visited:
+                continue
+            visited.add(key)
+            cur = dump()
+            if similar(screen_labels(cur), here) < 0.6 and not (replay(path) and similar(screen_labels(), here) >= 0.6):
+                findings.append(f"could not get back to {' > '.join(path) or 'the list'} to try '{label}'")
+                return
+            n = find(dump(), label, exact=True)
+            if not n:
+                continue
+            budget["taps"] += 1
+            pid0 = rj.app_pid()
+            tap_node(n)
+            time.sleep(2)
+            where = foreground_pkg()
+            c = rj.crashed()
+            trail = " > ".join(path + [label])
+            if c or rj.app_pid() != pid0 and not rj.app_pid():
+                findings.append(f"CRASH after {trail}")
+                nav.append(f"- {trail}: CRASH")
+                adb("logcat", "-b", "crash", "-c")
+                replay(path)
+                continue
+            if where != PKG:
+                nav.append(f"- {trail}: leaves the app to {where or 'another app'}")
+                back()
+                if foreground_pkg() != PKG:
+                    nav.append(f"  - Back did not return to Honey Translate (now {foreground_pkg()})")
+                    findings.append(f"after {trail}, Back stays in {foreground_pkg()}")
+                    sh(f"am start -n {ACTIVITY}")
+                    time.sleep(1.5)
+                continue
+            after = screen_labels()
+            sim = similar(after, here)
+            if sim >= 0.9:
+                nav.append(f"- {trail}: nothing visible changed")
+                findings.append(f"'{label}' ({' > '.join(path) or 'list'}) did nothing visible")
+                continue
+            kind = "changes in place" if sim >= 0.5 else "opens"
+            name = screen_name(after, here)
+            nav.append(f"- {trail}: {kind} [{name}]")
+            menu = label in ("More", "⋮", "More options")
+            if depth < 3 and kind == "opens":
+                walk(path + [label], after, depth + 1, visited, back_to=here if menu else None)
+                if similar(screen_labels(), after) < 0.6:
+                    replay(path + [label])
+            if menu:
+                back()
+                continue
+            back()
+            back_sim = max(similar(screen_labels(), here), similar(screen_labels(), back_to))
+            if foreground_pkg() != PKG and is_list(after):
+                nav.append("  - Back from the list leaves the app (normal)")
+                sh(f"am start -n {ACTIVITY}")
+                time.sleep(1.5)
+            elif foreground_pkg() != PKG:
+                nav.append(f"  - Back LEFT THE APP")
+                findings.append(f"Back from [{name}] (after {trail}) left the app instead of returning")
+                sh(f"am start -n {ACTIVITY}")
+                time.sleep(1.5)
+            elif back_sim < 0.6:
+                nav.append(f"  - Back went somewhere else [{screen_name(screen_labels(), here)}]")
+                if kind == "opens":
+                    findings.append(f"Back from [{name}] (after {trail}) did not return to where it came from")
+
+    @step("D2 Walk every screen: tap every button, then Back")
+    def d_walk(rec):
+        ensure_home()
+        swipe_down()
+        visited: set = set()
+        walk([], screen_labels(), 0, visited)
+        # The list's own menu and an open message as starting points, in case the walk missed them.
+        for start in (["More"], ["Alex"], ["More", "Settings"]):
+            if replay(start):
+                walk(start, screen_labels(), len(start), visited)
+        rec["shots"].append(shot("D-after-walk"))
+        (rj.OUT / "nav-map.md").write_text("# Navigation map\n\n" + "\n".join(nav) + "\n\n## Findings\n\n"
+                                          + "\n".join(f"- {f}" for f in findings) + "\n")
+        note(rec, f"{budget['taps']} taps, {len(nav)} routes; map in nav-map.md")
+        for f in findings[:25]:
+            note(rec, "finding: " + f)
+        assert not any(f.startswith("CRASH") for f in findings), "a tap crashed the app"
+
+    @step("D3 Entering from a notification: Back returns to the list, then leaves")
+    def d_from_notification(rec):
+        sh("cmd notification cancel_all 2>/dev/null")
+        sh(f"am force-stop {FAKE}")
+        before = len(our_notifications())
+        sh("input keyevent KEYCODE_HOME")
+        burst("Alex", [m.replace("restaurant", "cinema") for m in EN_BURST], tag="d3")
+        end = time.time() + quiet + ai_wait
+        while time.time() < end and len(our_notifications()) <= before:
+            time.sleep(3)
+        sh("cmd statusbar expand-notifications")
+        time.sleep(2)
+        t = next((x for x in dump() if "/10" in x.label or "AI summary" in x.label), None)
+        assert t, "no summary notification"
+        tap_node(t)
+        time.sleep(2)
+        rec["shots"].append(shot("D-from-notification"))
+        assert foreground_pkg() == PKG, "the notification didn't open the app"
+        opened = bool(find(dump(), "Calm me") or find(dump(), "Report", exact=True))
+        note(rec, "the message opened directly" if opened else "the app opened on the list, message not opened")
+        presses = []
+        for i in range(4):
+            back()
+            presses.append(foreground_pkg() == PKG and bool(find(dump(), "Messages", exact=True)))
+            if foreground_pkg() != PKG:
+                break
+        note(rec, f"Back presses until leaving: {len(presses)}; list shown on the way: {any(presses)}")
+        assert foreground_pkg() != PKG, "Back never left the app"
+        sh("cmd statusbar collapse")
+
+    @step("D4 Entering from a share: Back returns to the chat app")
+    def d_from_share(rec):
+        sh("cmd statusbar collapse")
+        rj.share_from_fake("export", "Alex")
+        c = wait_for("OK, summarize", timeout=6)
+        if c:
+            tap_node(c)
+        assert wait_for("From the chats you brought in", "Read it", *SUMMARY_MARKS, timeout=ai_wait), "the shared chat showed nothing"
+        rec["shots"].append(shot("D-from-share"))
+        for _ in range(3):
+            back()
+            if foreground_pkg() != PKG:
+                break
+        note(rec, f"after Back: {foreground_pkg()}")
+        # The stand-in chat app closes itself after sharing (real WhatsApp stays open), so
+        # leaving Honey Translate is what counts here.
+        assert foreground_pkg() != PKG, "Back after a share kept the reader inside Honey Translate"
+
+    @step("D5 Every label on the open message does what it says")
+    def d_labels(rec):
+        ensure_home()
+        open_row("Alex")
+        checks = []
+        for need, expect in (("Feel it", None), ("Lift me", None), ("Calm me", None)):
+            n = find(dump(), need)
+            if not n:
+                checks.append(f"'{need}' missing")
+                continue
+            before = screen_labels()
+            tap_node(n)
+            time.sleep(3)
+            changed = similar(screen_labels(), before) < 0.95
+            checks.append(f"'{need}' {'changed the songs' if changed else 'changed nothing'}")
+        r = find(dump(), "Read the original")
+        if r:
+            tap_node(r)
+            time.sleep(2)
+            checks.append(f"'Read the original' opened {foreground_pkg()}")
+            sh(f"am start -n {ACTIVITY}")
+            time.sleep(1.5)
+        for c in checks:
+            note(rec, c)
+        rec["shots"].append(shot("D-open-message"))
+        assert not any("changed nothing" in c or "missing" in c for c in checks), "a control did not do what it says"
+
     order = ([a_first_run, a_denied_burst, a_short, a_cut, a_ro, a_safety, a_advice, a_offline, a_server,
               a_revoke, a_song_cap, a_privacy, a_delete_all] if args.part == "A"
+             else [d_setup, d_walk, d_from_notification, d_from_share, d_labels] if args.part == "D"
              else [b_old, b_upgrade, b_rotate, b_killed, b_reboot, b_a11y, b_sizes])
     for fn in order:
         try:

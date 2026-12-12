@@ -180,7 +180,7 @@ fun PeoplePicker(state: UiState, viewModel: SummaryViewModel, showEveryone: Bool
             }
         }
         if (showEveryone) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).switchRow(checked = state.everyone, onChange = viewModel::setEveryone)) {
                 Column(Modifier.weight(1f)) {
                     Text("Everyone", style = MaterialTheme.typography.bodyLarge)
                     Text(
@@ -189,7 +189,7 @@ fun PeoplePicker(state: UiState, viewModel: SummaryViewModel, showEveryone: Bool
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.everyone, onCheckedChange = viewModel::setEveryone)
+                Switch(checked = state.everyone, onCheckedChange = null)
             }
         }
     }
