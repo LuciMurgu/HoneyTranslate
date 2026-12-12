@@ -421,7 +421,16 @@ def main() -> int:
         sh(f"am start -W -n {ACTIVITY}")
         assert wait_for("What should we call you", timeout=30), "name step not shown"
         rec["shots"].append(shot("first-run-name"))
-        field = next((n for n in dump() if n.cls.endswith("EditText")), None)
+        field = None
+        for _ in range(6):  # the emulator's launcher sometimes pops an "isn't responding" box here
+            nodes = dump()
+            if dismiss_anr(nodes):
+                time.sleep(2)
+                continue
+            field = next((n for n in nodes if n.cls.endswith("EditText")), None)
+            if field:
+                break
+            time.sleep(2)
         assert field, "no name field"
         tap_node(field)
         clear_field()

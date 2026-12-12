@@ -175,6 +175,8 @@ class HoneyApi(
             422 -> detail ?: "The server couldn't accept these messages (too long, or none from the other person)."
             // Server-side problems: the server's own wording ("Server is not configured
             // (HONEY_APP_KEY)", "AI service error") is meant for whoever runs it, not the reader.
+            // An older server without this feature answers 404 "Not Found".
+            404 -> "This isn't available on Honey Translate's server yet. Try again later."
             in 500..599 -> "Honey Translate's server is having trouble right now. Try again in a few minutes."
             else -> detail ?: "Something went wrong (error $code)."
         }
