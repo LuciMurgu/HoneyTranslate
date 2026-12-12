@@ -92,7 +92,7 @@ def main() -> int:
         ms, gs, cs = music.get("message_songs"), music.get("gentle_songs"), music.get("calm_songs")
         empty += sum(1 for x in (ms, gs, cs) if not x)
         first_song = first_song or (ms or gs or cs or [None])[0]
-        lines.append(f"| {name} | {res.get('language')} | {songs(ms)} | {songs(gs)} | {songs(cs)} | {dt} |")
+        lines.append(f"| {name} | {res.get('language')} ({res.get('served_by', '')}) | {songs(ms)} | {songs(gs)} | {songs(cs)} | {dt} |")
         if (ms or gs or cs):
             s = (ms or gs or cs)[0]
             lines.append(f"|  | | translation: {s.get('translation', '')[:140]} | links: {s.get('spotify_url', '')[:60]} | | |")
