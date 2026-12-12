@@ -3,7 +3,7 @@ _Last updated: 12 December 2026_
 Honey Translate ("the app") is made by Machine Learning Algorithm (MLA) ("we"), the data
 controller for the app and for this website. Our company identifiers and registered office are
 listed at the bottom of every page of honeytranslate.com. This policy explains what happens to your
-data when you use the app or visit the website. Contact: support@honeytranslate.com.
+data when you use the app or visit the website. Contact: murgu.lucian.a@gmail.com.
 
 ## The short version
 
@@ -59,7 +59,9 @@ but only keeps messages from **the people you choose** (by the name your phone s
 or their number), unless you switch on "Everyone". Messages from anyone else are ignored the
 moment they arrive: nothing is buffered or sent. Only the display names of the last few such
 senders (never their messages) are kept on your phone, so you can add them with one tap; they are
-deleted when you turn automatic summaries off. Group chats are skipped, and only long message
+deleted when you turn automatic summaries off. You can also pick someone with Android's contact
+picker; the app then reads only that one contact's name, keeps it on your phone, and never reads
+your contact list. Group chats are skipped, and only long message
 bursts from chosen people are sent for summarizing. Short messages are dropped from memory
 without being sent. The app never keeps the text of your messages: "Read the original" opens
 the chat app itself. If a summary can't be made (for example, no connection), the text
@@ -92,6 +94,9 @@ Health Connect app on Android 13 and older).
   Terms of Service (https://www.youtube.com/t/terms). The app uses YouTube API Services. Nothing
   reaches YouTube unless you tap Play, and your messages and summaries never do. You can manage
   data Google holds about you at https://myaccount.google.com/permissions.
+  If YouTube's player refuses to play a video inside the app, the app tells our server that
+  video's id and the player's error code, so the video isn't offered again. This isn't linked to
+  you or your messages, and the server keeps only the video id, in memory.
 
 - **Stability AI** (Stable Audio) makes the instrumental songs for "Hear this message as music".
   It receives only the fixed-word music description above, never your messages, names, summary or
@@ -179,7 +184,7 @@ Under the GDPR you have the right to:
 - object to processing based on our legitimate interest;
 - withdraw consent at any time, without affecting what was done before.
 
-Write to support@honeytranslate.com. We reply within one month. Because we don't store messages or
+Write to murgu.lucian.a@gmail.com. We reply within one month. Because we don't store messages or
 link data to you, there is usually nothing on our server to access or delete; we'll tell you if so.
 You can also complain to the Romanian data protection authority, ANSPDCP
 (Autoritatea Națională de Supraveghere a Prelucrării Datelor cu Caracter Personal,
@@ -204,7 +209,7 @@ on automated processing. The AI summaries are information for you only.
   otherwise. Deleting a summary deletes its song.
 - Delete all saved summaries in Settings, or uninstall the app to remove everything on your phone.
 - Because we don't store messages or link data to you, there's normally nothing for us to delete
-  on the server. If you have a request, email support@honeytranslate.com.
+  on the server. If you have a request, email murgu.lucian.a@gmail.com.
 
 ## Security
 
