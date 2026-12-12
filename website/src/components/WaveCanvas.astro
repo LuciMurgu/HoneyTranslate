@@ -10,8 +10,9 @@
 <style>
   .wave-fallback {
     background:
-      radial-gradient(50% 40% at 70% 45%, rgba(255,214,150,.18), transparent 70%),
-      radial-gradient(40% 40% at 40% 60%, rgba(226,86,106,.18), transparent 70%),
+      radial-gradient(50% 40% at 70% 45%, rgba(110,200,235,.18), transparent 70%),
+      radial-gradient(40% 40% at 40% 60%, rgba(155,140,255,.18), transparent 70%),
+      radial-gradient(40% 40% at 20% 20%, rgba(226,86,106,.10), transparent 70%),
       var(--c-bg);
   }
 </style>
@@ -48,9 +49,10 @@ void main(){
   ag = min(ag, 1.6);
   float chaos = (1. - uCalm) + ag;
 
-  // Stage-light palette from the film: warm cream, curtain rose, honey.
-  vec3 cyan = vec3(1., .91, .76);
-  vec3 violet = vec3(.96, .42, .50);
+  // Colour tells the story: warm (curtain rose, honey) while nervous, cool brainwave cyan and violet once calm.
+  vec3 cyan = vec3(.42, .86, .95);
+  vec3 violet = vec3(.62, .55, 1.);
+  vec3 rose = vec3(.97, .36, .44);
   vec3 amber = vec3(1., .74, .36);
   vec3 col = uBg;
   col += vec3(.17, .09, .07) * smoothstep(1.1, 0., length(p - vec2(.35, .05)));
@@ -70,7 +72,8 @@ void main(){
     float core = smoothstep(w * 1.6, 0., d);
     float glow = .0045 / (d + .006);
     vec3 c = mix(cyan, violet, fi / 6.);
-    c = mix(c, amber, smoothstep(.15, 1.1, chaos) * .7);
+    vec3 hot = mix(rose, amber, fi / 6.);
+    c = mix(c, hot, smoothstep(.12, 1., chaos));
     float fade = smoothstep(-.95, -.15, x) * smoothstep(1.05, .55, x);
     col += c * (core * .9 + glow * .22) * fade;
   }
@@ -83,7 +86,8 @@ void main(){
     vec2 c = id + .5 + (vec2(hash(id + 3.1), hash(id + 7.7)) - .5) * .6;
     float d = length(g - c);
     float pulse = .5 + .5 * sin(t * (1. + 3. * chaos) + h * 60.);
-    col += mix(violet, cyan, hash(id + 1.3)) * smoothstep(.12, 0., d) * pulse * .9;
+    vec3 spark = mix(mix(violet, cyan, hash(id + 1.3)), mix(rose, amber, hash(id + 2.1)), smoothstep(.12, 1., chaos));
+    col += spark * smoothstep(.12, 0., d) * pulse * .9;
   }
 
   float vign = smoothstep(1.3, .2, length((uv - vec2(.6, .5)) * vec2(1.2, 1.)));
