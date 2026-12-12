@@ -113,8 +113,23 @@ def main() -> int:
             s = (ms or gs or cs)[0]
             lines.append(f"|  | | translation: {s.get('translation', '')[:140]} | links: {s.get('spotify_url', '')[:60]} | | |")
     if first_song:
-        code, play = post("/v1/play", {"title": first_song["title"], "artist": first_song["artist"]}, token)
-        lines += ["", f"Play '{first_song['title']}': {code} {json.dumps(play)}"]
+        # Play lookups as a phone in Romania would make them (each costs a YouTube search, so at most 10).
+        seen, tried, playable = set(), 0, 0
+        lines += ["", "In-app play (region RO):", "| Song | HTTP | Video | Backups | Reason |", "|---|---|---|---|---|"]
+        for r in summaries.values():
+            for k in ("message_songs", "gentle_songs", "calm_songs"):
+                for p in (r.get("music") or {}).get(k) or []:
+                    key = (p["title"].casefold(), p["artist"].casefold())
+                    if key in seen or tried >= 10:
+                        continue
+                    seen.add(key)
+                    tried += 1
+                    code, play = post("/v1/play", {"title": p["title"], "artist": p["artist"], "region": "RO"}, token)
+                    vid = play.get("video_id")
+                    playable += bool(vid)
+                    backups = play.get("backup_ids", "field missing (old server)")
+                    lines.append(f"| {p['title']} - {p['artist']} | {code} | {vid} | {backups} | {play.get('reason')} |")
+        lines += [f"Songs with a video to play: {playable} of {tried}"]
     lines += ["", f"Empty choices: {empty} of {3 * len(CASES)}"]
     src = {"checked on Deezer": 0, "checked on MusicBrainz": 0, "backup list": 0}
     for r in summaries.values():

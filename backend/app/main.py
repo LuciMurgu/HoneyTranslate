@@ -18,7 +18,7 @@ from typing import Literal
 
 import anthropic
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
@@ -337,12 +337,20 @@ class PlayRequest(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     artist: str = Field(min_length=1, max_length=200)
+    region: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{2}$",
+        description="The phone's country (ISO 3166-1 alpha-2), so the video plays there",
+    )
 
 
 class PlayResponse(BaseModel):
     provider: Literal["youtube"] = "youtube"
     video_id: str | None = Field(
         default=None, description="Embeddable YouTube video id, or null when none was found"
+    )
+    backup_ids: list[str] = Field(
+        default_factory=list, description="Other videos of the same song to try if the player refuses video_id"
     )
     reason: Literal["found", "not_found", "unavailable"] = "found"
 
@@ -359,7 +367,7 @@ def play(
     if wait := get_limits().plays_per_day.hit(install_id):
         raise _too_many(wait, "That's a lot of songs today. Open them in Spotify or YouTube instead.")
     try:
-        match = finder.find(body.title, body.artist)
+        match = finder.find(body.title, body.artist, region=body.region)
     except QuotaExhausted:
         return PlayResponse(reason="unavailable")
     except httpx.HTTPError:
@@ -367,7 +375,30 @@ def play(
         return PlayResponse(reason="unavailable")
     if match is None:
         return PlayResponse(reason="not_found")
-    return PlayResponse(video_id=match.video_id)
+    return PlayResponse(video_id=match.video_id, backup_ids=list(match.backups))
+
+
+class PlayRefused(BaseModel):
+    """Videos the app's YouTube player refused. Video ids only."""
+
+    video_ids: list[str] = Field(min_length=1, max_length=6)
+    error: int | None = Field(default=None, ge=0, le=999, description="The player's error code, for the log")
+
+
+@app.post("/v1/play/refused", status_code=204)
+def play_refused(
+    body: PlayRefused,
+    install_id: str = Depends(require_install),
+    finder: VideoFinder | None = Depends(get_video_finder),
+) -> Response:
+    """Stops offering videos that won't play inside the app, for every listener."""
+    if finder is not None:
+        if wait := get_limits().plays_per_day.hit(install_id):
+            raise _too_many(wait, "That's a lot of songs today.")
+        for vid in body.video_ids:
+            finder.refused(vid)
+        log.info("player refused %d video(s), error %s", len(body.video_ids), body.error)
+    return Response(status_code=204)
 
 
 # --- a song made from the message ------------------------------------------

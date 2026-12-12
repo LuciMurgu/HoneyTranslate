@@ -55,7 +55,11 @@ sealed interface PlayState {
  * how the player looks or works. Spotify / YouTube buttons stay as the fallback.
  */
 @Stable
-class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
+class SongPlayback(
+    private val lookup: suspend (SongPick) -> PlayResponse,
+    /** Tells the server a video won't play in the app, so no one is offered it again. */
+    private val reportRefused: (videoId: String, error: Int) -> Unit = { _, _ -> },
+) {
     private val states = mutableStateMapOf<String, PlayState>()
     var nowPlaying by mutableStateOf<String?>(null)
         private set
@@ -79,6 +83,9 @@ class SongPlayback(private val lookup: suspend (SongPick) -> PlayResponse) {
         // The listener may have started another song meanwhile.
         if (nowPlaying == k) states[k] = next
     }
+
+    /** YouTube's player refused one video (it moves on to the next by itself). */
+    fun refused(videoId: String, error: Int) = reportRefused(videoId, error)
 
     /** YouTube's player refused every video found for this song. */
     fun cantPlayHere(song: SongPick) {
@@ -121,6 +128,7 @@ function onYouTubeIframeAPIReady() {
       // 2 bad id, 5 can't play in this player, 100 removed or private,
       // 101/150 owner blocks embedded playback, 152/153 player setup refused.
       onError: function (e) {
+        if (window.HoneyPlayer) { HoneyPlayer.refused(ids[at], Number(e.data) || 0); }
         at += 1;
         if (at < ids.length) { player.loadVideoById(ids[at]); }
         else if (window.HoneyPlayer) { HoneyPlayer.cantPlay(); }
@@ -146,12 +154,14 @@ fun InlineYouTubePlayer(
     songTitle: String,
     modifier: Modifier = Modifier,
     onCantPlay: () -> Unit = {},
+    onRefused: (videoId: String, error: Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     // YouTube needs to know which app embeds the player: an https origin named
     // after the app id is sent as the Referer (see YouTube's Required Minimum Functionality).
     val origin = "https://${context.packageName}"
     val latestOnCantPlay by rememberUpdatedState(onCantPlay)
+    val latestOnRefused by rememberUpdatedState(onRefused)
     val webView = remember(videoIds) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -170,12 +180,17 @@ fun InlineYouTubePlayer(
                     return true
                 }
             }
-            // Only tells the app that every video was refused; it takes no input.
+            // Tells the app which videos YouTube refused; only ids from our own list are passed on.
             addJavascriptInterface(
                 object {
                     @JavascriptInterface
                     fun cantPlay() {
                         post { latestOnCantPlay() }
+                    }
+
+                    @JavascriptInterface
+                    fun refused(videoId: String?, error: Int) {
+                        if (videoId != null && videoId in videoIds) post { latestOnRefused(videoId, error) }
                     }
                 },
                 "HoneyPlayer",

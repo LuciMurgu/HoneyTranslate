@@ -347,7 +347,7 @@ private fun OpenMessage(entry: HistoryEntry, state: UiState, viewModel: SummaryV
                     ) { Text(label) }
                 }
             }
-            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo) }
+            val playback = remember(entry.id) { SongPlayback(viewModel::findVideo, viewModel::reportRefusedVideo) }
             val slot = if (need == "calm") TasteLearner.AFTER else TasteLearner.MESSAGE
             CompositionLocalProvider(LocalSongPlayback provides playback) {
                 val songs = music.songsFor(need).take(2)
