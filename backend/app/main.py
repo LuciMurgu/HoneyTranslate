@@ -18,7 +18,7 @@ from typing import Literal
 
 import anthropic
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from honey_core import Summarizer, SummaryRequest, SummaryResult
@@ -370,6 +370,29 @@ def play(
     if match is None:
         return PlayResponse(reason="not_found")
     return PlayResponse(video_id=match.video_id, backup_ids=list(match.backups))
+
+
+class PlayRefused(BaseModel):
+    """Videos the app's YouTube player refused. Video ids only."""
+
+    video_ids: list[str] = Field(min_length=1, max_length=6)
+    error: int | None = Field(default=None, ge=0, le=999, description="The player's error code, for the log")
+
+
+@app.post("/v1/play/refused", status_code=204)
+def play_refused(
+    body: PlayRefused,
+    install_id: str = Depends(require_install),
+    finder: VideoFinder | None = Depends(get_video_finder),
+) -> Response:
+    """Stops offering videos that won't play inside the app, for every listener."""
+    if finder is not None:
+        if wait := get_limits().plays_per_day.hit(install_id):
+            raise _too_many(wait, "That's a lot of songs today.")
+        for vid in body.video_ids:
+            finder.refused(vid)
+        log.info("player refused %d video(s), error %s", len(body.video_ids), body.error)
+    return Response(status_code=204)
 
 
 # --- a song made from the message ------------------------------------------

@@ -198,3 +198,35 @@ def test_play_rate_limited(headers, monkeypatch):
     app.dependency_overrides[get_video_finder] = lambda: FakeFinder(None)
     assert client.post("/v1/play", json=SONG, headers=headers).status_code == 200
     assert client.post("/v1/play", json=SONG, headers=headers).status_code == 429
+
+
+def test_refused_videos_are_not_offered_again():
+    found = [item("aaaaaaaaaaa", "Johnny Cash - Hurt", "Johnny Cash"), item("bbbbbbbbbbb", "Johnny Cash - Hurt (Official)", "Johnny Cash")]
+    calls = []
+    f = finder_with(found, calls=calls)
+    first = f.find("Hurt", "Johnny Cash")
+    assert first.backups
+    f.refused(first.video_id)
+    second = f.find("Hurt", "Johnny Cash")
+    assert second.video_id == first.backups[0] and first.video_id not in second.backups
+    f.refused(second.video_id)
+    assert f.find("Hurt", "Johnny Cash") is None
+    assert len(calls) == 1  # still from the cache
+    f.refused("not an id")  # ignored
+
+
+def test_play_refused_endpoint(headers):
+    class Rec(FakeFinder):
+        def __init__(self):
+            super().__init__()
+            self.bad = []
+
+        def refused(self, vid):
+            self.bad.append(vid)
+
+    rec = Rec()
+    app.dependency_overrides[get_video_finder] = lambda: rec
+    r = client.post("/v1/play/refused", json={"video_ids": ["abcdefghijk"], "error": 150}, headers=headers)
+    assert r.status_code == 204 and rec.bad == ["abcdefghijk"]
+    assert client.post("/v1/play/refused", json={"video_ids": []}, headers=headers).status_code == 422
+    assert client.post("/v1/play/refused", json={"video_ids": ["abcdefghijk"]}, headers={"X-Honey-Key": "secret"}).status_code == 401
