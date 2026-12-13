@@ -497,7 +497,7 @@ class SongOptions(BaseModel):
     paces: list[str] = list(PACES)
     voices: list[str] = list(VOICES)
     # Version of the Romanian singer descriptions (song_recipe.STYLE_VOCAL); checks read it.
-    lautar_voice: int = 2
+    lautar_voice: int = 3
     label: str = SONG_LABEL
 
 

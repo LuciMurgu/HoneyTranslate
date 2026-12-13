@@ -263,15 +263,20 @@ STYLE_SOUND: dict[str, str] = {
     "balkan": "Balkan brass band, accordion and clarinet, lively dance rhythms",
     "romanian": "Romanian folk, pan flute, cimbalom, violin and accordion, doina-like melodies",
     "lautareasca_rece": (
-        "traditional Romanian lautar band playing a slow table song for listening, not dancing: "
-        "free rubato, a solo violin that weeps and sighs like a human voice, with slides, trills "
-        "and long held notes, cimbalom tremolo answering each phrase, soft accordion chords and "
-        "plucked double bass, harmonic minor with augmented seconds, tender pauses between phrases, "
-        "intimate late-night feel, nostalgic, aching and deeply heartfelt"
+        "old Bucharest mahala restaurant music by Romani lautari, a slow table song for listening, "
+        "not dancing: it opens with a free, improvised violin taqsim; then the taraf: lead violin "
+        "(primas) with wide vibrato, glissandi and dense little ornaments on every note, cimbalom "
+        "tremolo and runs, accordion and double bass playing the off-beat tiitura accompaniment "
+        "(bass on the beat, chords on the off-beats) in a slow, lilting hora rhythm with long-short "
+        "beats, the band holding back and pushing the time, non-tempered Eastern intonation, "
+        "short violin and cimbalom answers after every sung line; aching, nostalgic, deeply heartfelt; "
+        "acoustic only, no drum kit, no synths, not modern pop"
     ),
     "lautareasca": (
-        "traditional Romanian lautar band, virtuosic violin and clarinet, fast cimbalom runs, "
-        "accordion and double bass, lively sarba and hora rhythms, festive and fiery"
+        "Romani lautari wedding band playing fast sarba and hora: primas violin and clarinet trading "
+        "virtuosic runs, cimbalom runs, accordion and double bass playing the off-beat tiitura "
+        "accompaniment, the band speeding up and holding back, shouts from the band, festive and "
+        "fiery; acoustic only, no drum kit, no synths, not modern pop"
     ),
     "oriental": (
         "Balkan oriental style, clarinet and violin with oriental ornaments, darbuka and tapan drums, "
@@ -316,12 +321,12 @@ STYLE_LABELS: dict[str, str] = {
 # Per style: (male voice, female voice, which one when the listener picked "any").
 STYLE_VOCAL: dict[str, tuple[str, str, str]] = {
     "lautareasca_rece": (
-        "an old-school male lautar voice: high, piercing, slightly nasal tenor with a raspy, "
+        "an old-school male Romani lautar voice: high, piercing, slightly nasal tenor with a raspy, "
         "worn edge, sung close to the microphone and from the chest, fast tight vibrato, long "
         "Oriental-style melismatic runs on the vowels, sliding up into notes, sobbing breaks and "
         "sighs between phrases, half-spoken cries of 'of', unhurried rubato as if singing at the "
         "table late at night to people who understand",
-        "an old-school female lautar voice: deep, smoky, powerful alto with a dark chest voice, "
+        "an old-school female Romani lautar voice: deep, smoky, powerful alto with a dark chest voice, "
         "wide slow vibrato, dramatic ornamented runs, cries and sighs between phrases, worldly and "
         "proud yet heartbroken, unhurried rubato as if singing at the table late at night",
         "male",
@@ -423,6 +428,8 @@ ERA_STYLE: dict[str, str] = {
 }
 DEFAULT_STYLE = "piano"
 
+# Lautari modes (makam-like): the augmented second is the sound of this music.
+MAKAM_KEYS = ("D hijaz (Phrygian dominant)", "A hijaz (Phrygian dominant)", "G nikriz", "E hijaz (Phrygian dominant)")
 MINOR_KEYS = ("A minor", "D minor", "E minor", "B minor", "F sharp minor", "C minor")
 MAJOR_KEYS = ("C major", "G major", "D major", "F major", "B flat major", "E flat major")
 MODAL_KEYS = ("D dorian", "A dorian", "E dorian", "G mixolydian")
@@ -558,6 +565,8 @@ def make_recipe(
 
     v = start.valence
     keys = MINOR_KEYS if v < -0.15 else MAJOR_KEYS if v > 0.25 else MODAL_KEYS
+    if style in LAUTAR_STYLES or style == "doina":
+        keys = MAKAM_KEYS
     key = _pick(keys, start.valence, start.arousal, float(wave.intensity))
 
     opening = f"{MOOD_WORDS[open_vibe]}, {_energy_words(start.arousal)}"
@@ -569,6 +578,9 @@ def make_recipe(
     else:
         middle = "holds its feeling"
     ending = f"resolves into a {MOOD_WORDS[land_vibe].replace(' and ', ', ')} ending, {_energy_words(end.arousal)}"
+    if style == "lautareasca_rece":
+        # A table song doesn't resolve into calm: it softens and ends on a long held, ornamented note.
+        ending = "softens and ends on one long, ornamented held note, still aching"
 
     return Recipe(
         style=style,

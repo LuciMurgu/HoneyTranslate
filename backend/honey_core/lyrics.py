@@ -167,15 +167,18 @@ def _neutral(text: str) -> str:
 # How lyrics are written for the Romanian styles (fixed text, chosen by style).
 MANNERS: dict[str, str] = {
     "lautareasca_rece": (
-        "a Romanian lautareasca 'la rece' song, sung at the table for listening: plain, heartfelt "
-        "words that go straight to the heart, like an old romance; a short refrain that returns; "
-        "lament interjections like 'of', 'măi', 'lume' and an address to one's own heart (in "
-        "Romanian: 'inimioară', 'dor') are welcome; images of the night, a glass of wine, the road "
-        "home, longing. Slow lines with room for long sung notes."
+        "an old Romanian lautareasca 'la rece' table song (cantec de ascultare, de mahala): short "
+        "lines of 7 or 8 syllables in a falling (trochaic) rhythm, rhymed, ideally the same rhyme "
+        "carried through a verse; it may open with 'Foaie verde...' and a plant, like the old songs; "
+        "plain, heartfelt words about pain, separation and dor, as if sung at the table to a glass "
+        "of wine late at night; lament interjections 'of', 'măi', 'lume', 'aoleu'; an address to "
+        "one's own heart ('inimioară') or to fate; one short spoken line (recitative) is welcome; "
+        "a refrain that comes back. Never modern pop phrasing."
     ),
     "lautareasca": (
-        "a lively Romanian lautareasca song: proud, passionate words, a catchy refrain, "
-        "interjections like 'of', 'măi', 'lume', images of dor and of the heart."
+        "a lively Romanian lautareasca song: lines of 7 or 8 syllables, rhymed, proud and "
+        "passionate words, a catchy refrain, interjections 'of', 'măi', 'lume', 'hai', images of dor "
+        "and of the heart. Never modern pop phrasing."
     ),
     "doina": (
         "a Romanian doina: a lone lament, the singer speaking to their own heart, to the green leaf "
