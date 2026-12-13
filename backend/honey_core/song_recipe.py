@@ -310,19 +310,69 @@ STYLE_LABELS: dict[str, str] = {
     "doina": "doină", "hora": "horă",
 }
 
-# How the singer sings in each Romanian style (the lautar manner); other styles use VOICE_WORDS.
-# "{who}" becomes "male", "female" or nothing.
-STYLE_VOCAL: dict[str, str] = {
+# How the singer sings in each Romanian style: the old lautari school (Bucharest mahala
+# table songs, 1960s-80s taraf records), in musical words only. Never singer names: the
+# music provider gets no artist names, and we don't imitate any one person's voice.
+# Per style: (male voice, female voice, which one when the listener picked "any").
+STYLE_VOCAL: dict[str, tuple[str, str, str]] = {
     "lautareasca_rece": (
-        "a heartfelt {who} lautar voice, slightly husky, singing slowly and freely like a confession "
-        "at the table, with melismatic ornaments, sobbing catches in the voice and long held notes"
+        "an old-school male lautar voice: high, piercing, slightly nasal tenor with a raspy, "
+        "worn edge, sung close to the microphone and from the chest, fast tight vibrato, long "
+        "Oriental-style melismatic runs on the vowels, sliding up into notes, sobbing breaks and "
+        "sighs between phrases, half-spoken cries of 'of', unhurried rubato as if singing at the "
+        "table late at night to people who understand",
+        "an old-school female lautar voice: deep, smoky, powerful alto with a dark chest voice, "
+        "wide slow vibrato, dramatic ornamented runs, cries and sighs between phrases, worldly and "
+        "proud yet heartbroken, unhurried rubato as if singing at the table late at night",
+        "male",
     ),
-    "lautareasca": "a strong, passionate {who} lautar voice with ornamented, fiery phrases",
-    "doina": "a lone {who} voice singing a free-rhythm lament, long ornamented notes, full of longing",
-    "hora": "a bright, joyful {who} village folk voice",
-    "oriental": "a warm {who} voice with oriental melismas",
-    "romanian": "a warm {who} Romanian folk voice with gentle ornaments",
+    "lautareasca": (
+        "a powerful male lautar tenor, bright and cutting, quick ornamented runs, bold slides, "
+        "shouts and cries of joy and pain between lines, fiery and proud",
+        "a strong, brassy female lautar voice, full chest voice, quick ornaments and bold slides, "
+        "cheeky, fiery and proud",
+        "male",
+    ),
+    "doina": (
+        "a lone male voice singing a free-rhythm lament, long held notes bending into ornaments, "
+        "raw and full of longing",
+        "a lone female voice singing a free-rhythm lament, long held notes bending into ornaments, "
+        "raw and full of longing",
+        "female",
+    ),
+    "hora": ("a bright, joyful male village folk voice", "a bright, joyful female village folk voice", "female"),
+    "oriental": (
+        "a warm male voice with long Oriental melismas and a slight rasp",
+        "a warm female voice with long Oriental melismas",
+        "male",
+    ),
+    "romanian": (
+        "a warm male Romanian folk voice with gentle ornaments",
+        "a clear female Romanian folk voice with gentle ornaments",
+        "female",
+    ),
 }
+
+# The sound of the record for the lautari styles (makes the old voice believable).
+TARAF_RECORD = (
+    "Warm vintage 1970s taraf record sound: close, slightly saturated vocal, the band answering "
+    "each sung line with a short violin or cimbalom phrase, a small room."
+)
+LAUTAR_STYLES = frozenset({"lautareasca_rece", "lautareasca"})
+
+
+def style_vocal(style: str, voice: str | None, intensity: int = 5) -> str | None:
+    """The singer for a Romanian style, adapted to the chosen voice and how strong the message is."""
+    if style not in STYLE_VOCAL:
+        return None
+    male, female, default = STYLE_VOCAL[style]
+    singer = male if (voice or default) == "male" else female
+    if intensity >= 7:
+        singer += ", the voice breaking into raw, crying intensity at the peak"
+    elif intensity <= 3:
+        singer += ", held back and tender, almost whispered at times"
+    return singer
+
 
 VOICE_WORDS: dict[str, str] = {"female": "warm female", "male": "warm male"}
 
@@ -400,6 +450,7 @@ class Recipe:
     duration_s: int = 60
     extras: tuple[str, ...] = field(default_factory=tuple)
     voice: str | None = None  # female / male, for a song with words; None = any
+    intensity: int = 5  # the message's intensity, 0..10 (shapes the singer)
 
     def prompt(self) -> str:
         return self.description(sung=False)
@@ -408,7 +459,7 @@ class Recipe:
         """The music in fixed words. sung=True describes a song with a soft lead
         vocal (the lyrics are added separately, see lyrics.py)."""
         if sung and self.style in STYLE_VOCAL:
-            singer = " ".join(STYLE_VOCAL[self.style].replace("{who}", self.voice or "").split())
+            singer = style_vocal(self.style, self.voice, self.intensity)
             kind = f"{self.style_name[0].upper() + self.style_name[1:]} song sung by {singer}"
         elif sung:
             vocal = VOICE_WORDS.get(self.voice or "", "soft, warm")
@@ -427,6 +478,8 @@ class Recipe:
         if self.era_feel:
             parts.append(self.era_feel[0].upper() + self.era_feel[1:] + ".")
         parts.extend(self.extras)
+        if sung and self.style in LAUTAR_STYLES:
+            parts.append(TARAF_RECORD)
         if not sung:
             parts.append("No vocals, no lyrics.")
         return " ".join(parts)
@@ -526,8 +579,10 @@ def make_recipe(
         opening=opening,
         middle=middle,
         ending=ending,
-        era_feel=ERA_FEEL.get(era or ""),
+        # The lautari styles carry their own old-record sound (TARAF_RECORD).
+        era_feel=None if style in LAUTAR_STYLES else ERA_FEEL.get(era or ""),
         duration_s=max(10, min(190, duration_s)),
+        intensity=wave.intensity,
     )
 
 

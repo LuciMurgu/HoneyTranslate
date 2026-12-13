@@ -194,8 +194,14 @@ def test_romanian_styles():
     assert "lăutărească la rece" in r.describe() and 50 <= r.bpm <= 84
     assert "slow table song" in r.prompt() and "No vocals" in r.prompt()
     sung = replace(r, voice="male").description(sung=True)
-    assert sung.startswith("Romanian lautareasca la rece song sung by a heartfelt male lautar voice")
-    assert "a heartfelt lautar voice" in r.description(sung=True)
+    assert sung.startswith("Romanian lautareasca la rece song sung by an old-school male lautar voice")
+    # "Any" voice: la rece defaults to the man's voice; a woman's when chosen.
+    assert "old-school male lautar voice" in r.description(sung=True)
+    assert "smoky, powerful alto" in replace(r, voice="female").description(sung=True)
+    assert "taraf record" in sung and "taraf record" not in r.prompt()
+    assert "crying intensity" in make_recipe(message_wave(9, ["hurt"]), "lautareasca_rece").description(sung=True)
+    # No artist names ever: only musical words.
+    assert sung.isascii()
     assert make_recipe(message_wave(6, []), "oriental").description(sung=True).startswith("Balkan oriental song sung by")
     # The prompt itself stays plain ASCII (Stable Audio takes English prompts).
     for style in ("lautareasca_rece", "lautareasca", "oriental", "doina", "hora"):
