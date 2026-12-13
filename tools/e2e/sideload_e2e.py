@@ -92,7 +92,13 @@ def main() -> int:
     ap.add_argument("--apk", required=True)
     ap.add_argument("--fake-apk", default="android/fakechat/build/outputs/apk/debug/fakechat-debug.apk")
     ap.add_argument("--sung", action="store_true", help="also make one song with words (costs a little)")
+    ap.add_argument("--ro", action="store_true", help="check Honey Test RO (Romanian song styles) instead")
     args = ap.parse_args()
+    global PKG
+    if args.ro:
+        PKG = "com.honeytranslate.app.testro"
+        r.PKG = PKG
+        r.ACTIVITY = f"{PKG}/com.honeytranslate.app.MainActivity"
     r.OUT = Path(args.out)
     r.OUT.mkdir(parents=True, exist_ok=True)
     ai_wait = 150
@@ -125,7 +131,7 @@ def main() -> int:
         assert "NotificationListenerService" not in dump_pkg, "a notification listener is declared"
         ver = next((l.strip() for l in dump_pkg.splitlines() if "versionName=" in l), "")
         note(rec, ver)
-        assert ver.endswith("-test"), "versionName doesn't end in -test"
+        assert ver.endswith("-test-ro" if args.ro else "-test"), "versionName doesn't end in -test"
         assert "DEBUGGABLE" not in dump_pkg.split("pkgFlags=")[1][:200], "build is debuggable"
         note(rec, "no notification listener, SMS or accessibility declared; not debuggable")
 
@@ -486,16 +492,53 @@ def main() -> int:
             assert bad not in body, f"Settings still shows '{bad}'"
         r.back()
 
+    @step("Honey Test RO: Lăutărească styles under Style, make a la rece song")
+    def ro_styles(rec):
+        open_row("A message")
+        n = None
+        for _ in range(6):
+            n = wait_for("Choose the song's style", "Style:", timeout=3)
+            if n:
+                break
+            r.swipe_up()
+        assert n, "no style chip under 'Make a song'"
+        r.tap_node(n)
+        assert wait_for("Lăutărească la rece", exact=True, timeout=10), "Lăutărească la rece not offered"
+        shown = [t for t in ("Any", "Lăutărească la rece", "Lăutărească", "Oriental", "Doină", "Horă", "Romanian folk", "Piano")
+                 if find(dump(), t, exact=True)]
+        rec["shots"].append(shot("ro-style-choices"))
+        note(rec, f"styles in view: {', '.join(shown)}; pace offered: {bool(find(dump(), 'Medium', exact=True))}")
+        tap("Lăutărească la rece", exact=True)
+        inst = find(dump(), "Instrumental", exact=True)
+        if not inst:
+            r.swipe_up()
+            inst = find(dump(), "Instrumental", exact=True)
+        if inst:
+            r.tap_node(inst)
+        tap("Done", exact=True, timeout=6)
+        assert wait_for("Style: Lăutărească la rece", timeout=6), "the chip doesn't show the chosen style"
+        tap("Create", exact=True, timeout=8)
+        if wait_for("Sing it with words?", timeout=4):
+            tap("No words", exact=True)
+        made = wait_for("Pause the song", "Play the song", timeout=ai_wait + 90)
+        rec["shots"].append(shot("ro-song-made"))
+        assert made, "song not made"
+        line = next((t for t in r.texts() if "BPM" in t), "")
+        note(rec, f"made: {line}")
+        assert "lăutărească la rece" in line, "the made song isn't lăutărească la rece"
+
     @step("Relaunch keeps the list (no crash)")
     def relaunch(rec):
         sh(f"am force-stop {PKG}")
         sh(f"am start -W -n {r.ACTIVITY}")
         assert wait_for("Messages", timeout=10, exact=True), "list not shown after relaunch"
-        assert wait_for("Riley", "Alex", "Jordan", timeout=5), "history lost after relaunch"
+        assert wait_for("Riley", "Alex", "Jordan", "A message", timeout=5), "history lost after relaunch"
         rec["shots"].append(shot("after-relaunch"))
 
-    for fn in (install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
-               make_song, one_at_a_time, sung, back_to_list, reply_vibe, settings, relaunch):
+    steps = (install, first_run, paste, ro_styles, relaunch) if args.ro else (
+        install, first_run, paste, share_text, share_from_chat, share_sheet, export_en, screenshot, copy_handoff, picks,
+        make_song, one_at_a_time, sung, back_to_list, reply_vibe, settings, relaunch)
+    for fn in steps:
         try:
             fn()
         except SystemExit as e:

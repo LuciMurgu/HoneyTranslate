@@ -112,12 +112,14 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 tools/e2e/sideload_e2e.py --out sideload-out --apk "$RUNNER_TEMP/$APK_NAME" ${{ (github.event_name != 'workflow_dispatch' || inputs.sung) && '--sung' || '' }}
+          # Honey Test first, then Honey Test RO (Romanian styles) on the same emulator.
+          script: a=0; python3 tools/e2e/sideload_e2e.py --out sideload-out --apk "$RUNNER_TEMP/$APK_NAME" ${{ (github.event_name != 'workflow_dispatch' || inputs.sung) && '--sung' || '' }} || a=1; python3 tools/e2e/sideload_e2e.py --ro --out sideload-out/ro --apk "$RUNNER_TEMP/$RO_APK_NAME" || a=1; exit $a
 
       - name: Print the report and screen texts
         if: always()
         run: |
           cat sideload-out/report.md 2>/dev/null || true
+          echo "----- Honey Test RO"; cat sideload-out/ro/report.md 2>/dev/null || true
           echo "----- screen texts"; cat sideload-out/ui-texts.log 2>/dev/null || true
           echo "----- app log (tail)"; grep -i honey sideload-out/logcat.txt 2>/dev/null | tail -n 200 || true
 

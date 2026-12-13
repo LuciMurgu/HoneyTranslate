@@ -191,6 +191,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         }
     }
 
+    // Opening the sheet asks the server again, so newly added styles appear right away.
+    LaunchedEffect(choosing) { if (choosing) viewModel.loadSongOptions(force = true) }
     if (choosing) {
         SongChoices(
             vibe = vibe.takeIf { !simple },

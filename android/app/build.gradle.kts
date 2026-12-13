@@ -105,7 +105,7 @@ android {
         create("sideloadRo") {
             initWith(getByName("sideload"))
             applicationIdSuffix = ".testro"
-            versionNameSuffix = "-ro"
+            versionNameSuffix = "-test-ro"
             matchingFallbacks += listOf("sideload", "release")
             buildConfigField("boolean", "ROMANIAN_STYLES", "true")
         }

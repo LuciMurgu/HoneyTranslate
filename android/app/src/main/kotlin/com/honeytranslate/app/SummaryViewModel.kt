@@ -772,11 +772,19 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
 
     private var songOptionsJob: Job? = null
 
-    /** Asks the server once whether it can make songs (quietly; no answer = hidden). */
-    fun loadSongOptions() {
-        if (_state.value.songMaker.options != null || songOptionsJob?.isActive == true) return
+    private var songOptionsAt = 0L
+
+    /**
+     * Asks the server whether it can make songs and which styles it offers (quietly; no
+     * answer = hidden). Asked again after 10 minutes, and always when the Style sheet opens
+     * ([force]), so new server styles show up without restarting the app.
+     */
+    fun loadSongOptions(force: Boolean = false) {
+        val fresh = System.currentTimeMillis() - songOptionsAt < 10 * 60_000L
+        if ((!force && fresh && _state.value.songMaker.options != null) || songOptionsJob?.isActive == true) return
         songOptionsJob = viewModelScope.launch {
             val options = runCatching { settings.api().songOptions() }.getOrNull() ?: return@launch
+            songOptionsAt = System.currentTimeMillis()
             _state.update { it.copy(songMaker = it.songMaker.copy(options = options)) }
         }
     }
