@@ -1,0 +1,33 @@
+name: Romanian styles listening check
+
+# Makes 3 songs on the LIVE server (about $0.25): lautareasca la rece instrumental and two
+# Romanian sung songs. Output: private draft release "style-check" with the mp3s and words.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-ajixx9]
+    paths: [".github/workflows/style-check.yml", "tools/music/style_check.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the songs on the live server
+        run: python3 tools/music/style_check.py
+      - name: Keep them in the draft release "style-check"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f style-report.md ] || exit 0
+          gh release delete style-check --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create style-check style-report.md $(ls lautareasca-*.* 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Romanian styles, live" --notes "Made-up story only."
