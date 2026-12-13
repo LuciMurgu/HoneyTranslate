@@ -35,9 +35,21 @@ def main(cfg_path, out_dir):
     resolved, seen = [], set()
     for group, specs in cfg["groups"].items():
         for spec in specs:
-            q = spec.get("q") or f'artist:"{spec["artist"]}"'
-            data = json.loads(get("https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "order": "RANKING", "limit": 50})))
-            hits = [h for h in data.get("data", []) if h.get("preview") and fold(spec["artist"]) in fold(h["artist"]["name"])]
+            hits = []
+            if spec.get("q"):
+                q = spec["q"]
+                data = json.loads(get("https://api.deezer.com/search?" + urllib.parse.urlencode({"q": q, "order": "RANKING", "limit": 50})))
+                hits = data.get("data", [])
+                print("  search", q, "->", data.get("total"), flush=True)
+            if not hits and not spec.get("track_only"):
+                # artist lookup -> that artist's top tracks (robust for catalog artists)
+                q = spec.get("name", spec["artist"])
+                arts = json.loads(get("https://api.deezer.com/search/artist?" + urllib.parse.urlencode({"q": q, "limit": 10}))).get("data", [])
+                arts = [a for a in arts if fold(spec["artist"]) in fold(a["name"])]
+                print("  artists for", q, "->", [a["name"] for a in arts][:3], flush=True)
+                for a in arts[:2]:
+                    hits += json.loads(get(f"https://api.deezer.com/artist/{a['id']}/top?limit=25")).get("data", [])
+            hits = [h for h in hits if h.get("preview") and fold(spec["artist"]) in fold(h["artist"]["name"])]
             hits.sort(key=lambda h: -h.get("rank", 0))
             kept = 0
             for h in hits:
