@@ -17,6 +17,10 @@ data class SongRequest(
     /** null = take the vibe from the message. */
     val vibe: String? = null,
     val style: String = SongMaking.DEFAULT_STYLE,
+    /** slow / medium / fast; null = from the message. Older servers ignore it. */
+    val pace: String? = null,
+    /** female / male singer, songs with words only; null = any. Older servers ignore it. */
+    val voice: String? = null,
     val era: String? = null,
     @SerialName("after_goal") val afterGoal: String? = null,
     @SerialName("reader_state") val readerState: ReaderState? = null,
@@ -50,6 +54,10 @@ data class SongOptions(
     @SerialName("sell_sung") val sellSung: Boolean = false,
     val vibes: List<String> = emptyList(),
     val styles: List<String> = emptyList(),
+    /** Empty on servers that can't take a pace yet: the app then hides the choice. */
+    val paces: List<String> = emptyList(),
+    /** Empty on servers that can't take a singer choice yet. */
+    val voices: List<String> = emptyList(),
     val label: String = "",
 )
 
@@ -91,11 +99,50 @@ data class MadeSong(
 
 object SongMaking {
     const val DEFAULT_STYLE = "piano"
+    /** Let the message's mood pick the style (newer servers only). */
+    const val ANY = "any"
 
     /** Vibe choices; null is "From the message". Same names as the song vibes. */
     val VIBES: List<String?> = listOf(null, "love", "heat", "ache", "balance")
 
-    val STYLES = listOf("piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz")
+    /** Every style this app knows, in the order shown. "synth" is shown as Electronic. */
+    val STYLES = listOf(
+        ANY, "piano", "acoustic", "pop", "rock", "synth", "lofi", "jazz", "blues",
+        "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
+    )
+
+    /** The seven styles every server can make (used when the server doesn't list its own). */
+    private val BASIC_STYLES = listOf("piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz")
+
+    val PACES = listOf("slow", "medium", "fast")
+    val VOICES = listOf("female", "male")
+
+    /** The styles to offer: the ones both this app and the server know, in the app's order. */
+    fun styles(options: SongOptions?): List<String> {
+        val server = options?.styles?.takeIf { it.isNotEmpty() } ?: BASIC_STYLES
+        return STYLES.filter { it in server }
+    }
+
+    /** Paces to offer (without "any", which is null); empty = the server can't take one. */
+    fun paces(options: SongOptions?): List<String> = PACES.filter { it in options?.paces.orEmpty() }
+
+    /** Singers to offer (without "any"); empty = the server can't take one. */
+    fun voices(options: SongOptions?): List<String> = VOICES.filter { it in options?.voices.orEmpty() }
+
+    fun paceLabel(pace: String?): String = when (pace) {
+        null -> "Any pace"
+        "slow" -> "Slow"
+        "medium" -> "Medium"
+        "fast" -> "Fast"
+        else -> pace.replaceFirstChar { it.uppercase() }
+    }
+
+    fun voiceLabel(voice: String?): String = when (voice) {
+        null -> "Any voice"
+        "female" -> "Female voice"
+        "male" -> "Male voice"
+        else -> voice.replaceFirstChar { it.uppercase() }
+    }
 
     fun vibeLabel(vibe: String?): String = when (vibe) {
         null -> "From the message"
@@ -107,8 +154,12 @@ object SongMaking {
     }
 
     fun styleLabel(style: String): String = when (style) {
+        ANY -> "Any style"
         "lofi" -> "Lo-fi"
-        "synth" -> "Synth"
+        "synth" -> "Electronic"
+        "rnb" -> "R&B"
+        "hiphop" -> "Hip-hop"
+        "romanian" -> "Romanian folk"
         else -> style.replaceFirstChar { it.uppercase() }
     }
 
@@ -123,11 +174,17 @@ object SongMaking {
         "2020s" to "lofi",
     )
 
-    /** Pre-filled style: the last one they picked, else one that fits their era. */
-    fun defaultStyle(taste: TasteProfile): String =
-        taste.songStyle?.takeIf { it in STYLES }
+    /**
+     * Pre-filled style: the last one they picked, else "Any style" (the message's mood
+     * picks) on servers that offer it, else one that fits their era.
+     */
+    fun defaultStyle(taste: TasteProfile, options: SongOptions? = null): String {
+        val offered = styles(options)
+        return taste.songStyle?.takeIf { it in offered }
+            ?: ANY.takeIf { it in offered }
             ?: (if (taste.enabled) ERA_STYLE[taste.era] else null)
             ?: DEFAULT_STYLE
+    }
 
     /**
      * Words or instrumental, so a tired reader never has to decide: words by default
@@ -156,6 +213,8 @@ object SongMaking {
         names: List<String> = emptyList(),
         /** "Use words from the message" is on; otherwise songs never carry the sender's words. */
         messageWords: Boolean = false,
+        pace: String? = null,
+        voice: String? = null,
     ): SongRequest {
         val intensity = result.intensity.coerceIn(0, 10)
         val emotions = (listOf(result.emotionalState.primary) + result.emotionalState.secondary)
@@ -170,6 +229,8 @@ object SongMaking {
             emotions = emotions,
             vibe = vibe?.takeIf { it in VIBES },
             style = style.takeIf { it in STYLES } ?: DEFAULT_STYLE,
+            pace = pace?.takeIf { it in PACES },
+            voice = voice?.takeIf { words && it in VOICES },
             era = if (personal) taste.era else null,
             afterGoal = if (personal) taste.afterGoal else null,
             readerState = if (personal) CheckIns.readerStates(taste)[CheckIns.band(intensity)] else null,

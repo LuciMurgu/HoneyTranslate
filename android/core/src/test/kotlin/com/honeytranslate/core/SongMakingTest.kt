@@ -53,6 +53,30 @@ class SongMakingTest {
         assertEquals("piano", r.style)
     }
 
+    @Test fun `any style is the default once the server offers it`() {
+        val newServer = SongOptions(available = true, styles = SongMaking.STYLES, paces = listOf("any", "slow", "medium", "fast"), voices = listOf("any", "female", "male"))
+        assertEquals("any", SongMaking.defaultStyle(TasteProfile(era = "1980s"), newServer))
+        assertEquals("rock", SongMaking.defaultStyle(TasteProfile(songStyle = "rock"), newServer))
+        assertEquals(listOf("slow", "medium", "fast"), SongMaking.paces(newServer))
+        assertEquals(listOf("female", "male"), SongMaking.voices(newServer))
+        // An older server: only the seven basic styles, no Any, no pace or voice.
+        val oldServer = SongOptions(available = true, styles = listOf("piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz"))
+        assertEquals("synth", SongMaking.defaultStyle(TasteProfile(era = "1980s", songStyle = "rock"), oldServer))
+        assertFalse("any" in SongMaking.styles(oldServer))
+        assertTrue(SongMaking.paces(oldServer).isEmpty() && SongMaking.voices(oldServer).isEmpty())
+        assertEquals("Electronic", SongMaking.styleLabel("synth"))
+    }
+
+    @Test fun `pace always rides along, the singer only with words`() {
+        val r = SongMaking.request(result(), TasteProfile(), null, "romanian", words = false, pace = "fast", voice = "male")
+        assertEquals("romanian", r.style)
+        assertEquals("fast", r.pace)
+        assertNull(r.voice)
+        val sung = SongMaking.request(result(), TasteProfile(), null, "rock", words = true, pace = "warp", voice = "female")
+        assertNull(sung.pace)
+        assertEquals("female", sung.voice)
+    }
+
     @Test fun `no song after a safety concern`() {
         assertTrue(SongMaking.allowed(result()))
         assertFalse(SongMaking.allowed(result(safety = true)))

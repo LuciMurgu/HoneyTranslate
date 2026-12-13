@@ -334,6 +334,20 @@ def main() -> int:
             tries += 1
         assert n, "no 'Make a song'"
         r.tap_node(n)
+        # The style chip: opens Style (and Pace / Voice on servers that offer them).
+        chip = wait_for("Choose the song's style", "Style:", timeout=6)
+        assert chip, "no style chip under 'Make a song'"
+        r.tap_node(chip)
+        assert wait_for("Piano", exact=True, timeout=6), "style choices didn't open"
+        styles = [s for s in ("Any", "Piano", "Rock", "Pop", "Romanian folk", "Electronic", "Jazz") if find(dump(), s, exact=True)]
+        has_pace = bool(find(dump(), "Medium", exact=True))
+        rec["shots"].append(shot("song-style-choices"))
+        jazz = find(dump(), "Jazz", exact=True)
+        if jazz:
+            r.tap_node(jazz)
+        tap("Done", exact=True, timeout=6)
+        assert wait_for("Style: Jazz", timeout=6) or not jazz, "the chosen style didn't show on the chip"
+        note(rec, f"style choices shown: {', '.join(styles)}; pace offered: {has_pace}; picked Jazz")
         tap("Create", exact=True, timeout=8)
         if wait_for("Sing it with words?", timeout=4):
             tap("No words", exact=True)

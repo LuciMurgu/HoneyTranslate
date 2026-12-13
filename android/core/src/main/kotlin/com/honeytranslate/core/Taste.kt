@@ -63,6 +63,10 @@ data class TasteProfile(
     val reactions: Map<String, ReactionStats> = emptyMap(),
     /** Last style picked for "Hear this message as music", so one tap repeats it. */
     val songStyle: String? = null,
+    /** Last pace picked for a made song (slow / medium / fast); null = any. */
+    val songPace: String? = null,
+    /** Last singer picked for a song with words (female / male); null = any. */
+    val songVoice: String? = null,
     /** Optional: artists learned from YouTube likes and from music apps. See [Listening]. */
     val listening: ListeningSources = ListeningSources(),
 ) {

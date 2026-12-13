@@ -4,6 +4,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,7 +84,10 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
     if (options?.available != true || !SongMaking.allowed(entry.result)) return
 
     var vibe by remember(entry.id) { mutableStateOf<String?>(null) }
-    var style by remember(entry.id) { mutableStateOf(SongMaking.defaultStyle(state.taste)) }
+    var style by remember(entry.id) { mutableStateOf(SongMaking.defaultStyle(state.taste, options)) }
+    // Pace and singer: the last ones picked (null = any), offered only when the server takes them.
+    var pace by remember(entry.id) { mutableStateOf(state.taste.songPace?.takeIf { it in SongMaking.paces(options) }) }
+    var voice by remember(entry.id) { mutableStateOf(state.taste.songVoice?.takeIf { it in SongMaking.voices(options) }) }
     // null = the usual (words when the server sings and the reader said OK).
     var words by remember(entry.id) { mutableStateOf<Boolean?>(null) }
     var choosing by remember { mutableStateOf(false) }
@@ -96,11 +102,14 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
         if (made != null && file != null && !making) {
             MadeSongPlayer(file, made.describe, made.label, made.vibe, made.lyrics)
             KeepSong(entry, state, viewModel)
-            TextButton(
-                onClick = { if (simple) viewModel.makeSong(entry, vibe, style, words) else choosing = true },
-                enabled = state.songMaker.making == null,
-            ) {
-                Text("Make another", color = Deep.TextDim)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { if (simple) viewModel.makeSong(entry, vibe, style, words) else choosing = true },
+                    enabled = state.songMaker.making == null,
+                ) {
+                    Text("Make another", color = Deep.TextDim)
+                }
+                if (simple) SoundChip(style, pace, if (sings) voice else null, enabled = state.songMaker.making == null) { choosing = true }
             }
         } else {
             Row(
@@ -143,6 +152,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                             listOfNotNull(
                                 SongMaking.vibeLabel(vibe),
                                 SongMaking.styleLabel(style),
+                                pace?.let { SongMaking.paceLabel(it) },
+                                voice?.takeIf { sings }?.let { SongMaking.voiceLabel(it) },
                                 if (canChooseWords) (if (sings) "With words" else "Instrumental") else null,
                                 "Change",
                             ).joinToString(" · "),
@@ -150,7 +161,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClickLabel = "Change vibe, style and words") { choosing = true }
+                                .clickable(onClickLabel = "Change vibe, style, pace and words") { choosing = true }
                                 .heightIn(min = 32.dp)
                                 .padding(vertical = 6.dp),
                         )
@@ -162,6 +173,8 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
                     FilledTonalButton(onClick = { viewModel.makeSong(entry, vibe, style, words) }) { Text("Create") }
                 }
             }
+            // Style, pace and singer, one tap away: "Any" until the reader picks something.
+            if (simple && !making) SoundChip(style, pace, if (sings) voice else null) { choosing = true }
             // The simple row's subtitle already says it's AI-made; this line keeps the open message short.
             if (!simple) Text(
                 if (sings) {
@@ -180,17 +193,27 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
 
     if (choosing) {
         SongChoices(
-            vibe = vibe,
+            vibe = vibe.takeIf { !simple },
+            showVibe = !simple,
             style = style,
+            styles = SongMaking.styles(options),
+            pace = pace,
+            paces = SongMaking.paces(options),
+            voice = voice,
+            voices = if (options.lyricsAvailable) SongMaking.voices(options) else emptyList(),
             words = if (canChooseWords) sings else null,
+            sings = sings,
             messageWords = if (options.lyricsAvailable) state.songMaker.messageWords else null,
             onMessageWords = viewModel::setMessageWords,
-            onDone = { v, s, w ->
-                vibe = v
-                style = s
-                if (w != null) words = w
+            onDone = { c ->
+                if (!simple) vibe = c.vibe
+                style = c.style
+                pace = c.pace
+                voice = c.voice
+                if (c.words != null) words = c.words
                 choosing = false
-                if (entry.madeSong != null) viewModel.makeSong(entry, v, s, w ?: words)
+                viewModel.setSongSound(c.style, c.pace, c.voice)
+                if (entry.madeSong != null) viewModel.makeSong(entry, vibe, c.style, c.words ?: words)
             },
             onDismiss = { choosing = false },
             remake = entry.madeSong != null,
@@ -327,28 +350,61 @@ private fun MadeSongPlayer(file: File, describe: String, label: String, vibe: St
     }
 }
 
+/** One small chip under "Make a song": what it will sound like; tap to choose. */
+@Composable
+private fun SoundChip(style: String, pace: String?, voice: String?, enabled: Boolean = true, onClick: () -> Unit) {
+    val parts = listOfNotNull(
+        SongMaking.styleLabel(style).takeIf { style != SongMaking.ANY },
+        pace?.let { SongMaking.paceLabel(it) },
+        voice?.let { SongMaking.voiceLabel(it) },
+    )
+    AssistChip(
+        onClick = onClick,
+        enabled = enabled,
+        label = { Text(if (parts.isEmpty()) "Style: any · Choose" else "Style: " + parts.joinToString(" · ")) },
+        modifier = Modifier.semantics { contentDescription = "Choose the song's style, pace and voice" },
+    )
+}
+
+/** What the reader picked in the choices sheet. null pace/voice = any. */
+private data class SongChoice(val vibe: String?, val style: String, val pace: String?, val voice: String?, val words: Boolean?)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SongChoices(
     vibe: String?,
+    /** The simple design leaves vibe out (Calm me / Feel it / Lift me already cover it). */
+    showVibe: Boolean,
     style: String,
+    styles: List<String>,
+    pace: String?,
+    /** Empty = the server can't take a pace yet. */
+    paces: List<String>,
+    voice: String?,
+    /** Empty = no singer choice on this server. */
+    voices: List<String>,
     /** null = the choice isn't offered (the server can only do one kind). */
     words: Boolean?,
+    /** Whether the song would have words right now (shows the Voice choice). */
+    sings: Boolean,
     /** "Use words from the message"; null = not offered (no singing on this server). */
     messageWords: Boolean?,
     onMessageWords: (Boolean) -> Unit,
     remake: Boolean,
-    onDone: (String?, String, Boolean?) -> Unit,
+    onDone: (SongChoice) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var v by remember { mutableStateOf(vibe) }
     var s by remember { mutableStateOf(style) }
+    var p by remember { mutableStateOf(pace) }
+    var vo by remember { mutableStateOf(voice) }
     var w by remember { mutableStateOf(words) }
+    val singing = w ?: sings
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             SheetClose(onDismiss)
-            SectionLabel("Vibe")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showVibe) SectionLabel("Vibe")
+            if (showVibe) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SongMaking.VIBES.forEach { option ->
                     FilterChip(
                         selected = v == option,
@@ -360,10 +416,22 @@ private fun SongChoices(
                     )
                 }
             }
-            SectionLabel("Style", Modifier.padding(top = 16.dp))
+            SectionLabel("Style", if (showVibe) Modifier.padding(top = 16.dp) else Modifier)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SongMaking.STYLES.forEach { option ->
+                styles.forEach { option ->
                     FilterChip(selected = s == option, onClick = { s = option }, label = { Text(SongMaking.styleLabel(option)) })
+                }
+            }
+            if (paces.isNotEmpty()) {
+                SectionLabel("Pace", Modifier.padding(top = 16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (listOf<String?>(null) + paces).forEach { option ->
+                        FilterChip(
+                            selected = p == option,
+                            onClick = { p = option },
+                            label = { Text(if (option == null) "Any" else SongMaking.paceLabel(option)) },
+                        )
+                    }
                 }
             }
             if (w != null) {
@@ -371,6 +439,18 @@ private fun SongChoices(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = w == true, onClick = { w = true }, label = { Text("With words") })
                     FilterChip(selected = w == false, onClick = { w = false }, label = { Text("Instrumental") })
+                }
+            }
+            if (voices.isNotEmpty() && singing) {
+                SectionLabel("Voice", Modifier.padding(top = 16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (listOf<String?>(null) + voices).forEach { option ->
+                        FilterChip(
+                            selected = vo == option,
+                            onClick = { vo = option },
+                            label = { Text(if (option == null) "Any" else SongMaking.voiceLabel(option).removeSuffix(" voice")) },
+                        )
+                    }
                 }
             }
             if (messageWords != null && w != false) {
@@ -387,12 +467,13 @@ private fun SongChoices(
                 }
             }
             Text(
-                "The music starts in the message's mood and ends where you like to land.",
+                "You choose how it sounds; the message still shapes its mood and words. " +
+                    "It starts in the message's mood and ends where you like to land.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            Button(onClick = { onDone(v, s, w) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Button(onClick = { onDone(SongChoice(v, s, p, vo, w)) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Text(if (remake) "Create" else "Done")
             }
         }

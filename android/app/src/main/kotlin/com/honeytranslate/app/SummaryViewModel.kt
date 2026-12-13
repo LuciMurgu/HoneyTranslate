@@ -845,15 +845,22 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(songMaker = it.songMaker.copy(wordsConsent = on)) }
     }
 
+    /** "Change" was closed with Done: remember the sound, so the next song is one tap again. */
+    fun setSongSound(style: String, pace: String?, voice: String?) = tasteStore.setSongSound(style, pace, voice)
+
     private fun start(entry: HistoryEntry, vibe: String?, style: String, words: Boolean) {
         tasteStore.setSongStyle(style)
         val names = listOfNotNull(entry.senderName, _state.value.myName)
         _state.update { it.copy(songMaker = it.songMaker.copy(making = entry.id, error = null, errorFor = null)) }
         viewModelScope.launch {
             val error = try {
+                val taste = tasteStore.profile.value
+                val options = _state.value.songMaker.options
                 val request = SongMaking.request(
-                    entry.result, tasteStore.profile.value, vibe, style, words, names,
+                    entry.result, taste, vibe, style, words, names,
                     messageWords = settings.messageWords,
+                    pace = taste.songPace?.takeIf { it in SongMaking.paces(options) },
+                    voice = taste.songVoice?.takeIf { it in SongMaking.voices(options) },
                 )
                 val song = settings.api().makeSong(request)
                 history.saveSong(entry.id, song)
@@ -942,7 +949,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 ?: runCatching { settings.api().songOptions() }.getOrNull()?.also { o ->
                     _state.update { it.copy(songMaker = it.songMaker.copy(options = o)) }
                 }
-            if (options?.available == true) makeSong(entry, null, SongMaking.defaultStyle(tasteStore.profile.value))
+            if (options?.available == true) makeSong(entry, null, SongMaking.defaultStyle(tasteStore.profile.value, options))
         }
     }
 
