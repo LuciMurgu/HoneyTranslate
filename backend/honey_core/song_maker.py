@@ -20,7 +20,7 @@ import base64
 import binascii
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Protocol
 
 import httpx
@@ -220,8 +220,18 @@ class SongComposer:
         self.recipe = recipe
         self.duration_s = duration_s
 
-    def recipe_for(self, wave: MessageWave, style: str, era: str | None = None) -> Recipe:
-        return self.recipe(wave, style, era=era, duration_s=self.duration_s)
+    def recipe_for(
+        self,
+        wave: MessageWave,
+        style: str,
+        era: str | None = None,
+        pace: str | None = None,
+        voice: str | None = None,
+    ) -> Recipe:
+        # pace only when chosen, so custom recipe functions without it keep working.
+        extra = {"pace": pace} if pace else {}
+        recipe = self.recipe(wave, style, era=era, duration_s=self.duration_s, **extra)
+        return replace(recipe, voice=voice) if voice else recipe
 
     def compose_sung(self, recipe: Recipe, lyrics: Lyrics) -> ComposedSong:
         if self.singer is None:
@@ -236,10 +246,12 @@ class SongComposer:
             lyrics=lyrics,
         )
 
-    def compose(self, wave: MessageWave, style: str, era: str | None = None) -> ComposedSong:
+    def compose(
+        self, wave: MessageWave, style: str, era: str | None = None, pace: str | None = None
+    ) -> ComposedSong:
         if self.provider is None:
             raise SongUnavailable("no instrumental provider")
-        recipe = self.recipe_for(wave, style, era)
+        recipe = self.recipe_for(wave, style, era, pace=pace)
         out = self.provider.generate(recipe.prompt(), recipe.duration_s)
         return ComposedSong(
             audio_b64=base64.b64encode(out.audio).decode("ascii"),

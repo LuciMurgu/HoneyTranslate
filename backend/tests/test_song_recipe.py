@@ -9,6 +9,7 @@ from honey_core.song_recipe import (
     EMOTION_POINTS,
     MOOD_WORDS,
     STYLE_SOUND,
+    STYLE_BPM,
     default_style,
     emotion_point,
     make_recipe,
@@ -58,7 +59,8 @@ def test_tempo_stays_in_style_range():
     for style in STYLE_SOUND:
         for intensity in (0, 10):
             r = make_recipe(message_wave(intensity, ["furious"]), style)
-            assert 50 <= r.bpm <= 125
+            lo, hi = STYLE_BPM[style]
+            assert 50 <= lo <= r.bpm <= hi <= 150
 
 
 def test_unknown_style_falls_back():
@@ -138,3 +140,48 @@ def test_romanian_emotion_nouns_are_placed_like_their_adjectives():
                             ("bucurie", "fericit"), ("îngrijorare", "îngrijorat"), ("singurătate", "singur")]:
         n, a = emotion_point([noun]), emotion_point([adjective])
         assert n is not None and abs(n[0] - a[0]) < 0.15 and abs(n[1] - a[1]) < 0.15, noun
+
+
+def test_any_style_follows_the_mood_and_is_stable():
+    from honey_core.song_recipe import MOOD_STYLES
+
+    hot = message_wave(9, ["furious"])
+    r = make_recipe(hot, "any")
+    assert r.style in MOOD_STYLES["heat"]
+    assert make_recipe(hot, "any").style == r.style
+    sad = message_wave(4, ["sad", "lonely"])
+    assert make_recipe(sad, "any").style in MOOD_STYLES["ache"]
+
+
+def test_every_style_has_sound_and_tempo():
+    from honey_core.song_recipe import STYLE_BPM, STYLES
+
+    for style in STYLES:
+        if style == "any":
+            continue
+        assert style in STYLE_SOUND and style in STYLE_BPM
+        r = make_recipe(message_wave(5, []), style)
+        assert r.style == style and "No vocals" in r.prompt()
+
+
+def test_pace_narrows_tempo():
+    w = message_wave(5, ["hurt"])
+    slow = make_recipe(w, "rock", pace="slow").bpm
+    medium = make_recipe(w, "rock", pace="medium").bpm
+    fast = make_recipe(w, "rock", pace="fast").bpm
+    assert slow < medium < fast
+    for intensity in (0, 10):
+        assert make_recipe(message_wave(intensity, ["furious"]), "rock", pace="slow").bpm <= 94
+
+
+def test_voice_in_sung_description():
+    from dataclasses import replace
+
+    r = make_recipe(message_wave(5, []), "rock")
+    assert "warm male lead vocal" in replace(r, voice="male").description(sung=True)
+    assert not replace(r, voice="male").description(sung=True).startswith("Gentle")
+    p = make_recipe(message_wave(5, []), "piano")
+    assert "warm female lead vocal" in replace(p, voice="female").description(sung=True)
+    assert "soft, warm lead vocal" in p.description(sung=True)
+    assert make_recipe(message_wave(5, []), "romanian").describe().endswith("BPM")
+    assert "Romanian folk" in make_recipe(message_wave(5, []), "romanian").describe()

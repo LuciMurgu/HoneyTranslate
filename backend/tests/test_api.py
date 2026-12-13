@@ -313,3 +313,20 @@ def test_song_starts_from_the_messages_own_reading(monkeypatch, composer):
     # The words say "angry", but the summary read the message as quiet hurt.
     r = client.post("/v1/song", json={**SONG, "message_point": {"valence": -0.6, "arousal": -0.3}}, headers=h)
     assert r.status_code == 200 and r.json()["vibe"] == "ache"
+
+
+def test_song_style_pace_and_voice(monkeypatch, singer):
+    inst, sing, _ = singer
+    h = auth(monkeypatch)
+    opts = client.post("/v1/song/options", headers=h).json()
+    assert "any" in opts["styles"] and "romanian" in opts["styles"]
+    assert opts["paces"] == ["any", "slow", "medium", "fast"] and opts["voices"] == ["any", "female", "male"]
+    r = client.post(
+        "/v1/song", json={**SONG, "style": "rock", "pace": "fast", "voice": "female", "words": True, "story": STORY}, headers=h
+    ).json()
+    assert r["style"] == "rock" and r["voice"] == "female" and r["bpm"] >= 117
+    assert "warm female lead vocal" in sing.prompts[0]
+    r = client.post("/v1/song", json={**SONG, "style": "any"}, headers=h).json()
+    assert r["style"] != "any" and r["voice"] is None
+    assert client.post("/v1/song", json={**SONG, "style": "polka"}, headers=h).status_code == 422
+    assert client.post("/v1/song", json={**SONG, "pace": "warp"}, headers=h).status_code == 422

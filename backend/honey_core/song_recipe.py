@@ -35,9 +35,21 @@ from typing import Literal
 from .music import VIBE_ANCHORS, vibe_profile
 from .schema import AfterGoal, ReaderState, Vibe
 
-Style = Literal["piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz"]
+# "any" = the app lets the message's mood pick (see style_for_mood). "synth" is
+# shown as "Electronic" in the app; the key stays for older phones.
+Style = Literal[
+    "any", "piano", "acoustic", "pop", "rock", "synth", "lofi", "jazz", "blues",
+    "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
+]
+Pace = Literal["slow", "medium", "fast"]
+Voice = Literal["female", "male"]
 
-STYLES: tuple[str, ...] = ("piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz")
+STYLES: tuple[str, ...] = (
+    "any", "piano", "acoustic", "pop", "rock", "synth", "lofi", "jazz", "blues",
+    "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
+)
+PACES: tuple[str, ...] = ("any", "slow", "medium", "fast")
+VOICES: tuple[str, ...] = ("any", "female", "male")
 VIBES: tuple[str, ...] = ("love", "heat", "ache", "balance")
 
 # --- 1. the message's wave ---------------------------------------------------
@@ -238,7 +250,33 @@ STYLE_SOUND: dict[str, str] = {
     "ambient": "ambient pads and soft textures, slow evolving drones, spacious",
     "synth": "analog synthesizers, pulsing arpeggios, gentle electronic beat",
     "jazz": "late-night jazz trio, brushed drums, upright bass, mellow piano",
+    "pop": "modern pop, bright piano and guitars, punchy drums, catchy melodic hooks, polished production",
+    "rock": "rock band, electric guitars, bass and live drums, driving and heartfelt",
+    "blues": "slow blues, expressive electric guitar, Hammond organ, walking bass, soulful",
+    "folk": "folk, acoustic guitar, violin and harmonica, earthy and storytelling",
+    "rnb": "smooth R&B, soulful electric piano, deep bass, laid-back groove",
+    "hiphop": "hip hop beat, boom bap drums, deep bass, soulful sampled chords",
+    "latin": "latin, nylon-string guitar, congas and shakers, warm rhythmic groove",
+    "balkan": "Balkan brass band, accordion and clarinet, lively dance rhythms",
+    "romanian": "Romanian folk, pan flute, cimbalom, violin and accordion, doina-like melodies",
 }
+
+# Styles whose songs shouldn't be called "gentle" (their sung prompt drops the word).
+LOUD_STYLES = frozenset({"pop", "rock", "synth", "hiphop", "latin", "balkan"})
+
+# "Any" style: the message's opening mood picks one of these (stable per message).
+MOOD_STYLES: dict[str, tuple[str, ...]] = {
+    "ache": ("piano", "acoustic", "orchestral", "folk"),
+    "heat": ("rock", "synth", "hiphop", "orchestral"),
+    "love": ("acoustic", "rnb", "jazz", "pop"),
+    "balance": ("ambient", "lofi", "piano", "acoustic"),
+}
+
+STYLE_NAMES: dict[str, str] = {
+    "lofi": "lo-fi", "synth": "electronic", "rnb": "R&B", "hiphop": "hip-hop", "romanian": "Romanian folk", "balkan": "Balkan",
+}
+
+VOICE_WORDS: dict[str, str] = {"female": "warm female", "male": "warm male"}
 
 # Tempo range per style (some styles sound wrong outside it).
 STYLE_BPM: dict[str, tuple[int, int]] = {
@@ -249,6 +287,15 @@ STYLE_BPM: dict[str, tuple[int, int]] = {
     "ambient": (56, 80),
     "synth": (80, 124),
     "jazz": (60, 116),
+    "pop": (70, 128),
+    "rock": (70, 140),
+    "blues": (56, 100),
+    "folk": (64, 120),
+    "rnb": (60, 100),
+    "hiphop": (70, 98),
+    "latin": (80, 130),
+    "balkan": (90, 150),
+    "romanian": (60, 140),
 }
 
 ERA_FEEL: dict[str, str] = {
@@ -299,6 +346,7 @@ class Recipe:
     era_feel: str | None = None
     duration_s: int = 60
     extras: tuple[str, ...] = field(default_factory=tuple)
+    voice: str | None = None  # female / male, for a song with words; None = any
 
     def prompt(self) -> str:
         return self.description(sung=False)
@@ -306,7 +354,15 @@ class Recipe:
     def description(self, sung: bool = False) -> str:
         """The music in fixed words. sung=True describes a song with a soft lead
         vocal (the lyrics are added separately, see lyrics.py)."""
-        kind = f"Gentle {self.style_name} song with a soft, warm lead vocal" if sung else f"Instrumental {self.style_name} piece"
+        if sung:
+            vocal = VOICE_WORDS.get(self.voice or "", "soft, warm")
+            if self.style in LOUD_STYLES:
+                vocal = VOICE_WORDS.get(self.voice or "", "warm")
+                kind = f"{self.style_name[0].upper() + self.style_name[1:]} song with a {vocal} lead vocal"
+            else:
+                kind = f"Gentle {self.style_name} song with a {vocal} lead vocal"
+        else:
+            kind = f"Instrumental {self.style_name} piece"
         parts = [
             f"{kind}, {STYLE_SOUND[self.style]}.",
             f"{self.key}, {self.bpm} BPM.",
@@ -321,7 +377,7 @@ class Recipe:
 
     @property
     def style_name(self) -> str:
-        return {"lofi": "lo-fi", "synth": "synthwave"}.get(self.style, self.style)
+        return STYLE_NAMES.get(self.style, self.style)
 
     def describe(self) -> str:
         """Short line for the app, e.g. 'ache to balance, piano, 72 BPM'."""
@@ -345,26 +401,50 @@ def _energy_words(arousal: float) -> str:
     return "slow and sparse"
 
 
+def style_for_mood(wave: MessageWave) -> str:
+    """The "Any" style: one that fits the message's opening mood, the same each time."""
+    start = wave.start
+    vibe, _ = vibe_profile(start.valence, start.arousal)
+    return _pick(MOOD_STYLES.get(vibe, MOOD_STYLES["balance"]), start.valence, start.arousal, float(wave.intensity))
+
+
+def _pace_range(lo: int, hi: int, pace: str | None) -> tuple[int, int]:
+    """The listener's pace narrows the style's tempo range to its slow, middle or fast third."""
+    third = (hi - lo) / 3
+    if pace == "slow":
+        return lo, round(lo + third)
+    if pace == "medium":
+        return round(lo + third), round(lo + 2 * third)
+    if pace == "fast":
+        return round(lo + 2 * third), hi
+    return lo, hi
+
+
 def make_recipe(
     wave: MessageWave,
     style: str,
     *,
     era: str | None = None,
     duration_s: int = 60,
+    pace: str | None = None,
 ) -> Recipe:
     """The default mapping from a wave to music (replace freely; see module doc).
 
     tempo    the opening's arousal, mapped into the style's tempo range
+             (narrowed to its slow, middle or fast third when a pace is chosen;
+             style "any" picks one that fits the opening mood)
     key      valence: minor below -0.15, major above 0.25, a mode in between
     journey  opening mood -> peak energy -> landing mood, in words
     """
+    if style == "any":
+        style = style_for_mood(wave)
     if style not in STYLE_SOUND:
         style = DEFAULT_STYLE
     start, peak, end = wave.start, wave.peak, wave.end
     open_vibe, _ = vibe_profile(start.valence, start.arousal)
     land_vibe, _ = vibe_profile(end.valence, end.arousal)
 
-    lo, hi = STYLE_BPM[style]
+    lo, hi = _pace_range(*STYLE_BPM[style], pace)
     bpm = round(lo + (hi - lo) * (start.arousal + 1) / 2)
 
     v = start.valence

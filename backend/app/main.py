@@ -39,7 +39,7 @@ from honey_core.song_maker import (
     SongUnavailable,
     composer_from_env,
 )
-from honey_core.song_recipe import STYLES, VIBES, Style, message_wave
+from honey_core.song_recipe import PACES, STYLES, VIBES, VOICES, Pace, Style, Voice, message_wave
 from honey_core.summarizer import SummarizerError
 
 app = FastAPI(title="Honey Translate API", version="0.2.0")
@@ -454,7 +454,9 @@ class SongRequest(BaseModel):
     intensity: int = Field(ge=0, le=10)
     emotions: list[str] = Field(default_factory=list, max_length=4, description="The summary's emotion words")
     vibe: Vibe | None = Field(default=None, description="Reader's choice; null = from the message")
-    style: Style = "piano"
+    style: Style = Field(default="piano", description='"any" = a style that fits the message\'s mood')
+    pace: Pace | None = Field(default=None, description="slow / medium / fast; null = from the message")
+    voice: Voice | None = Field(default=None, description="Singer for a song with words; null = any")
     era: Era | None = None
     after_goal: AfterGoal | None = None
     reader_state: ReaderState | None = Field(
@@ -492,6 +494,8 @@ class SongOptions(BaseModel):
     sell_sung: bool = False
     vibes: list[str] = list(VIBES)
     styles: list[str] = list(STYLES)
+    paces: list[str] = list(PACES)
+    voices: list[str] = list(VOICES)
     label: str = SONG_LABEL
 
 
@@ -504,6 +508,7 @@ class SongResponse(BaseModel):
     vibe: str
     landing_vibe: str
     style: str
+    voice: str | None = None
     bpm: int
     key: str
     model: str
@@ -569,7 +574,7 @@ def make_song(
     ro = lang.startswith("ro")
     try:
         if sung:
-            recipe = composer.recipe_for(wave, body.style, era=body.era)
+            recipe = composer.recipe_for(wave, body.style, era=body.era, pace=body.pace, voice=body.voice)
             story = body.story
             lyrics = writer.write(
                 summary=story.summary,
@@ -584,7 +589,7 @@ def make_song(
             )
             song = composer.compose_sung(recipe, lyrics)
         else:
-            song = composer.compose(wave, body.style, era=body.era)
+            song = composer.compose(wave, body.style, era=body.era, pace=body.pace)
     except (SongRefused, SongUnavailable, LyricsError) as exc:
         # Failed tracks aren't charged by the provider, so they don't count either.
         limits.songs_global_day.refund("*")
@@ -609,6 +614,7 @@ def make_song(
         vibe=r.vibe,
         landing_vibe=r.landing_vibe,
         style=r.style,
+        voice=r.voice if song.lyrics else None,
         bpm=r.bpm,
         key=r.key,
         model=song.model,
