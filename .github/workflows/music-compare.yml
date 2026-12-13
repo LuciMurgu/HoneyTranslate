@@ -1,0 +1,47 @@
+name: Music compare (made songs vs reference songs)
+
+# Measures our generated songs against well-known reference songs (Deezer 30 s previews).
+# Output: private draft release "music-compare" with numbers only (features.json,
+# refs_resolved.json) plus the open model weights (Demucs htdemucs, PANNs Cnn14) so our own
+# songs can be measured with the identical pipeline elsewhere. Reference audio is analysed
+# on the runner and deleted; it is never uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-pj0l3c]
+    paths: [".github/workflows/music-compare.yml", "tools/music/compare/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install analysis tools (librosa, Demucs, PANNs)
+        run: |
+          pip install -q --extra-index-url https://download.pytorch.org/whl/cpu \
+            "torch==2.5.1+cpu" "torchaudio==2.5.1+cpu" demucs==4.0.1 panns_inference librosa pyloudnorm soundfile
+      - name: Get reference previews
+        run: python tools/music/compare/fetch_refs.py tools/music/compare/refs.json refs
+      - name: Measure everything
+        run: |
+          python tools/music/compare/features.py features.json refs/*.mp3
+          cp refs/refs_resolved.json .
+          rm -rf refs
+          tar -C "$HOME" -cf models.tar .cache/torch/hub/checkpoints panns_data
+          pip freeze > pip-freeze.txt
+      - name: Keep numbers in the draft release "music-compare"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f features.json ] || exit 0
+          gh release delete music-compare --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create music-compare features.json $(ls refs_resolved.json models.tar pip-freeze.txt 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Music compare: numbers only" --notes "Features of reference previews (no audio) + open model weights."
