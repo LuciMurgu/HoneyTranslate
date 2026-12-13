@@ -111,6 +111,12 @@ object SongMaking {
         "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
     )
 
+    /** Romanian styles, offered only by the Romanian test app ("Honey Test RO"). */
+    val ROMANIAN_STYLES = listOf("lautareasca_rece", "lautareasca", "oriental", "doina", "hora", "romanian")
+
+    /** Every style a request may carry. */
+    private val ALL_STYLES = STYLES + ROMANIAN_STYLES
+
     /** The seven styles every server can make (used when the server doesn't list its own). */
     private val BASIC_STYLES = listOf("piano", "lofi", "acoustic", "orchestral", "ambient", "synth", "jazz")
 
@@ -118,9 +124,11 @@ object SongMaking {
     val VOICES = listOf("female", "male")
 
     /** The styles to offer: the ones both this app and the server know, in the app's order. */
-    fun styles(options: SongOptions?): List<String> {
+    fun styles(options: SongOptions?, romanian: Boolean = false): List<String> {
         val server = options?.styles?.takeIf { it.isNotEmpty() } ?: BASIC_STYLES
-        return STYLES.filter { it in server }
+        // The Romanian app puts its Romanian styles right after "Any style".
+        val order = if (romanian) listOf(ANY) + ROMANIAN_STYLES + (STYLES - ANY - "romanian") else STYLES
+        return order.filter { it in server }
     }
 
     /** Paces to offer (without "any", which is null); empty = the server can't take one. */
@@ -160,6 +168,11 @@ object SongMaking {
         "rnb" -> "R&B"
         "hiphop" -> "Hip-hop"
         "romanian" -> "Romanian folk"
+        "lautareasca_rece" -> "Lăutărească la rece"
+        "lautareasca" -> "Lăutărească"
+        "oriental" -> "Oriental"
+        "doina" -> "Doină"
+        "hora" -> "Horă"
         else -> style.replaceFirstChar { it.uppercase() }
     }
 
@@ -178,8 +191,8 @@ object SongMaking {
      * Pre-filled style: the last one they picked, else "Any style" (the message's mood
      * picks) on servers that offer it, else one that fits their era.
      */
-    fun defaultStyle(taste: TasteProfile, options: SongOptions? = null): String {
-        val offered = styles(options)
+    fun defaultStyle(taste: TasteProfile, options: SongOptions? = null, romanian: Boolean = false): String {
+        val offered = styles(options, romanian)
         return taste.songStyle?.takeIf { it in offered }
             ?: ANY.takeIf { it in offered }
             ?: (if (taste.enabled) ERA_STYLE[taste.era] else null)
@@ -228,7 +241,7 @@ object SongMaking {
             intensity = intensity,
             emotions = emotions,
             vibe = vibe?.takeIf { it in VIBES },
-            style = style.takeIf { it in STYLES } ?: DEFAULT_STYLE,
+            style = style.takeIf { it in ALL_STYLES } ?: DEFAULT_STYLE,
             pace = pace?.takeIf { it in PACES },
             voice = voice?.takeIf { words && it in VOICES },
             era = if (personal) taste.era else null,

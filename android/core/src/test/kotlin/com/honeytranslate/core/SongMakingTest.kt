@@ -77,6 +77,19 @@ class SongMakingTest {
         assertEquals("female", sung.voice)
     }
 
+    @Test fun `romanian styles only in the romanian app`() {
+        val server = SongOptions(available = true, styles = SongMaking.STYLES + SongMaking.ROMANIAN_STYLES)
+        assertFalse("lautareasca_rece" in SongMaking.styles(server))
+        val ro = SongMaking.styles(server, romanian = true)
+        assertEquals(listOf("any", "lautareasca_rece", "lautareasca"), ro.take(3))
+        assertEquals(ro.size, ro.distinct().size)
+        assertEquals("Lăutărească la rece", SongMaking.styleLabel("lautareasca_rece"))
+        assertEquals("lautareasca_rece", SongMaking.request(result(), TasteProfile(), null, "lautareasca_rece").style)
+        // A remembered Romanian style isn't offered by the normal app.
+        assertEquals("any", SongMaking.defaultStyle(TasteProfile(songStyle = "doina"), server))
+        assertEquals("doina", SongMaking.defaultStyle(TasteProfile(songStyle = "doina"), server, romanian = true))
+    }
+
     @Test fun `no song after a safety concern`() {
         assertTrue(SongMaking.allowed(result()))
         assertFalse(SongMaking.allowed(result(safety = true)))

@@ -41,6 +41,8 @@ android {
         buildConfigField("boolean", "AUTO_READ", "true")
         // "Keep this song" (a paid download). Off only in the "sideload" test build.
         buildConfigField("boolean", "SELL_SONGS", "true")
+        // Romanian song styles (lăutărească la rece, oriental, doină, horă): only "Honey Test RO".
+        buildConfigField("boolean", "ROMANIAN_STYLES", "false")
     }
 
     // A fixed debug key, so every CI test build installs over the previous one without
@@ -97,6 +99,15 @@ android {
             buildConfigField("boolean", "PLAY_BILLING", "false")
             buildConfigField("boolean", "AUTO_READ", "false")
             buildConfigField("boolean", "SELL_SONGS", "false")
+        }
+        // "Honey Test RO": the same test app plus Romanian song styles (Lucian, Dec 13). Own app id
+        // and name, so it installs next to Honey Test. Manifest and icon: src/sideloadRo/.
+        create("sideloadRo") {
+            initWith(getByName("sideload"))
+            applicationIdSuffix = ".testro"
+            versionNameSuffix = "-ro"
+            matchingFallbacks += listOf("sideload", "release")
+            buildConfigField("boolean", "ROMANIAN_STYLES", "true")
         }
     }
 

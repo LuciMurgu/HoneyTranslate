@@ -84,7 +84,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
     if (options?.available != true || !SongMaking.allowed(entry.result)) return
 
     var vibe by remember(entry.id) { mutableStateOf<String?>(null) }
-    var style by remember(entry.id) { mutableStateOf(SongMaking.defaultStyle(state.taste, options)) }
+    var style by remember(entry.id) { mutableStateOf(SongMaking.defaultStyle(state.taste, options, BuildConfig.ROMANIAN_STYLES)) }
     // Pace and singer: the last ones picked (null = any), offered only when the server takes them.
     var pace by remember(entry.id) { mutableStateOf(state.taste.songPace?.takeIf { it in SongMaking.paces(options) }) }
     var voice by remember(entry.id) { mutableStateOf(state.taste.songVoice?.takeIf { it in SongMaking.voices(options) }) }
@@ -196,7 +196,7 @@ fun MadeSongRow(entry: HistoryEntry, state: UiState, viewModel: SummaryViewModel
             vibe = vibe.takeIf { !simple },
             showVibe = !simple,
             style = style,
-            styles = SongMaking.styles(options),
+            styles = SongMaking.styles(options, BuildConfig.ROMANIAN_STYLES),
             pace = pace,
             paces = SongMaking.paces(options),
             voice = voice,

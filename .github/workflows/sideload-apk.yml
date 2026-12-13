@@ -46,6 +46,7 @@ jobs:
           fi
           echo "VERSION_NAME=0.9.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "APK_NAME=HoneyTest-sideload-$GITHUB_RUN_NUMBER.apk" >> "$GITHUB_ENV"
+          echo "RO_APK_NAME=HoneyTestRO-sideload-$GITHUB_RUN_NUMBER.apk" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -59,12 +60,18 @@ jobs:
       - name: Build the test APK (and the fake chat app for the emulator check)
         working-directory: android
         run: |
-          ./gradlew --no-daemon :app:assembleSideload :fakechat:assembleDebug \
+          ./gradlew --no-daemon :app:assembleSideload :app:assembleSideloadRo :fakechat:assembleDebug \
             "-Phoney.serverUrl=$HONEY_SERVER_URL" "-Phoney.appKey=$HONEY_APP_KEY" \
             "-Phoney.privacyPolicyUrl=$PRIVACY_POLICY_URL" \
             "-Phoney.versionCode=$GITHUB_RUN_NUMBER" "-Phoney.versionName=$VERSION_NAME"
           apk=$(ls app/build/outputs/apk/sideload/*.apk | head -1)
           cp "$apk" "$RUNNER_TEMP/$APK_NAME"
+          # "Honey Test RO": the same test app plus Romanian song styles, installs next to it.
+          cp "$(ls app/build/outputs/apk/sideloadRo/*.apk | head -1)" "$RUNNER_TEMP/$RO_APK_NAME"
+          ro=$(find app/build/intermediates -path '*ideloadRo*' -name AndroidManifest.xml | grep merged_manifest | head -1)
+          if grep -qE 'BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_SMS|READ_SMS|BIND_ACCESSIBILITY_SERVICE' "$ro"; then
+            echo "::error::The RO test APK declares something Play Protect blocks on file installs"; exit 1
+          fi
           echo "Merged manifest of the test APK:"
           m=$(find app/build/intermediates -path '*ideload*' -name AndroidManifest.xml | grep merged_manifest | head -1)
           grep -oE 'package="[^"]*"|uses-permission[^>]*android:name="[^"]*"|android:permission="[^"]*"' "$m" | sort -u
@@ -80,10 +87,10 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="honey-test-apk") | .id'); do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
-          gh release create honey-test-apk "$RUNNER_TEMP/$APK_NAME" \
+          gh release create honey-test-apk "$RUNNER_TEMP/$APK_NAME" "$RUNNER_TEMP/$RO_APK_NAME" \
             --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "Honey Test APK $VERSION_NAME-test (install from file, NOT the Play app)" \
-            --notes "Separate test app com.honeytranslate.app.test from ${GITHUB_SHA::7}. No automatic WhatsApp reading. Private draft: it carries the app key."
+            --notes "Separate test app com.honeytranslate.app.test from ${GITHUB_SHA::7}. No automatic WhatsApp reading. Also HoneyTestRO (com.honeytranslate.app.testro): the same plus Romanian song styles. Private draft: it carries the app key."
 
       - name: Wake the live server
         run: |

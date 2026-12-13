@@ -949,7 +949,7 @@ class SummaryViewModel(app: Application) : AndroidViewModel(app) {
                 ?: runCatching { settings.api().songOptions() }.getOrNull()?.also { o ->
                     _state.update { it.copy(songMaker = it.songMaker.copy(options = o)) }
                 }
-            if (options?.available == true) makeSong(entry, null, SongMaking.defaultStyle(tasteStore.profile.value, options))
+            if (options?.available == true) makeSong(entry, null, SongMaking.defaultStyle(tasteStore.profile.value, options, BuildConfig.ROMANIAN_STYLES))
         }
     }
 
