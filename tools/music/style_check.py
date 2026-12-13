@@ -49,7 +49,7 @@ def main() -> int:
     token = reg.get("token")
     code, opts = post("/v1/song/options", {}, token)
     lines = ["# Romanian styles, live", "", f"options: {code} styles={opts.get('styles')}"]
-    if "lautareasca_rece" not in (opts.get("styles") or []):
+    if "lautareasca_rece" not in (opts.get("styles") or []) or (opts.get("lautar_voice") or 0) < 2:
         lines.append("\nNOT LIVE YET: the server doesn't offer lautareasca_rece (press Manual Deploy).")
         print("\n".join(lines))
         open("style-report.md", "w").write("\n".join(lines) + "\n")
