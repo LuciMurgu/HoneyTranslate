@@ -1,7 +1,7 @@
 """Listen to the Romanian styles on the live server (made-up story only).
 
-Runs in .github/workflows/style-check.yml. Makes one lautareasca la rece instrumental and
-two Romanian sung songs (la rece, male voice; lautareasca, female voice), saves the mp3s and
+Runs in .github/workflows/style-check.yml. Makes three Romanian sung songs (la rece with
+a man's and a woman's voice, lively lautareasca with a man's voice), saves the mp3s and
 writes style-report.md. Fails without spending anything if the server doesn't offer the
 Romanian styles yet (not deployed).
 """
@@ -56,10 +56,11 @@ def main() -> int:
         return 1
     base = {"intensity": 6, "emotions": ["dor", "trist"], "after_goal": "feel", "language": "ro"}
     songs = [
-        ("lautareasca-la-rece-instrumental", {**base, "style": "lautareasca_rece"}),
         ("lautareasca-la-rece-voce-barbat", {**base, "style": "lautareasca_rece", "voice": "male",
                                              "words": True, "story": STORY}),
-        ("lautareasca-voce-femeie", {**base, "style": "lautareasca", "voice": "female", "pace": "medium",
+        ("lautareasca-la-rece-voce-femeie", {**base, "style": "lautareasca_rece", "voice": "female",
+                                             "words": True, "story": STORY}),
+        ("lautareasca-voce-barbat", {**base, "style": "lautareasca", "voice": "male", "intensity": 8,
                                      "words": True, "story": STORY}),
     ]
     for name, body in songs:
