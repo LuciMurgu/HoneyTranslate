@@ -169,13 +169,13 @@ MANNERS: dict[str, str] = {
     "lautareasca_rece": (
         "a Romanian lautareasca 'la rece' song, sung at the table for listening: plain, heartfelt "
         "words that go straight to the heart, like an old romance; a short refrain that returns; "
-        "lament interjections like 'of', 'mai', 'lume' and an address to one's own heart (in "
-        "Romanian: 'inimioara', 'dor') are welcome; images of the night, a glass of wine, the road "
+        "lament interjections like 'of', 'măi', 'lume' and an address to one's own heart (in "
+        "Romanian: 'inimioară', 'dor') are welcome; images of the night, a glass of wine, the road "
         "home, longing. Slow lines with room for long sung notes."
     ),
     "lautareasca": (
         "a lively Romanian lautareasca song: proud, passionate words, a catchy refrain, "
-        "interjections like 'of', 'mai', 'lume', images of dor and of the heart."
+        "interjections like 'of', 'măi', 'lume', images of dor and of the heart."
     ),
     "doina": (
         "a Romanian doina: a lone lament, the singer speaking to their own heart, to the green leaf "
