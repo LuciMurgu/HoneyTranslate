@@ -3,53 +3,58 @@
  "groups": {
   "lautar_classic": [
    {
+    "src": "itunes",
     "artist": "Romica Puceanu",
     "n": 3
    },
    {
+    "src": "itunes",
     "artist": "Gabi Lunc",
-    "name": "Gabi Lunca",
-    "n": 3
+    "n": 3,
+    "term": "Gabi Lunca"
    },
    {
+    "src": "itunes",
     "artist": "Siminic",
-    "name": "Dona Dumitru Siminica",
-    "n": 3
+    "n": 3,
+    "term": "Dona Dumitru Siminica"
    },
    {
+    "src": "itunes",
     "artist": "Sorin Necunoscutu",
     "n": 3
    },
    {
-    "artist": "Vali de la B",
-    "name": "Vali de la Barbulesti",
-    "n": 3
+    "src": "itunes",
+    "artist": "Barbulesti",
+    "n": 3,
+    "term": "Vali de la Barbulesti"
    },
    {
+    "src": "itunes",
     "artist": "Lambru",
-    "name": "Faramita Lambru",
-    "n": 2
+    "n": 2,
+    "term": "Faramita Lambru"
    }
   ],
   "lautar_instrumental": [
    {
+    "src": "itunes",
     "artist": "Taraf de Ha",
-    "name": "Taraf de Haidouks",
-    "n": 3
+    "n": 3,
+    "term": "Taraf de Haidouks"
    },
    {
-    "artist": "Toni Iordache",
-    "n": 2
+    "src": "itunes",
+    "artist": "Iordache",
+    "n": 2,
+    "term": "Toni Iordache"
    },
    {
-    "artist": "Ion Drag",
-    "name": "Ion Dragoi",
-    "n": 1
-   },
-   {
-    "artist": "Fanfare Cioc",
-    "name": "Fanfare Ciocarlia",
-    "n": 1
+    "src": "itunes",
+    "artist": "Drag",
+    "n": 2,
+    "term": "Ion Dragoi"
    }
   ],
   "acoustic_sung_en": [
@@ -92,29 +97,47 @@
   ],
   "acoustic_sung_ro": [
    {
+    "src": "itunes",
     "artist": "Irina Rimes",
-    "n": 2
+    "n": 1,
+    "term": "Irina Rimes Cosmos"
    },
    {
+    "src": "itunes",
     "artist": "Smiley",
-    "n": 1
+    "n": 1,
+    "term": "Smiley Acasa",
+    "exact": true
    },
    {
+    "src": "itunes",
+    "artist": "Holograf",
+    "n": 1,
+    "term": "Holograf Cat de departe"
+   },
+   {
+    "src": "itunes",
+    "artist": "VAMA",
+    "n": 1,
+    "term": "Vama Perfect fara tine"
+   },
+   {
+    "src": "itunes",
+    "artist": "Carla",
+    "n": 1,
+    "term": "Carla's Dreams Sub pielea mea"
+   },
+   {
+    "src": "itunes",
     "artist": "Alternosfera",
     "n": 1
    },
    {
-    "artist": "Vama",
-    "n": 1
-   },
-   {
-    "artist": "Holograf",
-    "n": 1
-   },
-   {
-    "artist": "Carla",
-    "name": "Carla's Dreams",
-    "n": 1
+    "src": "itunes",
+    "artist": "Andra",
+    "n": 1,
+    "term": "Andra Floare de iris",
+    "exact": true
    }
   ],
   "piano_instrumental": [

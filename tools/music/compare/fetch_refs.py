@@ -28,6 +28,41 @@ def get(url):
     raise RuntimeError("failed " + url)
 
 
+BAD = ("remix", "karaoke", "instrumental version", "8d", "sped up", "slowed")
+
+
+def itunes(spec, group, out, resolved, seen):
+    """Apple iTunes Search API 30 s previews, Romanian storefront by default (the old
+    lautari catalogue is region-locked elsewhere)."""
+    term = spec.get("term", spec["artist"])
+    url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+        {"term": term, "country": spec.get("country", "RO"), "media": "music", "entity": "song", "limit": 50})
+    res = json.loads(get(url)).get("results", [])
+    want = fold(spec["artist"])
+    hits = [h for h in res if h.get("previewUrl") and want in fold(h.get("artistName", ""))
+            and not any(b in fold(h.get("trackName", "")) for b in BAD)]
+    if spec.get("exact"):
+        hits = [h for h in hits if fold(h["artistName"]).startswith(want)]
+    print("  itunes", term, "->", len(res), "results,", len(hits), "usable", flush=True)
+    kept = 0
+    for h in hits:
+        key = (fold(h["artistName"]), fold(h["trackName"]).split("(")[0].strip())
+        if key in seen:
+            continue
+        seen.add(key)
+        fn = f"ref-it{h['trackId']}.m4a"
+        (out / fn).write_bytes(get(h["previewUrl"]))
+        resolved.append({"group": group, "artist": h["artistName"], "title": h["trackName"], "itunes_id": h["trackId"],
+                         "year": (h.get("releaseDate") or "")[:4], "file": fn})
+        print(group, "|", h["artistName"], "-", h["trackName"], (h.get("releaseDate") or "")[:4], flush=True)
+        kept += 1
+        time.sleep(0.5)
+        if kept >= spec.get("n", 1):
+            break
+    if kept == 0:
+        print(group, "| NOTHING FOUND for", term, flush=True)
+
+
 def main(cfg_path, out_dir):
     cfg = json.loads(Path(cfg_path).read_text())
     out = Path(out_dir)
@@ -35,6 +70,9 @@ def main(cfg_path, out_dir):
     resolved, seen = [], set()
     for group, specs in cfg["groups"].items():
         for spec in specs:
+            if spec.get("src") == "itunes":
+                itunes(spec, group, out, resolved, seen)
+                continue
             hits = []
             if spec.get("q"):
                 q = spec["q"]

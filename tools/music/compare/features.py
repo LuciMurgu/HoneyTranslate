@@ -427,10 +427,15 @@ def main(argv):
         p = Path(p)
         if p.name in done:
             continue
-        try:
-            r = analyse(p)
-        except Exception as exc:  # keep going; report the failure
-            r = {"file": p.name, "error": repr(exc)}
+        r = None
+        for attempt in range(2):
+            try:
+                r = analyse(p)
+                break
+            except Exception as exc:  # keep going; report the failure
+                import traceback
+                traceback.print_exc()
+                r = {"file": p.name, "error": repr(exc)}
         print(p.name, "ok" if "error" not in r else r["error"], flush=True)
         results.append(r)
         out_path.write_text(json.dumps(results, indent=1, default=float))
