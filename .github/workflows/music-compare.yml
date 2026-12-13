@@ -31,7 +31,7 @@ jobs:
         run: python tools/music/compare/fetch_refs.py tools/music/compare/refs.json refs
       - name: Measure everything
         run: |
-          python tools/music/compare/features.py features.json refs/*.mp3
+          python tools/music/compare/features.py features.json refs/*.mp3 refs/*.m4a
           cp refs/refs_resolved.json .
           rm -rf refs
           tar -C "$HOME" -cf models.tar .cache/torch/hub/checkpoints panns_data

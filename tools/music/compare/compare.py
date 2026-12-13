@@ -15,7 +15,7 @@ SCALARS = [
     "lufs", "lra_lu", "crest_db", "plr_db", "env_db_std",
     # spectrum
     "band_sub", "band_bass", "band_lowmid", "band_presence", "band_air", "slope_db_oct",
-    "centroid_hz", "flatness", "contrast_mean", "hf_cutoff_hz",
+    "centroid_hz", "flatness", "contrast_mean",  # hf_cutoff_hz left out: set by the mp3/aac codec
     # stereo
     "side_mid_db", "lr_corr",
     # rhythm / timing
@@ -25,7 +25,7 @@ SCALARS = [
     # harmony / melody
     "chroma_entropy", "mix_oriental_margin", "other_oriental_margin", "f0_oriental_margin",
     "voiced_share", "ornaments_per_s", "glide_share", "vibrato_share", "vibrato_rate_hz",
-    "vibrato_extent_cents", "pitch_range_st", "intonation_dev_cents",
+    "vibrato_extent_cents", "pitch_range_st",  # intonation_dev_cents: too coarse at pYIN 10-cent bins
     # arrangement
     "stem_vocals", "stem_drums", "stem_bass", "stem_other", "stems_active_mean",
 ]
@@ -52,7 +52,7 @@ def robust(col):
     med = np.median(col)
     mad = 1.4826 * np.median(np.abs(col - med))
     sd = np.std(col)
-    return med, max(mad, 0.5 * sd, 1e-9)
+    return med, max(mad, 0.5 * sd, 0.05 * abs(med), 1e-9)
 
 
 def main(cfg_p, fr_p, res_p, fo_p, out_dir):
