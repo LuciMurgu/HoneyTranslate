@@ -40,6 +40,7 @@ from .schema import AfterGoal, ReaderState, Vibe
 Style = Literal[
     "any", "piano", "acoustic", "pop", "rock", "synth", "lofi", "jazz", "blues",
     "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
+    "lautareasca_rece", "lautareasca", "oriental", "doina", "hora",
 ]
 Pace = Literal["slow", "medium", "fast"]
 Voice = Literal["female", "male"]
@@ -47,6 +48,8 @@ Voice = Literal["female", "male"]
 STYLES: tuple[str, ...] = (
     "any", "piano", "acoustic", "pop", "rock", "synth", "lofi", "jazz", "blues",
     "orchestral", "ambient", "folk", "rnb", "hiphop", "latin", "balkan", "romanian",
+    # Romanian styles (offered by the Romanian test app; Lucian asked for them, Dec 13).
+    "lautareasca_rece", "lautareasca", "oriental", "doina", "hora",
 )
 PACES: tuple[str, ...] = ("any", "slow", "medium", "fast")
 VOICES: tuple[str, ...] = ("any", "female", "male")
@@ -259,10 +262,32 @@ STYLE_SOUND: dict[str, str] = {
     "latin": "latin, nylon-string guitar, congas and shakers, warm rhythmic groove",
     "balkan": "Balkan brass band, accordion and clarinet, lively dance rhythms",
     "romanian": "Romanian folk, pan flute, cimbalom, violin and accordion, doina-like melodies",
+    "lautareasca_rece": (
+        "traditional Romanian lautar band playing a slow table song for listening, not dancing: "
+        "rubato, richly ornamented solo violin lead with slides and trills, cimbalom tremolo, "
+        "accordion chords and plucked double bass, harmonic minor with augmented seconds, "
+        "intimate, nostalgic and bittersweet"
+    ),
+    "lautareasca": (
+        "traditional Romanian lautar band, virtuosic violin and clarinet, fast cimbalom runs, "
+        "accordion and double bass, lively sarba and hora rhythms, festive and fiery"
+    ),
+    "oriental": (
+        "Balkan oriental style, clarinet and violin with oriental ornaments, darbuka and tapan drums, "
+        "warm keyboard pads, hijaz scale, swaying danceable groove"
+    ),
+    "doina": (
+        "Romanian doina, free-rhythm lament, solo pan flute and shepherd's flute over a soft drone, "
+        "long ornamented phrases, mournful and spacious"
+    ),
+    "hora": (
+        "Romanian hora circle dance, violin, accordion, cobza and double bass, "
+        "steady joyful dance rhythm, village celebration"
+    ),
 }
 
 # Styles whose songs shouldn't be called "gentle" (their sung prompt drops the word).
-LOUD_STYLES = frozenset({"pop", "rock", "synth", "hiphop", "latin", "balkan"})
+LOUD_STYLES = frozenset({"pop", "rock", "synth", "hiphop", "latin", "balkan", "lautareasca", "oriental", "hora"})
 
 # "Any" style: the message's opening mood picks one of these (stable per message).
 MOOD_STYLES: dict[str, tuple[str, ...]] = {
@@ -274,6 +299,14 @@ MOOD_STYLES: dict[str, tuple[str, ...]] = {
 
 STYLE_NAMES: dict[str, str] = {
     "lofi": "lo-fi", "synth": "electronic", "rnb": "R&B", "hiphop": "hip-hop", "romanian": "Romanian folk", "balkan": "Balkan",
+    "lautareasca_rece": "Romanian lautareasca la rece", "lautareasca": "Romanian lautareasca",
+    "oriental": "Balkan oriental", "doina": "Romanian doina", "hora": "Romanian hora",
+}
+
+# How the app shows a style (describe()); the prompt keeps plain English/ASCII names.
+STYLE_LABELS: dict[str, str] = {
+    "lautareasca_rece": "lăutărească la rece", "lautareasca": "lăutărească", "oriental": "oriental",
+    "doina": "doină", "hora": "horă",
 }
 
 VOICE_WORDS: dict[str, str] = {"female": "warm female", "male": "warm male"}
@@ -296,6 +329,11 @@ STYLE_BPM: dict[str, tuple[int, int]] = {
     "latin": (80, 130),
     "balkan": (90, 150),
     "romanian": (60, 140),
+    "lautareasca_rece": (50, 84),
+    "lautareasca": (100, 160),
+    "oriental": (80, 124),
+    "doina": (48, 72),
+    "hora": (100, 144),
 }
 
 ERA_FEEL: dict[str, str] = {
@@ -382,7 +420,7 @@ class Recipe:
     def describe(self) -> str:
         """Short line for the app, e.g. 'ache to balance, piano, 72 BPM'."""
         path = self.vibe if self.vibe == self.landing_vibe else f"{self.vibe} to {self.landing_vibe}"
-        return f"{path.capitalize()} · {self.style_name} · {self.bpm} BPM"
+        return f"{path.capitalize()} · {STYLE_LABELS.get(self.style, self.style_name)} · {self.bpm} BPM"
 
 
 def _pick(options: tuple[str, ...], *numbers: float) -> str:

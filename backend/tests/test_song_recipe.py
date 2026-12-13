@@ -60,7 +60,7 @@ def test_tempo_stays_in_style_range():
         for intensity in (0, 10):
             r = make_recipe(message_wave(intensity, ["furious"]), style)
             lo, hi = STYLE_BPM[style]
-            assert 50 <= lo <= r.bpm <= hi <= 150
+            assert 45 <= lo <= r.bpm <= hi <= 160
 
 
 def test_unknown_style_falls_back():
@@ -185,3 +185,17 @@ def test_voice_in_sung_description():
     assert "soft, warm lead vocal" in p.description(sung=True)
     assert make_recipe(message_wave(5, []), "romanian").describe().endswith("BPM")
     assert "Romanian folk" in make_recipe(message_wave(5, []), "romanian").describe()
+
+
+def test_romanian_styles():
+    from dataclasses import replace
+
+    r = make_recipe(message_wave(6, ["hurt"]), "lautareasca_rece")
+    assert "lăutărească la rece" in r.describe() and 50 <= r.bpm <= 84
+    assert "slow table song" in r.prompt() and "No vocals" in r.prompt()
+    sung = replace(r, voice="male").description(sung=True)
+    assert sung.startswith("Gentle Romanian lautareasca la rece song with a warm male lead vocal")
+    assert make_recipe(message_wave(6, []), "oriental").description(sung=True).startswith("Balkan oriental song")
+    # The prompt itself stays plain ASCII (Stable Audio takes English prompts).
+    for style in ("lautareasca_rece", "lautareasca", "oriental", "doina", "hora"):
+        assert make_recipe(message_wave(5, []), style).prompt().isascii()
