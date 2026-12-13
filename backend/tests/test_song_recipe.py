@@ -210,6 +210,7 @@ def test_romanian_styles():
 
 def test_lautareasca_uses_makam_and_taraf_words():
     r = make_recipe(message_wave(6, ["hurt"], after_goal="calm"), "lautareasca_rece")
-    assert "hijaz" in r.key or "nikriz" in r.key
+    assert "Phrygian dominant" in r.key or "raised fourth" in r.key
+    assert "strict, steady slow pulse" in r.prompt() and "taqsim" not in r.prompt()
     assert "tiitura" in r.prompt() and "no synths" in r.prompt()
     assert "long, ornamented held note" in r.prompt()

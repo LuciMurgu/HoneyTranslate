@@ -264,18 +264,17 @@ STYLE_SOUND: dict[str, str] = {
     "romanian": "Romanian folk, pan flute, cimbalom, violin and accordion, doina-like melodies",
     "lautareasca_rece": (
         "old Bucharest mahala restaurant music by Romani lautari, a slow table song for listening, "
-        "not dancing: it opens with a free, improvised violin taqsim; then the taraf: lead violin "
-        "(primas) with wide vibrato, glissandi and dense little ornaments on every note, cimbalom "
-        "tremolo and runs, accordion and double bass playing the off-beat tiitura accompaniment "
-        "(bass on the beat, chords on the off-beats) in a slow, lilting hora rhythm with long-short "
-        "beats, the band holding back and pushing the time, non-tempered Eastern intonation, "
-        "short violin and cimbalom answers after every sung line; aching, nostalgic, deeply heartfelt; "
+        "not dancing: the taraf keeps a strict, steady slow pulse, accordion and cimbalom playing "
+        "the off-beat tiitura chords (light upright bass on the beat, low in the mix) in a lilting "
+        "slow hora rhythm with long-short beats; only the voice and the lead violin are free over it; "
+        "lead violin (primas) with wide vibrato and glissandi, ornaments on the long notes, short "
+        "violin and cimbalom answers after each sung line; aching, nostalgic, deeply heartfelt; "
         "acoustic only, no drum kit, no synths, not modern pop"
     ),
     "lautareasca": (
         "Romani lautari wedding band playing fast sarba and hora: primas violin and clarinet trading "
-        "virtuosic runs, cimbalom runs, accordion and double bass playing the off-beat tiitura "
-        "accompaniment, the band speeding up and holding back, shouts from the band, festive and "
+        "virtuosic runs, cimbalom runs, accordion playing the off-beat tiitura chords over a "
+        "light upright bass, the band speeding up and holding back, shouts from the band, festive and "
         "fiery; acoustic only, no drum kit, no synths, not modern pop"
     ),
     "oriental": (
@@ -323,12 +322,13 @@ STYLE_VOCAL: dict[str, tuple[str, str, str]] = {
     "lautareasca_rece": (
         "an old-school male Romani lautar voice: high, piercing, slightly nasal tenor with a raspy, "
         "worn edge, sung close to the microphone and from the chest, fast tight vibrato, long "
-        "Oriental-style melismatic runs on the vowels, sliding up into notes, sobbing breaks and "
-        "sighs between phrases, half-spoken cries of 'of', unhurried rubato as if singing at the "
-        "table late at night to people who understand",
+        "Oriental-style melismatic runs at the ends of phrases, sliding up into notes, sobbing breaks "
+        "and sighs between phrases, half-spoken cries of 'of', the voice free and unhurried over the "
+        "steady band, as if singing at the table late at night to people who understand",
         "an old-school female Romani lautar voice: deep, smoky, powerful alto with a dark chest voice, "
         "wide slow vibrato, dramatic ornamented runs, cries and sighs between phrases, worldly and "
-        "proud yet heartbroken, unhurried rubato as if singing at the table late at night",
+        "proud yet heartbroken, the voice free and unhurried over the steady band, as if singing at "
+        "the table late at night",
         "male",
     ),
     "lautareasca": (
@@ -429,7 +429,13 @@ ERA_STYLE: dict[str, str] = {
 DEFAULT_STYLE = "piano"
 
 # Lautari modes (makam-like): the augmented second is the sound of this music.
-MAKAM_KEYS = ("D hijaz (Phrygian dominant)", "A hijaz (Phrygian dominant)", "G nikriz", "E hijaz (Phrygian dominant)")
+# Named by their notes: measured classics sit close to Western pitches, and models know notes.
+MAKAM_KEYS = (
+    "D Phrygian dominant (D Eb F# G A Bb C)",
+    "A Phrygian dominant (A Bb C# D E F G)",
+    "E Phrygian dominant (E F G# A B C D)",
+    "G minor with a raised fourth (G A Bb C# D Eb F#)",
+)
 MINOR_KEYS = ("A minor", "D minor", "E minor", "B minor", "F sharp minor", "C minor")
 MAJOR_KEYS = ("C major", "G major", "D major", "F major", "B flat major", "E flat major")
 MODAL_KEYS = ("D dorian", "A dorian", "E dorian", "G mixolydian")
