@@ -30,6 +30,10 @@ SCALARS = [
     "stem_vocals", "stem_drums", "stem_bass", "stem_other", "stems_active_mean",
 ]
 
+PERF = ["onset_rate", "other_oriental_margin", "mix_oriental_margin", "f0_oriental_margin", "ornaments_per_s",
+        "pulse_clarity", "microtiming_std", "chroma_entropy", "higuchi_env"]
+SOUND = ["slope_db_oct", "band_lowmid", "contrast_mean", "band_air", "centroid_hz", "band_bass", "lr_corr"]
+
 # feature subset that describes STYLE rather than mixing/mastering, used for nearest group
 STYLE = [
     "lra_lu", "env_db_std", "band_bass", "band_lowmid", "band_presence", "slope_db_oct",
@@ -95,31 +99,36 @@ def main(cfg_p, fr_p, res_p, fo_p, out_dir):
         dists = {gg: round(style_dist(d, gg), 3) for gg in groups}
         report["songs"][f] = {"label": spec["label"], "group": g, "z": zs, "style_distance": dists,
                               "nearest_group": min(dists, key=dists.get)}
-    # "how lautar" score: features that separate classic lautari from modern acoustic pop
-    # (|Cohen d| >= 0.8). Each feature maps the song onto the pop->lautar axis (0 = pop
-    # median, 1 = lautar median); the score is the median over those features.
-    la = groups.get("lautar_classic", [])
-    pop = groups.get("acoustic_sung_en", []) + groups.get("acoustic_sung_ro", [])
-    axis = {}
-    for k in SCALARS:
-        a = np.array([val(r, k) for r in la]); b = np.array([val(r, k) for r in pop])
-        a, b = a[np.isfinite(a)], b[np.isfinite(b)]
-        if len(a) < 5 or len(b) < 5:
-            continue
-        sp = np.sqrt((a.var(ddof=1) + b.var(ddof=1)) / 2) + 1e-12
-        d = (np.median(a) - np.median(b)) / sp
-        if abs(d) >= 0.8:
-            axis[k] = {"lautar": float(np.median(a)), "pop": float(np.median(b)), "d": round(float(d), 2)}
-    report["lautar_axis"] = axis
+    # "how lautar" scores. Each feature maps a song onto the pop->lautar axis (0 = median of
+    # modern acoustic pop refs, 1 = median of classic lautari refs); a score is the median over
+    # its features. PERFORMANCE = how it is played/sung (scale, ornaments, pulse, timing,
+    # density). SOUND = how it is recorded (tone balance, stereo). Refs are scored
+    # leave-one-out so their own numbers don't define the axis they are scored on.
+    la = [f for f in refs if meta.get(f, {}).get("group") == "lautar_classic"]
+    pop = [f for f in refs if meta.get(f, {}).get("group") in ("acoustic_sung_en", "acoustic_sung_ro")]
 
-    def lautar_score(dd):
-        t = [(val(dd, k) - v["pop"]) / (v["lautar"] - v["pop"]) for k, v in axis.items() if np.isfinite(val(dd, k))]
+    def axis(feats, excl=None):
+        ax = {}
+        for k in feats:
+            a = [val(refs[f], k) for f in la if f != excl]
+            b = [val(refs[f], k) for f in pop if f != excl]
+            ax[k] = (float(np.nanmedian(a)), float(np.nanmedian(b)))
+        return ax
+
+    def score(dd, ax):
+        t = [(val(dd, k) - p) / (l - p) for k, (l, p) in ax.items() if np.isfinite(val(dd, k)) and l != p]
         return round(float(np.median(np.clip(t, -1, 2))), 2) if t else None
 
-    report["lautar_score"] = {
-        "ours": {f: lautar_score(ours[f]) for f in cfg["ours"] if f in ours},
-        "refs": {g: [lautar_score(r) for r in rs] for g, rs in groups.items()},
-    }
+    report["lautar_axes"] = {"performance": PERF, "sound": SOUND}
+    report["lautar_score"] = {"ours": {}, "refs": {}}
+    for f in cfg["ours"]:
+        if f in ours:
+            report["lautar_score"]["ours"][f] = {n: score(ours[f], axis(F)) for n, F in (("performance", PERF), ("sound", SOUND))}
+    for f in refs:
+        g = meta.get(f, {}).get("group")
+        if g:
+            report["lautar_score"]["refs"][f] = {"group": g, "artist": meta[f]["artist"], "title": meta[f]["title"],
+                **{n: score(refs[f], axis(F, excl=f)) for n, F in (("performance", PERF), ("sound", SOUND))}}
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "compare.json").write_text(json.dumps(report, indent=1))
@@ -131,12 +140,12 @@ def main(cfg_p, fr_p, res_p, fo_p, out_dir):
         for k, v in big:
             lines.append(f"- {k}: ours {v['ours']:.3g} vs ref median {v['ref_median']:.3g} (z {v['z']:+.1f})")
         lines.append("")
-    lines.append("## How-lautar score (0 = modern acoustic pop, 1 = classic lautari)")
-    lines.append("Axis features: " + ", ".join(f"{k} (d {v['d']:+.1f})" for k, v in sorted(axis.items(), key=lambda kv: -abs(kv[1]['d']))))
+    lines.append("## How-lautar scores (0 = modern acoustic pop, 1 = classic lautari)")
     for f, v in report["lautar_score"]["ours"].items():
-        lines.append(f"- {cfg['ours'][f]['label']}: {v}")
-    for g, v in report["lautar_score"]["refs"].items():
-        lines.append(f"- refs {g}: {v}")
+        lines.append(f"- {cfg['ours'][f]['label']}: performance {v['performance']}, sound {v['sound']}")
+    for g in groups:
+        rs = [v for v in report["lautar_score"]["refs"].values() if v["group"] == g]
+        lines.append(f"- refs {g} (leave-one-out medians): performance {np.median([r['performance'] for r in rs]):.2f}, sound {np.median([r['sound'] for r in rs]):.2f}")
     (out / "compare.md").write_text("\n".join(lines))
     print("\n".join(lines))
 
