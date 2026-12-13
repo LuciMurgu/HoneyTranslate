@@ -28,7 +28,7 @@ from honey_core.player import QuotaExhausted, VideoFinder, YouTubeFinder
 from honey_core.ratelimit import SlidingWindowLimiter
 from honey_core.schema import MAX_TOTAL_CHARS, AfterGoal, Era, ReaderState, Taste, Vibe
 from honey_core.screenshots import MAX_IMAGES, ScreenshotError, ScreenshotImage, transcribe
-from honey_core.lyrics import LyricsError, LyricsWriter
+from honey_core.lyrics import MANNERS, LyricsError, LyricsWriter
 from honey_core.song_maker import (
     SONG_LABEL,
     SONG_LABEL_RO,
@@ -586,6 +586,7 @@ def make_song(
                 names=story.names,
                 voice=story.voice,
                 landing=body.after_goal,
+                manner=MANNERS.get(recipe.style, ""),
             )
             song = composer.compose_sung(recipe, lyrics)
         else:

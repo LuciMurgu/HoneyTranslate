@@ -264,9 +264,10 @@ STYLE_SOUND: dict[str, str] = {
     "romanian": "Romanian folk, pan flute, cimbalom, violin and accordion, doina-like melodies",
     "lautareasca_rece": (
         "traditional Romanian lautar band playing a slow table song for listening, not dancing: "
-        "rubato, richly ornamented solo violin lead with slides and trills, cimbalom tremolo, "
-        "accordion chords and plucked double bass, harmonic minor with augmented seconds, "
-        "intimate, nostalgic and bittersweet"
+        "free rubato, a solo violin that weeps and sighs like a human voice, with slides, trills "
+        "and long held notes, cimbalom tremolo answering each phrase, soft accordion chords and "
+        "plucked double bass, harmonic minor with augmented seconds, tender pauses between phrases, "
+        "intimate late-night feel, nostalgic, aching and deeply heartfelt"
     ),
     "lautareasca": (
         "traditional Romanian lautar band, virtuosic violin and clarinet, fast cimbalom runs, "
@@ -307,6 +308,20 @@ STYLE_NAMES: dict[str, str] = {
 STYLE_LABELS: dict[str, str] = {
     "lautareasca_rece": "lăutărească la rece", "lautareasca": "lăutărească", "oriental": "oriental",
     "doina": "doină", "hora": "horă",
+}
+
+# How the singer sings in each Romanian style (the lautar manner); other styles use VOICE_WORDS.
+# "{who}" becomes "male", "female" or nothing.
+STYLE_VOCAL: dict[str, str] = {
+    "lautareasca_rece": (
+        "a heartfelt {who} lautar voice, slightly husky, singing slowly and freely like a confession "
+        "at the table, with melismatic ornaments, sobbing catches in the voice and long held notes"
+    ),
+    "lautareasca": "a strong, passionate {who} lautar voice with ornamented, fiery phrases",
+    "doina": "a lone {who} voice singing a free-rhythm lament, long ornamented notes, full of longing",
+    "hora": "a bright, joyful {who} village folk voice",
+    "oriental": "a warm {who} voice with oriental melismas",
+    "romanian": "a warm {who} Romanian folk voice with gentle ornaments",
 }
 
 VOICE_WORDS: dict[str, str] = {"female": "warm female", "male": "warm male"}
@@ -392,7 +407,10 @@ class Recipe:
     def description(self, sung: bool = False) -> str:
         """The music in fixed words. sung=True describes a song with a soft lead
         vocal (the lyrics are added separately, see lyrics.py)."""
-        if sung:
+        if sung and self.style in STYLE_VOCAL:
+            singer = " ".join(STYLE_VOCAL[self.style].replace("{who}", self.voice or "").split())
+            kind = f"{self.style_name[0].upper() + self.style_name[1:]} song sung by {singer}"
+        elif sung:
             vocal = VOICE_WORDS.get(self.voice or "", "soft, warm")
             if self.style in LOUD_STYLES:
                 vocal = VOICE_WORDS.get(self.voice or "", "warm")

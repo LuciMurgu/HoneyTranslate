@@ -330,3 +330,11 @@ def test_song_style_pace_and_voice(monkeypatch, singer):
     assert r["style"] != "any" and r["voice"] is None
     assert client.post("/v1/song", json={**SONG, "style": "polka"}, headers=h).status_code == 422
     assert client.post("/v1/song", json={**SONG, "pace": "warp"}, headers=h).status_code == 422
+
+
+def test_lautareasca_lyrics_get_their_manner(monkeypatch, singer):
+    _, sing, writer = singer
+    h = auth(monkeypatch)
+    r = client.post("/v1/song", json={**SONG, "style": "lautareasca_rece", "words": True, "story": STORY, "language": "ro"}, headers=h)
+    assert r.status_code == 200 and "la rece" in writer.calls[0]["manner"]
+    assert "heartfelt" in sing.prompts[0] and "lăutărească la rece" in r.json()["describe"]

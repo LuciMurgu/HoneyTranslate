@@ -194,8 +194,9 @@ def test_romanian_styles():
     assert "lăutărească la rece" in r.describe() and 50 <= r.bpm <= 84
     assert "slow table song" in r.prompt() and "No vocals" in r.prompt()
     sung = replace(r, voice="male").description(sung=True)
-    assert sung.startswith("Gentle Romanian lautareasca la rece song with a warm male lead vocal")
-    assert make_recipe(message_wave(6, []), "oriental").description(sung=True).startswith("Balkan oriental song")
+    assert sung.startswith("Romanian lautareasca la rece song sung by a heartfelt male lautar voice")
+    assert "a heartfelt lautar voice" in r.description(sung=True)
+    assert make_recipe(message_wave(6, []), "oriental").description(sung=True).startswith("Balkan oriental song sung by")
     # The prompt itself stays plain ASCII (Stable Audio takes English prompts).
     for style in ("lautareasca_rece", "lautareasca", "oriental", "doina", "hora"):
         assert make_recipe(message_wave(5, []), style).prompt().isascii()
