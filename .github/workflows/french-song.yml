@@ -1,0 +1,32 @@
+name: French lautareasca song (one-off)
+
+# Makes up to 3 sung takes on the LIVE server (~$0.25). Output: private draft release "french-song".
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y5eyim]
+    paths: [".github/workflows/french-song.yml", "tools/music/french_song.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HONEY_SERVER_URL: ${{ secrets.HONEY_SERVER_URL }}
+      HONEY_APP_KEY: ${{ secrets.HONEY_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the songs on the live server
+        run: python3 tools/music/french_song.py
+      - name: Keep them in the draft release "french-song"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f french-song-report.md ] || exit 0
+          gh release delete french-song --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create french-song french-song-report.md $(ls french-song-*.mp3 french-song-*.wav 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "French lautareasca satire" --notes "One-off song."
