@@ -1,0 +1,48 @@
+name: Analyse four lautari vs our French takes
+
+# Numbers only: reference previews are analysed on the runner and deleted, never uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y5eyim]
+    paths: [".github/workflows/lautari-analysis.yml", "tools/music/compare/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install analysis tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q --extra-index-url https://download.pytorch.org/whl/cpu \
+            "torch==2.5.1+cpu" "torchaudio==2.5.1+cpu" demucs==4.0.1 panns_inference librosa pyloudnorm soundfile
+      - name: Get previews and our takes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/music/compare/fetch_refs.py tools/music/compare/refs_lautari4.json refs
+          gh release download french-song --pattern 'french-song-*.mp3' --dir refs --repo "$GITHUB_REPOSITORY"
+          ls refs
+      - name: Measure
+        run: |
+          python tools/music/compare/features.py features.json refs/*.mp3 refs/*.m4a
+          cp refs/refs_resolved.json .
+          rm -rf refs
+          python tools/music/compare/summarise_lautari.py features.json refs_resolved.json lautari-summary.md
+      - name: Keep numbers in draft release "lautari-analysis"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f features.json ] || exit 0
+          gh release delete lautari-analysis --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create lautari-analysis features.json $(ls refs_resolved.json lautari-summary.md 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "Four lautari analysis (numbers only)" --notes "No audio."

@@ -1,0 +1,213 @@
+{
+ "_note": "Reference songs for signal-level comparison. Audio comes from Deezer's public 30 s preview clips, is analysed in CI and deleted; only numbers are kept. 'q' is a Deezer advanced search; 'n' = how many top-ranked tracks to keep; 'artist' must appear in the returned artist name.",
+ "groups": {
+  "lautar_classic": [
+   {
+    "src": "itunes",
+    "artist": "Romica Puceanu",
+    "n": 3
+   },
+   {
+    "src": "itunes",
+    "artist": "Gabi Lunc",
+    "n": 3,
+    "term": "Gabi Lunca"
+   },
+   {
+    "src": "itunes",
+    "artist": "Siminic",
+    "n": 3,
+    "term": "Dona Dumitru Siminica"
+   },
+   {
+    "src": "itunes",
+    "artist": "Sorin Necunoscutu",
+    "n": 3
+   },
+   {
+    "src": "itunes",
+    "artist": "Barbulesti",
+    "n": 3,
+    "term": "Vali de la Barbulesti"
+   },
+   {
+    "src": "itunes",
+    "artist": "Lambru",
+    "n": 2,
+    "term": "Faramita Lambru"
+   }
+  ],
+  "lautar_instrumental": [
+   {
+    "src": "itunes",
+    "artist": "Taraf de Ha",
+    "n": 3,
+    "term": "Taraf de Haidouks"
+   },
+   {
+    "src": "itunes",
+    "artist": "Iordache",
+    "n": 2,
+    "term": "Toni Iordache"
+   },
+   {
+    "src": "itunes",
+    "artist": "Drag",
+    "n": 2,
+    "term": "Ion Dragoi"
+   }
+  ],
+  "acoustic_sung_en": [
+   {
+    "artist": "Ed Sheeran",
+    "q": "artist:\"Ed Sheeran\" track:\"Perfect\"",
+    "n": 1,
+    "track_only": true
+   },
+   {
+    "artist": "Passenger",
+    "q": "artist:\"Passenger\" track:\"Let Her Go\"",
+    "n": 1,
+    "track_only": true
+   },
+   {
+    "artist": "Lewis Capaldi",
+    "q": "artist:\"Lewis Capaldi\" track:\"Someone You Loved\"",
+    "n": 1,
+    "track_only": true
+   },
+   {
+    "artist": "Adele",
+    "q": "artist:\"Adele\" track:\"Someone Like You\"",
+    "n": 1,
+    "track_only": true
+   },
+   {
+    "artist": "James Arthur",
+    "q": "artist:\"James Arthur\" track:\"Say You Won't Let Go\"",
+    "n": 1,
+    "track_only": true
+   },
+   {
+    "artist": "Tracy Chapman",
+    "q": "artist:\"Tracy Chapman\" track:\"Fast Car\"",
+    "n": 1,
+    "track_only": true
+   }
+  ],
+  "acoustic_sung_ro": [
+   {
+    "src": "itunes",
+    "artist": "Irina Rimes",
+    "n": 1,
+    "term": "Irina Rimes Cosmos"
+   },
+   {
+    "src": "itunes",
+    "artist": "Smiley",
+    "n": 1,
+    "term": "Smiley Acasa",
+    "exact": true
+   },
+   {
+    "src": "itunes",
+    "artist": "Holograf",
+    "n": 1,
+    "term": "Holograf Cat de departe"
+   },
+   {
+    "src": "itunes",
+    "artist": "VAMA",
+    "n": 1,
+    "term": "Vama Perfect fara tine"
+   },
+   {
+    "src": "itunes",
+    "artist": "Carla",
+    "n": 1,
+    "term": "Carla's Dreams Sub pielea mea"
+   },
+   {
+    "src": "itunes",
+    "artist": "Alternosfera",
+    "n": 1
+   },
+   {
+    "src": "itunes",
+    "artist": "Andra",
+    "n": 1,
+    "term": "Andra Floare de iris",
+    "exact": true
+   }
+  ],
+  "piano_instrumental": [
+   {
+    "artist": "Ludovico Einaudi",
+    "q": "artist:\"Ludovico Einaudi\" track:\"Nuvole Bianche\"",
+    "n": 1
+   },
+   {
+    "artist": "Ludovico Einaudi",
+    "q": "artist:\"Ludovico Einaudi\" track:\"Experience\"",
+    "n": 1
+   },
+   {
+    "artist": "Yiruma",
+    "q": "artist:\"Yiruma\" track:\"River Flows in You\"",
+    "n": 1
+   },
+   {
+    "artist": "lafur Arnalds",
+    "n": 1,
+    "name": "Olafur Arnalds"
+   },
+   {
+    "artist": "Max Richter",
+    "q": "artist:\"Max Richter\" track:\"On the Nature of Daylight\"",
+    "n": 1
+   },
+   {
+    "artist": "Nils Frahm",
+    "n": 1
+   }
+  ]
+ },
+ "ours": {
+  "instrumental-sample-live.mp3": {
+   "group": "piano_instrumental",
+   "label": "piano instrumental (Stable Audio 2.5)"
+  },
+  "sung-english-live.mp3": {
+   "group": "acoustic_sung_en",
+   "label": "acoustic sung EN (Lyria 3.5)"
+  },
+  "sung-romanian-live.mp3": {
+   "group": "acoustic_sung_ro",
+   "label": "acoustic sung RO (Lyria 3.5)"
+  },
+  "v1-lautareasca-la-rece-instrumental.mp3": {
+   "group": "lautar_instrumental",
+   "label": "la rece instrumental v1 (Stable Audio 2.5)"
+  },
+  "v1-lautareasca-la-rece-voce-barbat.mp3": {
+   "group": "lautar_classic",
+   "label": "la rece male v1 (Lyria 3.5)"
+  },
+  "v1-lautareasca-voce-femeie.mp3": {
+   "group": "lautar_classic",
+   "label": "lautareasca female v1 (Lyria 3.5)"
+  },
+  "v2-lautareasca-la-rece-voce-barbat.mp3": {
+   "group": "lautar_classic",
+   "label": "la rece male v2 (Lyria 3.5)"
+  },
+  "v2-lautareasca-la-rece-voce-femeie.mp3": {
+   "group": "lautar_classic",
+   "label": "la rece female v2 (Lyria 3.5)"
+  },
+  "v2-lautareasca-voce-barbat.mp3": {
+   "group": "lautar_classic",
+   "label": "lautareasca male v2 (Lyria 3.5)"
+  }
+ }
+}

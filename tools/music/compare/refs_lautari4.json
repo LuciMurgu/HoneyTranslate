@@ -1,0 +1,9 @@
+{
+ "_note": "Lucian's four reference lautari (Dec 15). iTunes RO 30 s previews, analysed in CI and deleted; numbers only.",
+ "groups": {
+  "sorin_necunoscutu": [{"src": "itunes", "artist": "Sorin Necunoscutu", "n": 8}],
+  "gabi_lunca": [{"src": "itunes", "artist": "Gabi Lunc", "term": "Gabi Lunca", "n": 6}],
+  "romica_puceanu": [{"src": "itunes", "artist": "Romica Puceanu", "n": 6}],
+  "marian_mexicanu": [{"src": "itunes", "artist": "Mexicanu", "term": "Marian Mexicanu", "n": 6}]
+ }
+}
