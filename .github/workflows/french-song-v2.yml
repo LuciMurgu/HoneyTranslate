@@ -1,0 +1,31 @@
+name: French lautareasca song v2 (one-off, Lyria direct)
+
+# Needs secret HONEY_GEMINI_API_KEY (added by Lucian). ~$0.25. Output: draft release "french-song-v2".
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y5eyim]
+    paths: [".github/workflows/french-song-v2.yml", "tools/music/french_song_direct.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HONEY_GEMINI_API_KEY: ${{ secrets.HONEY_GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make 3 takes
+        run: python3 tools/music/french_song_direct.py
+      - name: Keep them in draft release "french-song-v2"
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f french-song-v2-report.md ] || exit 0
+          gh release delete french-song-v2 --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create french-song-v2 french-song-v2-report.md $(ls french-song-v2-*.mp3 2>/dev/null) --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "French lautareasca satire v2" --notes "One-off song."
